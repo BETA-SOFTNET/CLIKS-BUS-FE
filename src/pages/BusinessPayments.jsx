@@ -25,7 +25,9 @@ import {
     Loader2,
     MoreVertical,
     Pencil,
-    Trash2
+    Trash2,
+    ChevronDown,
+    ChevronUp
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { paymentService } from '../services/paymentService';
@@ -76,11 +78,22 @@ const BusinessPayments = ({
     const [remindersPage, setRemindersPage] = useState(1);
     const [remindersPageSize, setRemindersPageSize] = useState(10);
     const [autoRemindersEnabled, setAutoRemindersEnabled] = useState(false);
+    const [overdueViewMode, setOverdueViewMode] = useState('grouped'); // 'grouped' | 'detailed'
+    const [expandedCustomers, setExpandedCustomers] = useState(new Set());
+
+    const toggleCustomerExpand = (custKey) => {
+        setExpandedCustomers(prev => {
+            const next = new Set(prev);
+            if (next.has(custKey)) next.delete(custKey);
+            else next.add(custKey);
+            return next;
+        });
+    };
 
     React.useEffect(() => {
         setTxPage(1);
         setRemindersPage(1);
-    }, [searchTerm, colFilters]);
+    }, [searchTerm, colFilters, overdueViewMode]);
 
     React.useEffect(() => {
         if (propIsReconcileOpen !== undefined) {
@@ -1038,6 +1051,67 @@ const BusinessPayments = ({
             .filter(Boolean);
     }, [dbOverdues, invoicesList, customersList]);
 
+    // Group overdue invoices by customer name / ID
+    const groupedOverdues = React.useMemo(() => {
+        const groups = {};
+
+        (overdues || []).forEach(inv => {
+            const rawName = String(inv.customer_name || 'Customer').trim();
+            const groupKey = rawName.toLowerCase();
+
+            if (!groups[groupKey]) {
+                groups[groupKey] = {
+                    id: `group-${groupKey}`,
+                    groupKey,
+                    customer_name: rawName,
+                    client_phone: inv.client_phone || lookupPhone(rawName),
+                    invoices: [],
+                    total_amount: 0,
+                    paid_amount: 0,
+                    pending_amount: 0,
+                    max_overdue_days: 0,
+                    oldest_due_date: inv.due_date,
+                    latest_due_date: inv.due_date,
+                    invoice_id: ''
+                };
+            }
+
+            const g = groups[groupKey];
+            g.invoices.push(inv);
+            g.total_amount += parseFloat(inv.total_amount || 0);
+            g.paid_amount += parseFloat(inv.paid_amount || 0);
+            g.pending_amount += parseFloat(inv.pending_amount || 0);
+            
+            const days = parseInt(inv.overdue_days || 0);
+            if (days > g.max_overdue_days) {
+                g.max_overdue_days = days;
+            }
+
+            if (inv.due_date && inv.due_date !== 'N/A') {
+                if (!g.oldest_due_date || g.oldest_due_date === 'N/A' || inv.due_date < g.oldest_due_date) {
+                    g.oldest_due_date = inv.due_date;
+                }
+                if (!g.latest_due_date || g.latest_due_date === 'N/A' || inv.due_date > g.latest_due_date) {
+                    g.latest_due_date = inv.due_date;
+                }
+            }
+
+            if (!g.client_phone && inv.client_phone) {
+                g.client_phone = inv.client_phone;
+            }
+        });
+
+        return Object.values(groups).map(g => ({
+            ...g,
+            due_date: g.oldest_due_date || 'N/A',
+            overdue_days: g.max_overdue_days,
+            invoices_count: g.invoices.length,
+            invoice_id: g.invoices.length === 1 
+                ? g.invoices[0].invoice_id 
+                : `${g.invoices.length} Bills (${g.invoices.slice(0, 2).map(i => i.invoice_id).join(', ')}${g.invoices.length > 2 ? '...' : ''})`
+        })).sort((a, b) => b.pending_amount - a.pending_amount);
+    }, [overdues, customersList]);
+
     // Forms input states
     const [customerForm, setCustomerForm] = useState({
         customer_name: '',
@@ -1574,7 +1648,8 @@ const BusinessPayments = ({
         currentTxPage * txPageSize
     );
 
-    const filteredOverdues = overdues.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}));
+    const activeOverduesSource = overdueViewMode === 'grouped' ? groupedOverdues : overdues;
+    const filteredOverdues = activeOverduesSource.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}));
     const totalRemindersCount = filteredOverdues.length;
     const totalRemindersPages = Math.max(1, Math.ceil(totalRemindersCount / remindersPageSize));
     const currentRemindersPage = Math.min(remindersPage, totalRemindersPages);
@@ -1939,8 +2014,46 @@ const BusinessPayments = ({
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', padding: '2rem 2.5rem 2.5rem 2.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden', marginBottom: '1.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
                         <div>
-                            <h3 style={{ flexShrink: 0, fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>Overdue Customer Accounts Reminders</h3>
-                            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: '#64748B', fontWeight: '500' }}>Review outstanding credit accounts, dispatch automated SMS/WhatsApp reminders, or record incoming settlements.</p>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                                <h3 style={{ flexShrink: 0, fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>Overdue Customer Accounts Reminders</h3>
+                                <div style={{ display: 'inline-flex', padding: '0.2rem', background: '#F1F5F9', borderRadius: '10px', border: '1px solid #E2E8F0', gap: '0.25rem' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setOverdueViewMode('grouped')}
+                                        style={{
+                                            padding: '0.3rem 0.75rem',
+                                            borderRadius: '8px',
+                                            fontSize: '0.78rem',
+                                            fontWeight: '800',
+                                            border: 'none',
+                                            cursor: 'pointer',
+                                            background: overdueViewMode === 'grouped' ? '#064E3B' : 'transparent',
+                                            color: overdueViewMode === 'grouped' ? 'white' : '#64748B',
+                                            transition: 'all 0.15s ease'
+                                        }}
+                                    >
+                                        👥 Grouped by Customer ({groupedOverdues.length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setOverdueViewMode('detailed')}
+                                        style={{
+                                            padding: '0.3rem 0.75rem',
+                                            borderRadius: '8px',
+                                            fontSize: '0.78rem',
+                                            fontWeight: '800',
+                                            border: 'none',
+                                            cursor: 'pointer',
+                                            background: overdueViewMode === 'detailed' ? '#064E3B' : 'transparent',
+                                            color: overdueViewMode === 'detailed' ? 'white' : '#64748B',
+                                            transition: 'all 0.15s ease'
+                                        }}
+                                    >
+                                        📄 Individual Invoices ({overdues.length})
+                                    </button>
+                                </div>
+                            </div>
+                            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: '#64748B', fontWeight: '500' }}>Review outstanding credit accounts grouped by customer, dispatch automated SMS/WhatsApp reminders, or record incoming settlements.</p>
                         </div>
                         <button
                             type="button"
@@ -1991,7 +2104,7 @@ const BusinessPayments = ({
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                             <FilterableTableHead columns={[
                                 { key: 'customer_name', label: 'Customer Name', placeholder: 'Name' },
-                                { key: 'invoice_id', label: 'Invoice / Bill No', placeholder: 'e.g. INV-101' },
+                                { key: 'invoice_id', label: overdueViewMode === 'grouped' ? 'Invoices / Bills' : 'Invoice / Bill No', placeholder: 'e.g. INV-101' },
                                 { key: 'total_amount', label: 'Total Bill', placeholder: 'Total' },
                                 { key: 'paid_amount', label: 'Paid Amount', placeholder: 'Paid' },
                                 { key: 'pending_amount', label: 'Credit Due Balance', placeholder: 'Due' },
@@ -2007,91 +2120,187 @@ const BusinessPayments = ({
                                 }
                             ]} onFilterChange={setColFilters} />
                             <tbody>
-                                {paginatedOverdues.map((ov) => (
-                                    <tr key={ov.invoice_id} style={{ borderBottom: '1px solid #F8FAFC' }}>
-                                        <td style={{ padding: '1rem', fontWeight: '800', color: '#1E293B', whiteSpace: 'nowrap' }}>{ov.customer_name}</td>
-                                        <td style={{ padding: '1rem', color: '#475569', fontWeight: '700', whiteSpace: 'nowrap' }}>{ov.invoice_id}</td>
-                                        <td style={{ padding: '1rem', fontWeight: '700', color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(ov.total_amount)}</td>
-                                        <td style={{ padding: '1rem', fontWeight: '700', color: '#16A34A', whiteSpace: 'nowrap' }}>{formatCurrency(ov.paid_amount)}</td>
-                                        <td style={{ padding: '1rem', fontWeight: '850', color: '#DC2626', whiteSpace: 'nowrap' }}>{formatCurrency(ov.pending_amount)}</td>
-                                        <td style={{ padding: '1rem', color: '#64748B', whiteSpace: 'nowrap' }}>{ov.due_date}</td>
-                                        <td style={{ padding: '1rem', whiteSpace: 'nowrap' }}>
-                                            {ov.overdue_days > 0 ? (
-                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FEF2F2', color: '#EF4444', fontWeight: '800', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-                                                    {ov.overdue_days} Days Overdue
-                                                </span>
-                                            ) : (
-                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FFFBEB', color: '#D97706', fontWeight: '800', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-                                                    Credit Due
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="whitespace-nowrap text-right" style={{ padding: '1rem', textAlign: 'right', whiteSpace: 'nowrap', minWidth: '240px' }}>
-                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                                                <button 
-                                                    type="button"
-                                                    onClick={() => openReminderModal(ov)}
-                                                    title="Send payment reminder via SMS or WhatsApp"
-                                                    style={{ 
-                                                        display: 'inline-flex', 
-                                                        alignItems: 'center', 
-                                                        gap: '0.35rem', 
-                                                        padding: '0.4rem 0.85rem', 
-                                                        borderRadius: '9999px', 
-                                                        background: '#ECFDF5', 
-                                                        color: '#059669', 
-                                                        border: '1px solid #A7F3D0', 
-                                                        fontWeight: '750', 
-                                                        fontSize: '0.75rem', 
-                                                        cursor: 'pointer',
-                                                        whiteSpace: 'nowrap',
-                                                        flexShrink: 0
-                                                    }}
-                                                >
-                                                    <Send size={12} className="text-emerald-600 flex-shrink-0" style={{ color: '#059669', flexShrink: 0 }} />
-                                                    <span style={{ whiteSpace: 'nowrap' }}>Send Reminder</span>
-                                                </button>
+                                {paginatedOverdues.map((ov) => {
+                                    const isGroupedRow = overdueViewMode === 'grouped';
+                                    const rowKey = isGroupedRow ? ov.groupKey : (ov.invoice_id || ov.id);
+                                    const isExpanded = isGroupedRow && expandedCustomers.has(ov.groupKey);
 
-                                                <button 
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setCustomerForm({
-                                                            customer_name: ov.customer_name,
-                                                            customerProfile: ov.customer_name,
-                                                            invoice_id: ov.invoice_id,
-                                                            invoiceLinkedId: ov.invoice_id,
-                                                            total_amount: String(ov.total_amount || ov.pending_amount),
-                                                            totalOriginalAmount: String(ov.total_amount || ov.pending_amount),
-                                                            paid_amount: String(ov.pending_amount),
-                                                            paidAmount: String(ov.pending_amount),
-                                                            payment_mode: 'Cash'
-                                                        });
-                                                        setIsPaymentModalOpen(true);
-                                                    }}
-                                                    title="Record payment received for this invoice"
-                                                    style={{ 
-                                                        display: 'inline-flex', 
-                                                        alignItems: 'center', 
-                                                        gap: '0.35rem', 
-                                                        padding: '0.4rem 0.85rem', 
-                                                        borderRadius: '9999px', 
-                                                        background: '#F0FDF4', 
-                                                        color: '#166534', 
-                                                        border: '1px solid #BBF7D0', 
-                                                        fontWeight: '750', 
-                                                        fontSize: '0.75rem', 
-                                                        cursor: 'pointer',
-                                                        whiteSpace: 'nowrap',
-                                                        flexShrink: 0
-                                                    }}
-                                                >
-                                                    <CheckCircle2 size={13} style={{ color: '#16A34A', flexShrink: 0 }} />
-                                                    <span style={{ whiteSpace: 'nowrap' }}>Record Payment</span>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
+                                    return (
+                                        <React.Fragment key={rowKey}>
+                                            <tr style={{ borderBottom: isExpanded ? 'none' : '1px solid #F8FAFC', background: isExpanded ? '#F8FAFC' : 'white' }}>
+                                                <td style={{ padding: '1rem', fontWeight: '800', color: '#1E293B', whiteSpace: 'nowrap' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                        <span>{ov.customer_name}</span>
+                                                        {isGroupedRow && ov.invoices_count > 1 && (
+                                                            <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '6px', background: '#ECFDF5', color: '#059669', fontWeight: '800', border: '1px solid #A7F3D0' }}>
+                                                                {ov.invoices_count} Bills
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td style={{ padding: '1rem', color: '#475569', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                                                    {isGroupedRow && ov.invoices_count > 1 ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleCustomerExpand(ov.groupKey)}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '0.35rem',
+                                                                background: isExpanded ? '#ECFDF5' : '#F8FAFC',
+                                                                color: isExpanded ? '#059669' : '#334155',
+                                                                border: '1px solid',
+                                                                borderColor: isExpanded ? '#A7F3D0' : '#E2E8F0',
+                                                                borderRadius: '8px',
+                                                                padding: '0.3rem 0.65rem',
+                                                                fontSize: '0.75rem',
+                                                                fontWeight: '750',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            <span>{ov.invoices_count} Bills ({ov.invoices.slice(0, 2).map(i => i.invoice_id).join(', ')}{ov.invoices.length > 2 ? '...' : ''})</span>
+                                                            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                                        </button>
+                                                    ) : (
+                                                        <span>{ov.invoice_id}</span>
+                                                    )}
+                                                </td>
+                                                <td style={{ padding: '1rem', fontWeight: '700', color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(ov.total_amount)}</td>
+                                                <td style={{ padding: '1rem', fontWeight: '700', color: '#16A34A', whiteSpace: 'nowrap' }}>{formatCurrency(ov.paid_amount)}</td>
+                                                <td style={{ padding: '1rem', fontWeight: '850', color: '#DC2626', whiteSpace: 'nowrap' }}>{formatCurrency(ov.pending_amount)}</td>
+                                                <td style={{ padding: '1rem', color: '#64748B', whiteSpace: 'nowrap' }}>{ov.due_date}</td>
+                                                <td style={{ padding: '1rem', whiteSpace: 'nowrap' }}>
+                                                    {ov.overdue_days > 0 ? (
+                                                        <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FEF2F2', color: '#EF4444', fontWeight: '800', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                                            {ov.overdue_days} Days Overdue
+                                                        </span>
+                                                    ) : (
+                                                        <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FFFBEB', color: '#D97706', fontWeight: '800', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                                            Credit Due
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="whitespace-nowrap text-right" style={{ padding: '1rem', textAlign: 'right', whiteSpace: 'nowrap', minWidth: '240px' }}>
+                                                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => openReminderModal(ov)}
+                                                            title="Send payment reminder via SMS or WhatsApp"
+                                                            style={{ 
+                                                                display: 'inline-flex', 
+                                                                alignItems: 'center', 
+                                                                gap: '0.35rem', 
+                                                                padding: '0.4rem 0.85rem', 
+                                                                borderRadius: '9999px', 
+                                                                background: '#ECFDF5', 
+                                                                color: '#059669', 
+                                                                border: '1px solid #A7F3D0', 
+                                                                fontWeight: '750', 
+                                                                fontSize: '0.75rem', 
+                                                                cursor: 'pointer',
+                                                                whiteSpace: 'nowrap',
+                                                                flexShrink: 0
+                                                            }}
+                                                        >
+                                                            <Send size={12} className="text-emerald-600 flex-shrink-0" style={{ color: '#059669', flexShrink: 0 }} />
+                                                            <span style={{ whiteSpace: 'nowrap' }}>Send Reminder</span>
+                                                        </button>
+
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const targetInvId = isGroupedRow 
+                                                                    ? (ov.invoices && ov.invoices.length === 1 ? ov.invoices[0].invoice_id : (ov.invoices?.[0]?.invoice_id || 'ACCOUNT-SETTLE'))
+                                                                    : ov.invoice_id;
+                                                                setCustomerForm({
+                                                                    customer_name: ov.customer_name,
+                                                                    customerProfile: ov.customer_name,
+                                                                    invoice_id: targetInvId,
+                                                                    invoiceLinkedId: targetInvId,
+                                                                    total_amount: String(ov.total_amount || ov.pending_amount),
+                                                                    totalOriginalAmount: String(ov.total_amount || ov.pending_amount),
+                                                                    paid_amount: String(ov.pending_amount),
+                                                                    paidAmount: String(ov.pending_amount),
+                                                                    payment_mode: 'Cash'
+                                                                });
+                                                                setIsPaymentModalOpen(true);
+                                                            }}
+                                                            title="Record payment received for this customer"
+                                                            style={{ 
+                                                                display: 'inline-flex', 
+                                                                alignItems: 'center', 
+                                                                gap: '0.35rem', 
+                                                                padding: '0.4rem 0.85rem', 
+                                                                borderRadius: '9999px', 
+                                                                background: '#F0FDF4', 
+                                                                color: '#166534', 
+                                                                border: '1px solid #BBF7D0', 
+                                                                fontWeight: '750', 
+                                                                fontSize: '0.75rem', 
+                                                                cursor: 'pointer',
+                                                                whiteSpace: 'nowrap',
+                                                                flexShrink: 0
+                                                            }}
+                                                        >
+                                                            <CheckCircle2 size={13} style={{ color: '#16A34A', flexShrink: 0 }} />
+                                                            <span style={{ whiteSpace: 'nowrap' }}>Record Payment</span>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+
+                                            {/* Expandable Sub-Breakdown for Grouped Customer Invoices */}
+                                            {isExpanded && (
+                                                <tr style={{ background: '#F8FAFC' }}>
+                                                    <td colSpan={8} style={{ padding: '0.5rem 1.5rem 1.25rem 1.5rem', borderBottom: '1px solid #E2E8F0' }}>
+                                                        <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1rem 1.25rem', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
+                                                            <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                                <span>Breakdown of all {ov.invoices_count} pending POS invoices for <strong style={{ color: '#064E3B' }}>{ov.customer_name}</strong>:</span>
+                                                                <span style={{ color: '#DC2626', fontWeight: '850' }}>Total Customer Exposure: {formatCurrency(ov.pending_amount)}</span>
+                                                            </div>
+                                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '0.65rem' }}>
+                                                                {ov.invoices.map((invItem) => (
+                                                                    <div key={invItem.invoice_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 0.85rem', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+                                                                        <div>
+                                                                            <span style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.82rem' }}>{invItem.invoice_id}</span>
+                                                                            <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.15rem' }}>Due: {invItem.due_date} • {invItem.overdue_days}d overdue</div>
+                                                                        </div>
+                                                                        <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                                                            <div>
+                                                                                <div style={{ fontWeight: '850', color: '#DC2626', fontSize: '0.88rem' }}>{formatCurrency(invItem.pending_amount)}</div>
+                                                                                <div style={{ fontSize: '0.68rem', color: '#94A3B8' }}>Bill: {formatCurrency(invItem.total_amount)}</div>
+                                                                            </div>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => {
+                                                                                    setCustomerForm({
+                                                                                        customer_name: invItem.customer_name,
+                                                                                        customerProfile: invItem.customer_name,
+                                                                                        invoice_id: invItem.invoice_id,
+                                                                                        invoiceLinkedId: invItem.invoice_id,
+                                                                                        total_amount: String(invItem.total_amount || invItem.pending_amount),
+                                                                                        totalOriginalAmount: String(invItem.total_amount || invItem.pending_amount),
+                                                                                        paid_amount: String(invItem.pending_amount),
+                                                                                        paidAmount: String(invItem.pending_amount),
+                                                                                        payment_mode: 'Cash'
+                                                                                    });
+                                                                                    setIsPaymentModalOpen(true);
+                                                                                }}
+                                                                                style={{ padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#DCFCE7', color: '#15803D', border: '1px solid #BBF7D0', fontSize: '0.72rem', fontWeight: '800', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                                                            >
+                                                                                Settle
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </React.Fragment>
+                                    );
+                                })}
                                 {totalRemindersCount === 0 && (
                                     <tr>
                                         <td colSpan={8} style={{ padding: '3rem', textAlign: 'center', color: '#64748B', fontWeight: '600' }}>
@@ -2924,7 +3133,9 @@ const BusinessPayments = ({
                 onClose={() => setIsReconcileModalOpen(false)}
                 availableAccounts={accounts}
                 defaultAccountId={selectedLedgerAccount?.id || selectedLedgerAccount?.bank_account_id || 'cash-in-hand'}
+                platformTransactions={unifiedTransactions}
                 platformLedger={dbLedger}
+                invoices={invoicesList}
                 receivables={receivables}
                 payables={supplierPayables || payables}
             />
@@ -3111,7 +3322,10 @@ const BusinessPayments = ({
                                     onClick={() => {
                                         const rawPhone = String(reminderPhoneNumber || reminderModalData.client_phone || '').replace(/\D/g, '');
                                         const cleanPhone = rawPhone.length === 10 ? rawPhone : (rawPhone.startsWith('91') && rawPhone.length === 12 ? rawPhone.slice(2) : rawPhone);
-                                        const msg = `Dear ${reminderModalData.customer_name}, this is a payment reminder for Invoice #${reminderModalData.invoice_id}. Outstanding balance is ₹${formatCurrency(reminderModalData.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
+                                        const billRef = reminderModalData.invoices && reminderModalData.invoices.length > 1 
+                                            ? `${reminderModalData.invoices.length} pending bills (${reminderModalData.invoices.slice(0, 3).map(i => i.invoice_id).join(', ')}${reminderModalData.invoices.length > 3 ? '...' : ''})` 
+                                            : `Invoice #${reminderModalData.invoice_id}`;
+                                        const msg = `Dear ${reminderModalData.customer_name}, this is a payment reminder for ${billRef}. Total outstanding balance is ₹${formatCurrency(reminderModalData.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
                                         
                                         window.location.href = cleanPhone ? `sms:${cleanPhone}?body=${encodeURIComponent(msg)}` : `sms:?body=${encodeURIComponent(msg)}`;
                                         setToast({
@@ -3148,7 +3362,10 @@ const BusinessPayments = ({
                                     onClick={() => {
                                         const rawPhone = String(reminderPhoneNumber || reminderModalData.client_phone || '').replace(/\D/g, '');
                                         const cleanPhone = rawPhone.length === 10 ? '91' + rawPhone : rawPhone;
-                                        const msg = `Dear ${reminderModalData.customer_name}, this is a payment reminder for Invoice #${reminderModalData.invoice_id}. Outstanding balance is ₹${formatCurrency(reminderModalData.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
+                                        const billRef = reminderModalData.invoices && reminderModalData.invoices.length > 1 
+                                            ? `${reminderModalData.invoices.length} pending bills (${reminderModalData.invoices.slice(0, 3).map(i => i.invoice_id).join(', ')}${reminderModalData.invoices.length > 3 ? '...' : ''})` 
+                                            : `Invoice #${reminderModalData.invoice_id}`;
+                                        const msg = `Dear ${reminderModalData.customer_name}, this is a payment reminder for ${billRef}. Total outstanding balance is ₹${formatCurrency(reminderModalData.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
                                         
                                         const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
                                         window.open(waUrl, '_blank');

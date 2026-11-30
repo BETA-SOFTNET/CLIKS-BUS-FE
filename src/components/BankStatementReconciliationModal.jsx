@@ -84,7 +84,9 @@ export const BankStatementReconciliationModal = ({
     bankAccounts = [],
     bankAccount = null,
     defaultAccountId = 'cash-in-hand',
+    platformTransactions = [],
     platformLedger = [],
+    invoices = [],
     receivables = [],
     payables = [],
     onSyncComplete
@@ -129,10 +131,97 @@ export const BankStatementReconciliationModal = ({
         return accounts[0]?.id || 11;
     };
 
+    // Format platform transactions from real platform data
+    const initialPlatformList = useMemo(() => {
+        const list = [];
+        const seenKeys = new Set();
+
+        // 1. Process platformTransactions (unified inward/outward)
+        (platformTransactions || []).forEach(tx => {
+            const rawAmt = parseFloat(tx.transactedAmount !== undefined && tx.transactedAmount !== null && tx.transactedAmount !== '' ? tx.transactedAmount : (tx.originalAmount || 0));
+            const ref = tx.referenceNum && tx.referenceNum !== 'N/A' ? tx.referenceNum : (tx.entryId || 'VCH');
+            const key = `tx-${tx.id || ref}-${rawAmt}`;
+            if (seenKeys.has(key)) return;
+            seenKeys.add(key);
+
+            const isCredit = tx.flowType === 'INWARD' || String(tx.flowType).toLowerCase() === 'inward';
+            list.push({
+                id: tx.id ? `plat-${tx.id}` : `plat-tx-${ref}-${Math.random().toString(36).substr(2, 4)}`,
+                accountId: tx.accountId || null,
+                accountName: tx.mode || '',
+                mode: tx.mode || '',
+                description: `${tx.party ? tx.party + ': ' : ''}${isCredit ? 'Sale / Inward Receipt' : 'Expense / Payment Out'} (${ref})`,
+                voucherNumber: ref,
+                amount: Math.abs(rawAmt),
+                date: tx.date || new Date().toLocaleDateString('en-GB'),
+                type: isCredit ? 'Credit' : 'Debit',
+                status: tx.status || 'UNRECONCILED',
+                raw: tx
+            });
+        });
+
+        // 2. Process platformLedger (accounting journal entries)
+        (platformLedger || []).forEach(entry => {
+            if (entry.entry_type === 'AccountConfig') return;
+            const rawAmt = parseFloat(entry.amount || 0);
+            if (!rawAmt) return;
+            const ref = entry.reference_number || entry.voucher_number || `JRN-${entry.id}`;
+            const key = `ledg-${entry.id}-${rawAmt}`;
+            if (seenKeys.has(key)) return;
+            seenKeys.add(key);
+
+            const isIncome = entry.entry_type === 'income' || entry.type === 'income' || entry.type === 'credit';
+            list.push({
+                id: `plat-leg-${entry.id}`,
+                accountId: entry.bank_account_id || null,
+                accountName: entry.mode || '',
+                mode: entry.mode || '',
+                description: `${entry.notes || entry.category || 'Accounting Entry'}${entry.party_name ? ' (' + entry.party_name + ')' : ''}`,
+                voucherNumber: ref,
+                amount: Math.abs(rawAmt),
+                date: entry.date ? new Date(entry.date).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
+                type: isIncome ? 'Credit' : 'Debit',
+                status: entry.reconciliation_status || 'UNRECONCILED',
+                raw: entry
+            });
+        });
+
+        // 3. Process invoices if not already present
+        (invoices || []).forEach(inv => {
+            const rawAmt = parseFloat(inv.total_amount || inv.amount || 0);
+            if (!rawAmt) return;
+            const ref = inv.invoice_number || `INV-${inv.id}`;
+            const key = `inv-${ref}-${rawAmt}`;
+            if (seenKeys.has(key)) return;
+            seenKeys.add(key);
+
+            list.push({
+                id: `plat-inv-${inv.id}`,
+                accountId: null,
+                accountName: inv.payment_mode || '',
+                mode: inv.payment_mode || '',
+                description: `Invoice ${ref}: ${inv.client_name || inv.customer_name || 'Customer'}`,
+                voucherNumber: ref,
+                amount: Math.abs(rawAmt),
+                date: inv.created_at ? new Date(inv.created_at).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
+                type: 'Credit',
+                status: 'UNRECONCILED',
+                raw: inv
+            });
+        });
+
+        // 4. Fallback to INITIAL_PLATFORM if nothing in the system
+        if (list.length === 0) {
+            return INITIAL_PLATFORM;
+        }
+
+        return list;
+    }, [platformTransactions, platformLedger, invoices]);
+
     const [selectedAccountId, setSelectedAccountId] = useState(resolveInitialAccountId);
     const [activeTab, setActiveTab] = useState('reconcile'); // 'reconcile' | 'matched_list'
     const [statementRecords, setStatementRecords] = useState(INITIAL_STATEMENTS);
-    const [platformRecords, setPlatformRecords] = useState(INITIAL_PLATFORM);
+    const [platformRecords, setPlatformRecords] = useState(initialPlatformList);
     const [matchedRecords, setMatchedRecords] = useState([]);
     const [uploadNotification, setUploadNotification] = useState('');
     const [isDragging, setIsDragging] = useState(false);
@@ -290,8 +379,9 @@ export const BankStatementReconciliationModal = ({
             setActiveTab('reconcile');
             setCurrentStep(0); // Default to Tab 1 (OVERALL) on modal launch
             setUploadNotification('');
+            setPlatformRecords(initialPlatformList);
         }
-    }, [isOpen, defaultAccountId, bankAccount]);
+    }, [isOpen, defaultAccountId, bankAccount, initialPlatformList]);
 
     // The currently active account object
     const currentAccount = useMemo(() => {
@@ -299,49 +389,122 @@ export const BankStatementReconciliationModal = ({
     }, [accounts, selectedAccountId]);
 
     // Check whether a record belongs to the selected account
-    const isAccountMatch = (itemAccId, targetAcc) => {
+    const isAccountMatch = (item, targetAcc) => {
         if (!targetAcc) return true;
-        if (String(itemAccId) === String(targetAcc.id) || String(itemAccId) === String(targetAcc.bank_account_id)) {
+        if (!item) return false;
+
+        const itemAccId = item.accountId;
+        const targetId = String(targetAcc.id || targetAcc.bank_account_id || '');
+        if (itemAccId && (String(itemAccId) === targetId || String(itemAccId) === String(targetAcc.id) || String(itemAccId) === String(targetAcc.bank_account_id))) {
             return true;
         }
-        const accName = (targetAcc.bank_account_name || '').toLowerCase();
-        const strId = String(itemAccId).toLowerCase();
-        if (accName.includes('cash') && (strId.includes('cash') || strId === '11')) return true;
-        if (accName.includes('hdfc') && (strId.includes('hdfc') || strId === '12')) return true;
-        if (accName.includes('sbi') && (strId.includes('sbi') || strId === '13')) return true;
-        if (accName.includes('icici') && (strId.includes('icici') || strId === '14')) return true;
-        if ((accName.includes('upi') || accName.includes('razorpay')) && (strId.includes('upi') || strId.includes('razorpay') || strId === '15')) return true;
-        return false;
+
+        const accName = (targetAcc.bank_account_name || targetAcc.name || '').toLowerCase();
+        const accBank = (targetAcc.bank_name || '').toLowerCase();
+        const accNo = String(targetAcc.account_number || '').toLowerCase();
+        const accType = (targetAcc.type || '').toLowerCase();
+        const itemMode = String(item.mode || item.accountName || item.description || '').toLowerCase();
+
+        // Direct mention of account name, bank name, or account number
+        if (accName && accName !== 'account' && itemMode.includes(accName)) return true;
+        if (accBank && itemMode.includes(accBank)) return true;
+        if (accNo && accNo !== 'n/a' && itemMode.includes(accNo)) return true;
+
+        const isCashAccount = accType === 'cash' || accName.includes('cash');
+        const isWalletAccount = accType === 'wallet' || accName.includes('wallet') || accName.includes('upi') || accName.includes('razorpay');
+        const isBankAccount = !isCashAccount && !isWalletAccount;
+
+        if (isCashAccount) {
+            return itemMode.includes('cash') || String(itemAccId) === '11' || String(itemAccId).includes('cash');
+        }
+        if (isWalletAccount) {
+            return itemMode.includes('upi') || itemMode.includes('wallet') || itemMode.includes('razorpay') || String(itemAccId) === '15';
+        }
+        if (isBankAccount) {
+            // Cash transactions strictly belong to cash register
+            if (itemMode === 'cash' || itemMode === 'cash in hand') {
+                return false;
+            }
+            // Bank transfer, cheque, online, UPI, card, NEFT, RTGS, IMPS, POS or general non-cash platform transactions
+            if (itemMode.includes('bank') || itemMode.includes('transfer') || itemMode.includes('cheque') || 
+                itemMode.includes('neft') || itemMode.includes('rtgs') || itemMode.includes('imps') || 
+                itemMode.includes('card') || itemMode.includes('online') || itemMode.includes('upi') || 
+                itemMode.includes('pos') || itemMode.includes('credit') || !item.mode) {
+                return true;
+            }
+            if (accName.includes('hdfc') && (String(itemAccId) === '12' || itemMode.includes('hdfc'))) return true;
+            if (accName.includes('sbi') && (String(itemAccId) === '13' || itemMode.includes('sbi'))) return true;
+            if (accName.includes('icici') && (String(itemAccId) === '14' || itemMode.includes('icici'))) return true;
+            return true;
+        }
+        return true;
     };
 
     // Filtered data by selected target bank account and date filters
     const currentStatements = useMemo(() => {
         return statementRecords
-            .filter(s => isAccountMatch(s.accountId, currentAccount))
+            .filter(s => isAccountMatch(s, currentAccount))
             .filter(s => isDateInFilter(s.statementDate || s.date, statementFilter, statementFromDate, statementToDate));
     }, [statementRecords, currentAccount, statementFilter, statementFromDate, statementToDate]);
 
     const currentPlatformRecords = useMemo(() => {
         return platformRecords
-            .filter(p => isAccountMatch(p.accountId, currentAccount))
+            .filter(p => isAccountMatch(p, currentAccount))
             .filter(p => isDateInFilter(p.date, platformFilter, platformFromDate, platformToDate));
     }, [platformRecords, currentAccount, platformFilter, platformFromDate, platformToDate]);
 
     const currentMatchedRecords = useMemo(() => {
-        return matchedRecords.filter(m => isAccountMatch(m.accountId, currentAccount));
+        return matchedRecords.filter(m => isAccountMatch(m, currentAccount));
     }, [matchedRecords, currentAccount]);
 
-    // Comparison pairs: pair each pending statement with corresponding platform transaction
+    // Comparison pairs: pair pending statements with matching platform transactions by exact/close amount or reference
     const comparisonPairs = useMemo(() => {
         const pairs = [];
-        const maxLen = Math.max(currentStatements.length, currentPlatformRecords.length);
-        for (let i = 0; i < maxLen; i++) {
-            pairs.push({
-                statement: currentStatements[i] || null,
-                platform: currentPlatformRecords[i] || null,
-                pairIndex: i
+        const usedPlatformIds = new Set();
+
+        // 1. First pass: For each statement, look for a matching platform transaction with exact same amount
+        currentStatements.forEach((stmt, sIdx) => {
+            const stmtAmt = parseFloat(stmt.amount || 0);
+            const stmtType = (stmt.type || 'Credit').toLowerCase();
+
+            const matchIndex = currentPlatformRecords.findIndex(p => {
+                if (usedPlatformIds.has(p.id)) return false;
+                const pAmt = parseFloat(p.amount || 0);
+                const pType = (p.type || 'Credit').toLowerCase();
+                return Math.abs(stmtAmt - pAmt) < 0.01 && stmtType === pType;
             });
-        }
+
+            if (matchIndex !== -1) {
+                const matchedPlatform = currentPlatformRecords[matchIndex];
+                usedPlatformIds.add(matchedPlatform.id);
+                pairs.push({
+                    statement: stmt,
+                    platform: matchedPlatform,
+                    isExactMatch: true,
+                    pairIndex: sIdx
+                });
+            } else {
+                pairs.push({
+                    statement: stmt,
+                    platform: null,
+                    isExactMatch: false,
+                    pairIndex: sIdx
+                });
+            }
+        });
+
+        // 2. Second pass: Add any unmatched platform records
+        currentPlatformRecords.forEach((p, pIdx) => {
+            if (!usedPlatformIds.has(p.id)) {
+                pairs.push({
+                    statement: null,
+                    platform: p,
+                    isExactMatch: false,
+                    pairIndex: currentStatements.length + pIdx
+                });
+            }
+        });
+
         return pairs;
     }, [currentStatements, currentPlatformRecords]);
 
@@ -1073,7 +1236,25 @@ export const BankStatementReconciliationModal = ({
                                                 >⇨</button>
                                             )}
 
-                                            {comparisonPairs.length === 0 ? (
+                                            {currentStep === 1 && currentPlatformRecords.length === 0 ? (
+                                                <div style={{
+                                                    border: '2px dashed #E2E8F0', borderRadius: '20px',
+                                                    background: '#FFFFFF', padding: '3rem 2rem', textAlign: 'center'
+                                                }}>
+                                                    <p style={{ fontSize: '0.88rem', color: '#64748B', fontWeight: '600', margin: 0 }}>
+                                                        No platform sales or transaction records found for {currentAccount.bank_account_name}.
+                                                    </p>
+                                                </div>
+                                            ) : currentStep === 2 && currentStatements.length === 0 ? (
+                                                <div style={{
+                                                    border: '2px dashed #E2E8F0', borderRadius: '20px',
+                                                    background: '#FFFFFF', padding: '3rem 2rem', textAlign: 'center'
+                                                }}>
+                                                    <p style={{ fontSize: '0.88rem', color: '#64748B', fontWeight: '600', margin: 0 }}>
+                                                        No bank statement records uploaded for {currentAccount.bank_account_name}. Upload a statement file above to begin.
+                                                    </p>
+                                                </div>
+                                            ) : comparisonPairs.length === 0 ? (
                                                 <div style={{
                                                     border: '2px dashed #E2E8F0', borderRadius: '20px',
                                                     background: '#FFFFFF', padding: '3rem 2rem', textAlign: 'center',
@@ -1171,17 +1352,22 @@ export const BankStatementReconciliationModal = ({
                                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                                                                         <button
                                                                             type="button"
+                                                                            disabled={!statement || !platform}
                                                                             onClick={() => handleMatchAccept(pair)}
                                                                             style={{
                                                                                 padding: '0.45rem', borderRadius: '10px',
-                                                                                background: '#00875a', color: 'white',
-                                                                                border: 'none', fontWeight: '900',
-                                                                                fontSize: '0.78rem', cursor: 'pointer',
+                                                                                background: (!statement || !platform) ? '#F1F5F9' : '#00875a',
+                                                                                color: (!statement || !platform) ? '#94A3B8' : 'white',
+                                                                                border: (!statement || !platform) ? '1.5px solid #CBD5E1' : 'none',
+                                                                                fontWeight: '900',
+                                                                                fontSize: '0.78rem',
+                                                                                cursor: (!statement || !platform) ? 'not-allowed' : 'pointer',
                                                                                 transition: 'all 0.15s',
-                                                                                boxShadow: '0 2px 8px rgba(0,135,90,0.2)'
+                                                                                boxShadow: (!statement || !platform) ? 'none' : '0 2px 8px rgba(0,135,90,0.2)'
                                                                             }}
-                                                                            onMouseOver={(e) => e.currentTarget.style.background = '#006644'}
-                                                                            onMouseOut={(e) => e.currentTarget.style.background = '#00875a'}
+                                                                            title={!platform ? 'Cannot match: No platform record to match' : (!statement ? 'Cannot match: No statement record to match' : 'Match & Reconcile')}
+                                                                            onMouseOver={(e) => { if (statement && platform) e.currentTarget.style.background = '#006644'; }}
+                                                                            onMouseOut={(e) => { if (statement && platform) e.currentTarget.style.background = '#00875a'; }}
                                                                         >
                                                                             <Check size={12} strokeWidth={3} style={{ display: 'inline', marginRight: '4px' }} /> Match
                                                                         </button>
@@ -1205,93 +1391,99 @@ export const BankStatementReconciliationModal = ({
                                                             );
                                                         }
 
-                                                        return (
-                                                            <div key={idx} style={{
-                                                                background: '#FFFFFF', padding: '1.25rem 1.5rem',
-                                                                borderRadius: '18px',
-                                                                border: isExactAmount ? '1.5px solid #BBF7D0' : '1px solid #E2E8F0',
-                                                                boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
-                                                                transition: 'all 0.2s'
-                                                            }}>
-                                                                {/* Tab 2 (currentStep === 1): Platform Sales & Transaction History */}
-                                                                {currentStep === 1 && (
-                                                                    platform ? (
-                                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                                                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                                                                <span style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1E293B' }}>{platform.description}</span>
-                                                                                <span style={{
-                                                                                    padding: '3px 10px', borderRadius: '6px',
-                                                                                    fontSize: '0.72rem', fontWeight: '800',
-                                                                                    background: '#EFF6FF', color: '#2563EB', border: '1px solid #BFDBFE'
-                                                                                }}>{platform.voucherNumber}</span>
-                                                                            </div>
-                                                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                                    <span style={{ fontSize: '1.3rem', fontWeight: '950', color: '#0F172A' }}>{formatINR(platform.amount)}</span>
-                                                                                    {isExactAmount && (
-                                                                                        <span style={{
-                                                                                            display: 'inline-flex', alignItems: 'center', gap: '3px',
-                                                                                            background: '#ECFDF5', color: '#059669',
-                                                                                            fontSize: '0.68rem', fontWeight: '800',
-                                                                                            padding: '2px 8px', borderRadius: '6px', border: '1px solid #A7F3D0'
-                                                                                        }}>
-                                                                                            <Sparkles size={10} /> Exact Match
-                                                                                        </span>
-                                                                                    )}
-                                                                                </div>
-                                                                                <span style={{ fontSize: '0.75rem', color: '#94A3B8', fontWeight: '600' }}>{platform.date}</span>
-                                                                            </div>
+                                                        if (currentStep === 1) {
+                                                            if (!platform) return null;
+                                                            return (
+                                                                <div key={idx} style={{
+                                                                    background: '#FFFFFF', padding: '1.25rem 1.5rem',
+                                                                    borderRadius: '18px',
+                                                                    border: isExactAmount ? '1.5px solid #BBF7D0' : '1px solid #E2E8F0',
+                                                                    boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                                                                    transition: 'all 0.2s'
+                                                                }}>
+                                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                                            <span style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1E293B' }}>{platform.description}</span>
+                                                                            <span style={{
+                                                                                padding: '3px 10px', borderRadius: '6px',
+                                                                                fontSize: '0.72rem', fontWeight: '800',
+                                                                                background: platform.type === 'Credit' ? '#DCFCE7' : '#FEE2E2',
+                                                                                color: platform.type === 'Credit' ? '#15803D' : '#B91C1C',
+                                                                                border: platform.type === 'Credit' ? '1px solid #BBF7D0' : '1px solid #FCA5A5'
+                                                                            }}>{platform.voucherNumber} • {platform.type}</span>
                                                                         </div>
-                                                                    ) : (
-                                                                        <div style={{ color: '#94A3B8', fontSize: '0.8rem', textAlign: 'center', fontStyle: 'italic', padding: '0.5rem' }}>No matching platform record</div>
-                                                                    )
-                                                                )}
-
-                                                                {/* Tab 3 (currentStep === 2): Bank Statement (Uploaded Data) */}
-                                                                {currentStep === 2 && (
-                                                                    statement ? (
-                                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                                                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                                                    <span style={{ fontSize: '1rem', fontWeight: '850', color: '#0F172A' }}>{statement.statementTitle || statement.description}</span>
-                                                                                    {statement.statementRef && (
-                                                                                        <span style={{ fontSize: '0.68rem', fontWeight: '900', background: '#F8FAFC', color: '#475569', padding: '2px 8px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                                                                                            REF: {statement.statementRef}
-                                                                                        </span>
-                                                                                    )}
-                                                                                </div>
-                                                                                <span style={{
-                                                                                    padding: '4px 12px', borderRadius: '9999px',
-                                                                                    fontSize: '0.75rem', fontWeight: '800',
-                                                                                    background: statement.type === 'Credit' ? '#DCFCE7' : '#FEE2E2',
-                                                                                    color: statement.type === 'Credit' ? '#15803D' : '#B91C1C',
-                                                                                    border: statement.type === 'Credit' ? '1px solid #86EFAC' : '1px solid #FCA5A5'
-                                                                                }}>{statement.type}</span>
-                                                                            </div>
-                                                                            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                                                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                                                    <span style={{ fontSize: '1.6rem', fontWeight: '950', color: statement.type === 'Credit' ? '#059669' : '#DC2626', letterSpacing: '-0.02em' }}>
-                                                                                        {formatINR(statement.amount)}
+                                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                                                <span style={{ fontSize: '1.3rem', fontWeight: '950', color: '#0F172A' }}>{formatINR(platform.amount)}</span>
+                                                                                {isExactAmount && (
+                                                                                    <span style={{
+                                                                                        display: 'inline-flex', alignItems: 'center', gap: '3px',
+                                                                                        background: '#ECFDF5', color: '#059669',
+                                                                                        fontSize: '0.68rem', fontWeight: '800',
+                                                                                        padding: '2px 8px', borderRadius: '6px', border: '1px solid #A7F3D0'
+                                                                                    }}>
+                                                                                        <Sparkles size={10} /> Exact Match
                                                                                     </span>
-                                                                                    {statement.closingBalance !== undefined && statement.closingBalance !== 0 && (
-                                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#64748B', fontWeight: '600' }}>
-                                                                                            <span>Closing Balance:</span>
-                                                                                            <span style={{ color: '#0F172A', fontWeight: '800' }}>{formatINR(statement.closingBalance)}</span>
-                                                                                        </div>
-                                                                                    )}
-                                                                                </div>
-                                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: '#94A3B8', fontWeight: '700' }}>
-                                                                                    <Calendar size={14} />
-                                                                                    {statement.statementDate || statement.date}
-                                                                                </div>
+                                                                                )}
+                                                                            </div>
+                                                                            <span style={{ fontSize: '0.75rem', color: '#94A3B8', fontWeight: '600' }}>{platform.date}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        }
+
+                                                        if (currentStep === 2) {
+                                                            if (!statement) return null;
+                                                            return (
+                                                                <div key={idx} style={{
+                                                                    background: '#FFFFFF', padding: '1.25rem 1.5rem',
+                                                                    borderRadius: '18px',
+                                                                    border: isExactAmount ? '1.5px solid #BBF7D0' : '1px solid #E2E8F0',
+                                                                    boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                                                                    transition: 'all 0.2s'
+                                                                }}>
+                                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                                                <span style={{ fontSize: '1rem', fontWeight: '850', color: '#0F172A' }}>{statement.statementTitle || statement.description}</span>
+                                                                                {statement.statementRef && (
+                                                                                    <span style={{ fontSize: '0.68rem', fontWeight: '900', background: '#F8FAFC', color: '#475569', padding: '2px 8px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
+                                                                                        REF: {statement.statementRef}
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            <span style={{
+                                                                                padding: '4px 12px', borderRadius: '9999px',
+                                                                                fontSize: '0.75rem', fontWeight: '800',
+                                                                                background: statement.type === 'Credit' ? '#DCFCE7' : '#FEE2E2',
+                                                                                color: statement.type === 'Credit' ? '#15803D' : '#B91C1C',
+                                                                                border: statement.type === 'Credit' ? '1px solid #86EFAC' : '1px solid #FCA5A5'
+                                                                            }}>{statement.type}</span>
+                                                                        </div>
+                                                                        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                                                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                                                                <span style={{ fontSize: '1.6rem', fontWeight: '950', color: statement.type === 'Credit' ? '#059669' : '#DC2626', letterSpacing: '-0.02em' }}>
+                                                                                    {formatINR(statement.amount)}
+                                                                                </span>
+                                                                                {statement.closingBalance !== undefined && statement.closingBalance !== 0 && (
+                                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#64748B', fontWeight: '600' }}>
+                                                                                        <span>Closing Balance:</span>
+                                                                                        <span style={{ color: '#0F172A', fontWeight: '800' }}>{formatINR(statement.closingBalance)}</span>
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: '#94A3B8', fontWeight: '700' }}>
+                                                                                <Calendar size={14} />
+                                                                                {statement.statementDate || statement.date}
                                                                             </div>
                                                                         </div>
-                                                                    ) : (
-                                                                        <div style={{ color: '#94A3B8', fontSize: '0.8rem', textAlign: 'center', fontStyle: 'italic', padding: '1rem' }}>No corresponding statement line</div>
-                                                                    )
-                                                                )}
-                                                            </div>
-                                                        );
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        }
+
+                                                        return null;
                                                     })}
                                                 </div>
                                             )}
