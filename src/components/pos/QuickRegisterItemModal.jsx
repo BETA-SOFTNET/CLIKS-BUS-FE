@@ -513,17 +513,36 @@ export const QuickRegisterItemModal = ({
     // Mutation: Update existing product
     const updateProductMutation = useMutation({
         mutationFn: async ({ id, data, source }) => {
-            if (source === 'inventory') {
+            const cleanId = String(id).replace(/^(stk|prod|inv)[_-]/i, '').trim();
+            if (source === 'stock') {
                 try {
-                    return await inventoryService.updateItem(id, data);
+                    return await stockService.updateStock(cleanId, data);
                 } catch {
-                    return await productsService.updateProduct(id, data);
+                    try {
+                        return await productsService.updateProduct(cleanId, data);
+                    } catch {
+                        return await inventoryService.updateItem(cleanId, data);
+                    }
+                }
+            } else if (source === 'inventory') {
+                try {
+                    return await inventoryService.updateItem(cleanId, data);
+                } catch {
+                    try {
+                        return await productsService.updateProduct(cleanId, data);
+                    } catch {
+                        return await stockService.updateStock(cleanId, data);
+                    }
                 }
             } else {
                 try {
-                    return await productsService.updateProduct(id, data);
+                    return await productsService.updateProduct(cleanId, data);
                 } catch {
-                    return await inventoryService.updateItem(id, data);
+                    try {
+                        return await stockService.updateStock(cleanId, data);
+                    } catch {
+                        return await inventoryService.updateItem(cleanId, data);
+                    }
                 }
             }
         },
@@ -549,7 +568,8 @@ export const QuickRegisterItemModal = ({
         },
         onError: (err) => {
             console.error('Error updating product:', err);
-            alert('Could not update product. Please check input fields.');
+            const serverMsg = err?.response?.data?.message || err?.response?.data?.error?.message || err?.message;
+            alert(serverMsg || 'Could not update product. Please check input fields.');
         }
     });
 
@@ -600,6 +620,8 @@ export const QuickRegisterItemModal = ({
             purchase_price: sPrice * 0.7,
             selling_price: sPrice,
             price: sPrice,
+            unit_price: sPrice,
+            cost_price: sPrice * 0.7,
             tax_percentage: cleanTax,
             taxRate: cleanTax,
             tax_rate: cleanTax,
@@ -612,7 +634,8 @@ export const QuickRegisterItemModal = ({
             imageUrl: imageUrl || null,
             image: imageUrl || null,
             warehouse_id: resolvedWarehouse,
-            warehouse: resolvedWarehouse
+            warehouse: resolvedWarehouse,
+            location: resolvedWarehouse
         };
 
         if (editingProduct) {
