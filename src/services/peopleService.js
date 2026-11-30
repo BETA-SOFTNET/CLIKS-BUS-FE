@@ -33,6 +33,7 @@ export const peopleService = {
     getAllTransactions: async () => await apiClient.get('/people/transactions').then(res => res.data.data || res.data),
     getAllReminders: async () => await apiClient.get('/people/reminders').then(res => res.data.data || res.data),
     getRepaymentAlerts: async () => await apiClient.get('/people/reminders').then(res => res.data.data || res.data),
+    dispatchRepaymentAlert: async (id) => await apiClient.post(`/people/repayment-alerts/${id}/dispatch`).then(res => res.data.data || res.data),
     getAllRecords: async () => await apiClient.get('/people/records').then(res => res.data.data || res.data),
 
     // Nested Transactions

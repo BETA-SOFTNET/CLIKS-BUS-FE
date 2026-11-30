@@ -33,7 +33,12 @@ import {
     Wallet,
     PieChart,
     Layers,
-    Lock
+    Lock,
+    Paperclip,
+    FileText,
+    Eye,
+    Download,
+    Send
 } from 'lucide-react';
 import { peopleService } from '../services/peopleService';
 import { apiClient as api } from '../api/client';
@@ -79,9 +84,13 @@ const BusinessPeople = () => {
     // Relationship filter state (All, Suppliers, Customers, Relatives, Friends, Colleagues, Business, Others)
     const [relationshipFilter, setRelationshipFilter] = useState('All');
 
+    // Bill / Proof document preview modal state
+    const [proofModalUrl, setProofModalUrl] = useState(null);
+    const [proofModalTitle, setProofModalTitle] = useState('');
+
     // Forms input states
     const [contactForm, setContactForm] = useState({ name: '', role_type: 'friend', phone: '', email: '', company: '', relationship: '', contact_info: '', initial_exposure: '', exposure_type: 'receivable' });
-    const [txForm, setTxForm] = useState({ person_id: '', type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+    const [txForm, setTxForm] = useState({ person_id: '', type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '', bill_url: '', bill_name: '' });
     const [reminderForm, setReminderForm] = useState({ person_id: '', title: '', amount: '', due_date: new Date().toISOString().split('T')[0], notes: '' });
 
     // Inline validation error states
@@ -95,7 +104,7 @@ const BusinessPeople = () => {
 
     // Inline Transaction state inside popup
     const [isInlineTxOpen, setIsInlineTxOpen] = useState(false);
-    const [inlineTxForm, setInlineTxForm] = useState({ type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+    const [inlineTxForm, setInlineTxForm] = useState({ type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '', bill_url: '', bill_name: '' });
 
     // Inline Reminder/Maturity state inside popup
     const [isInlineRemOpen, setIsInlineRemOpen] = useState(false);
@@ -701,8 +710,8 @@ const BusinessPeople = () => {
             }
             setIsTxModalOpen(false);
             setIsInlineTxOpen(false);
-            setTxForm({ person_id: '', type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '' });
-            setInlineTxForm({ type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+            setTxForm({ person_id: '', type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '', bill_url: '', bill_name: '' });
+            setInlineTxForm({ type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '', bill_url: '', bill_name: '' });
             alert('Transaction logged successfully.');
         }
     });
@@ -718,7 +727,7 @@ const BusinessPeople = () => {
             }
             setIsInlineTxOpen(false);
             setEditingTxId(null);
-            setInlineTxForm({ type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '' });
+            setInlineTxForm({ type: 'lent', amount: '', date: new Date().toISOString().split('T')[0], description: '', bill_url: '', bill_name: '' });
             alert('Transaction updated successfully.');
         }
     });
@@ -925,6 +934,66 @@ const BusinessPeople = () => {
             ...prev,
             amount: finalValue
         }));
+    };
+
+    const handleProofUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            alert('File size exceeds 10 MB limit.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            setTxForm(prev => ({
+                ...prev,
+                bill_url: reader.result,
+                bill_name: file.name
+            }));
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleInlineProofUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            alert('File size exceeds 10 MB limit.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            setInlineTxForm(prev => ({
+                ...prev,
+                bill_url: reader.result,
+                bill_name: file.name
+            }));
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleSendAlertReminder = async (r) => {
+        try {
+            await peopleService.dispatchRepaymentAlert(r.id);
+            queryClient.invalidateQueries({ queryKey: ['people-reminders-all'] });
+            if (typeof fetchRepaymentAlerts === 'function') {
+                await fetchRepaymentAlerts();
+            }
+            
+            const phone = (r.contact_phone || '').replace(/\D/g, '');
+            const targetName = r.target_contact || r.person_name || 'Contact';
+            const capVal = formatCurrency(r.claim_cap !== undefined ? r.claim_cap : r.amount);
+            const dueVal = new Date(r.maturity_date || r.due_date || r.date).toLocaleDateString('en-IN');
+            const msg = `Hi ${targetName}, friendly repayment reminder for "${r.memo_label || r.title || 'Settlement'}" of ${capVal} due on ${dueVal}. Sent via Cliks Business.`;
+            
+            if (phone) {
+                const formattedPhone = phone.length === 10 ? '91' + phone : phone;
+                window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+            }
+            alert(`Dispatched repayment alert to ${targetName} via email & in-app alert!`);
+        } catch (err) {
+            alert(err?.response?.data?.message || 'Failed to dispatch alert.');
+        }
     };
 
     const handleSaveTx = (e) => {
@@ -2494,6 +2563,7 @@ const BusinessPeople = () => {
                                     { key: 'person_name', label: 'Network Contact', placeholder: 'Contact...' },
                                     { key: 'description', label: 'Activity Description', placeholder: 'Description...' },
                                     { key: 'type', label: 'Classification', placeholder: 'Type...' },
+                                    { key: 'bill_url', label: 'Proof / Bill', placeholder: 'Proof...' },
                                     { key: 'amount', label: 'Ledger Flow', placeholder: 'Flow...', align: 'right' },
                                     { key: '_actions', label: '', noFilter: true }
                                 ]} 
@@ -2502,18 +2572,47 @@ const BusinessPeople = () => {
                             />
                             <tbody>
                                 {isTxLoading ? (
-                                    <tr><td colSpan={6} style={{ padding: '4rem', textAlign: 'center', color: '#64748B' }}>Accessing Ledger Database...</td></tr>
+                                    <tr><td colSpan={7} style={{ padding: '4rem', textAlign: 'center', color: '#64748B' }}>Accessing Ledger Database...</td></tr>
                                 ) : filteredTx.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).length === 0 ? (
-                                    <tr><td colSpan={6} style={{ padding: '4rem', textAlign: 'center', color: '#94A3B8' }}>No logged P2P activities found.</td></tr>
+                                    <tr><td colSpan={7} style={{ padding: '4rem', textAlign: 'center', color: '#94A3B8' }}>No logged P2P activities found.</td></tr>
                                 ) : filteredTx.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((t) => (
                                     <tr key={t.id} style={{ borderBottom: '1px solid #F8FAFC' }}>
                                         <td style={{ padding: '1.5rem 2rem', color: '#64748B', fontWeight: '600' }}>{new Date(t.date).toLocaleDateString('en-IN')}</td>
                                         <td style={{ padding: '1.5rem 2rem', fontWeight: '800', color: '#1E293B' }}>{t.person_name}</td>
-                                        <td style={{ padding: '1.5rem 2rem', color: '#475569', fontWeight: '600' }}>{t.description}</td>
+                                        <td style={{ padding: '1.5rem 2rem', color: '#475569', fontWeight: '600' }}>{t.description || '-'}</td>
                                         <td style={{ padding: '1.5rem 2rem' }}>
                                             <span style={{ padding: '0.3rem 0.6rem', borderRadius: '6px', background: t.type === 'lent' ? '#ECFDF5' : '#FEF2F2', color: t.type === 'lent' ? '#059669' : '#DC2626', fontWeight: '800', fontSize: '0.72rem', textTransform: 'uppercase' }}>
                                                 {t.type}
                                             </span>
+                                        </td>
+                                        <td style={{ padding: '1.5rem 2rem' }}>
+                                            {t.bill_url ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setProofModalUrl(t.bill_url);
+                                                        setProofModalTitle(`Payment Proof — ${t.person_name} (${new Date(t.date).toLocaleDateString('en-IN')})`);
+                                                    }}
+                                                    style={{
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '6px',
+                                                        padding: '0.35rem 0.65rem',
+                                                        borderRadius: '8px',
+                                                        background: '#F0FDF4',
+                                                        border: '1px solid #BBF7D0',
+                                                        color: '#166534',
+                                                        fontSize: '0.75rem',
+                                                        fontWeight: '750',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                >
+                                                    <Paperclip size={13} />
+                                                    View Proof
+                                                </button>
+                                            ) : (
+                                                <span style={{ color: '#94A3B8', fontSize: '0.75rem', fontStyle: 'italic' }}>No proof</span>
+                                            )}
                                         </td>
                                         <td style={{ padding: '1.5rem 2rem', textAlign: 'right', fontWeight: '900', fontSize: '1.1rem', color: t.type === 'lent' ? '#059669' : '#DC2626' }}>
                                             {t.type === 'lent' ? '+' : '-'}{formatCurr(t.amount)}
@@ -2522,6 +2621,7 @@ const BusinessPeople = () => {
                                             <button 
                                                 onClick={() => deleteTxMutation.mutate(t)}
                                                 style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer' }}
+                                                title="Delete transaction"
                                             >
                                                 <Trash2 size={18} />
                                             </button>
@@ -2559,16 +2659,25 @@ const BusinessPeople = () => {
                                                 {new Date(r.maturity_date || r.due_date || r.maturityDate || r.date).toLocaleDateString('en-IN')}
                                             </span>
                                         </td>
-                                        <td style={{ padding: '1.5rem 2rem', fontWeight: '800', color: '#1E293B' }}>{r.target_contact || r.person_name}</td>
+                                        <td style={{ padding: '1.5rem 2rem', fontWeight: '800', color: '#1E293B' }}>
+                                            {r.target_contact || r.person_name}
+                                            {Boolean(r.is_incoming) && (
+                                                <span style={{ marginLeft: '8px', padding: '0.2rem 0.5rem', borderRadius: '6px', background: '#EFF6FF', color: '#2563EB', fontSize: '0.68rem', fontWeight: '800', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
+                                                    Incoming Alert
+                                                </span>
+                                            )}
+                                        </td>
                                         <td style={{ padding: '1.5rem 2rem', color: '#475569', fontWeight: '650' }}>{r.memo_label || r.title}</td>
                                         <td style={{ padding: '1.5rem 2rem', textAlign: 'right', fontWeight: '900', color: '#0F172A' }}>{formatCurr(r.claim_cap !== undefined ? r.claim_cap : r.amount)}</td>
                                         <td style={{ padding: '1.5rem 2rem', textAlign: 'right' }}>
                                             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
                                                 <button 
-                                                    onClick={() => alert(`Dispatched WhatsApp alert reminder to ${r.target_contact || r.person_name}.`)}
-                                                    style={{ border: 'none', background: '#F0FDF4', padding: '0.5rem 0.75rem', borderRadius: '8px', color: '#1B6B3A', fontWeight: '800', cursor: 'pointer', fontSize: '0.8rem' }}
+                                                    onClick={() => handleSendAlertReminder(r)}
+                                                    style={{ border: 'none', background: r.status === 'Dispatched' ? '#E0F2FE' : '#F0FDF4', padding: '0.5rem 0.75rem', borderRadius: '8px', color: r.status === 'Dispatched' ? '#0369A1' : '#1B6B3A', fontWeight: '800', cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                                    title={r.status === 'Dispatched' ? 'Re-send alert via Email & WhatsApp' : 'Send alert via Email & WhatsApp'}
                                                 >
-                                                    Send
+                                                    <Send size={13} />
+                                                    {r.status === 'Dispatched' ? 'Re-send' : 'Send'}
                                                 </button>
                                                 <button 
                                                     onClick={() => setAlertToDelete(r)}
@@ -2846,7 +2955,7 @@ const BusinessPeople = () => {
                                     </div>
                                     <div>
                                         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Ledger Date</label>
-                                        <input type="date" value={txForm.date} onChange={(e) => setTxForm({ ...txForm, date: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} />
+                                        <input type="date" min="1900-01-01" max="2100-12-31" value={txForm.date} onChange={(e) => setTxForm({ ...txForm, date: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} />
                                     </div>
                                 </div>
                                 <div>
@@ -2870,6 +2979,41 @@ const BusinessPeople = () => {
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Asset narrative / Memo</label>
                                     <input placeholder="e.g., Advance for marketing services" type="text" value={txForm.description} onChange={(e) => setTxForm({ ...txForm, description: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>
+                                        Attach Bill / Payment Proof (Optional)
+                                    </label>
+                                    {txForm.bill_url ? (
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
+                                                <Paperclip size={16} color="#064E3B" />
+                                                <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#1E293B', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: '280px' }}>
+                                                    {txForm.bill_name || 'Attached Proof'}
+                                                </span>
+                                            </div>
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setTxForm(prev => ({ ...prev, bill_url: '', bill_name: '' }))} 
+                                                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#EF4444', padding: '2px', display: 'flex' }}
+                                                title="Remove proof attachment"
+                                            >
+                                                <X size={16} />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1rem', border: '2px dashed #CBD5E1', borderRadius: '12px', background: '#F8FAFC', cursor: 'pointer', transition: 'border-color 0.2s' }}>
+                                            <input 
+                                                type="file" 
+                                                accept="image/*,application/pdf" 
+                                                onChange={handleProofUpload} 
+                                                style={{ display: 'none' }} 
+                                            />
+                                            <Paperclip size={20} color="#64748B" style={{ marginBottom: '4px' }} />
+                                            <span style={{ fontSize: '0.8rem', fontWeight: '750', color: '#334155' }}>Click to upload bill / receipt proof</span>
+                                            <span style={{ fontSize: '0.7rem', color: '#94A3B8' }}>Supported formats: JPG, PNG, WEBP, PDF (Max 10 MB)</span>
+                                        </label>
+                                    )}
                                 </div>
                                 <button type="submit" style={{ width: '100%', padding: '1rem', borderRadius: '16px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '1.1rem', cursor: 'pointer' }}>
                                     Authorize Entry Log
@@ -2930,7 +3074,7 @@ const BusinessPeople = () => {
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Maturity / Due Date <span style={{ color: '#EF4444' }}>*</span></label>
-                                    <input required type="date" value={reminderForm.due_date} onChange={(e) => setReminderForm({ ...reminderForm, due_date: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} />
+                                    <input required type="date" min="1900-01-01" max="2100-12-31" value={reminderForm.due_date} onChange={(e) => setReminderForm({ ...reminderForm, due_date: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} />
                                 </div>
                                 <button 
                                     type="submit" 
@@ -3432,12 +3576,31 @@ const BusinessPeople = () => {
                                                                 </div>
                                                                 <div>
                                                                     <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>DATE</label>
-                                                                    <input type="date" value={inlineTxForm.date} onChange={(e) => setInlineTxForm({ ...inlineTxForm, date: e.target.value })} style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} />
+                                                                    <input type="date" min="1900-01-01" max="2100-12-31" value={inlineTxForm.date} onChange={(e) => setInlineTxForm({ ...inlineTxForm, date: e.target.value })} style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} />
                                                                 </div>
                                                             </div>
                                                             <div>
                                                                 <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>MEMO / NARRATIVE</label>
                                                                 <input placeholder="Registry note..." type="text" value={inlineTxForm.description} onChange={(e) => setInlineTxForm({ ...inlineTxForm, description: e.target.value })} style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} />
+                                                            </div>
+                                                            <div>
+                                                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>BILL / PAYMENT PROOF (OPTIONAL)</label>
+                                                                {inlineTxForm.bill_url ? (
+                                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', background: '#F8FAFC', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                                                                        <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#1E293B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '200px' }}>
+                                                                            {inlineTxForm.bill_name || 'Proof attached'}
+                                                                        </span>
+                                                                        <button type="button" onClick={() => setInlineTxForm(prev => ({ ...prev, bill_url: '', bill_name: '' }))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#EF4444' }}>
+                                                                            <X size={14} />
+                                                                        </button>
+                                                                    </div>
+                                                                ) : (
+                                                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0.5rem 0.75rem', border: '1px dashed #CBD5E1', borderRadius: '10px', background: '#F8FAFC', cursor: 'pointer' }}>
+                                                                        <input type="file" accept="image/*,application/pdf" onChange={handleInlineProofUpload} style={{ display: 'none' }} />
+                                                                        <Paperclip size={14} color="#64748B" />
+                                                                        <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: '600' }}>Attach receipt proof</span>
+                                                                    </label>
+                                                                )}
                                                             </div>
                                                             <button type="submit" disabled={createTxMutation.isPending || updateTxMutation.isPending} style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.9rem', cursor: 'pointer', marginTop: '0.5rem' }}>
                                                                 {createTxMutation.isPending || updateTxMutation.isPending ? 'Saving...' : editingTxId ? 'Update Entry' : 'Submit Entry'}
@@ -3484,7 +3647,7 @@ const BusinessPeople = () => {
                                                                 </div>
                                                                 <div>
                                                                     <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#B45309', marginBottom: '0.25rem' }}>DUE MATURITY</label>
-                                                                    <input required type="date" value={inlineRemForm.due_date} onChange={(e) => setInlineRemForm({ ...inlineRemForm, due_date: e.target.value })} style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #FCD34D', outline: 'none', fontSize: '0.85rem' }} />
+                                                                    <input required type="date" min="1900-01-01" max="2100-12-31" value={inlineRemForm.due_date} onChange={(e) => setInlineRemForm({ ...inlineRemForm, due_date: e.target.value })} style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #FCD34D', outline: 'none', fontSize: '0.85rem' }} />
                                                                 </div>
                                                             </div>
                                                             <button type="submit" disabled={createReminderMutation.isPending || updateReminderMutation.isPending} style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', background: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.9rem', cursor: 'pointer', marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
@@ -3775,6 +3938,8 @@ const BusinessPeople = () => {
                                             <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '850', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.45rem' }}>Maturity / Statement Date</label>
                                             <input 
                                                 type="date" 
+                                                min="1900-01-01" 
+                                                max="2100-12-31" 
                                                 value={shareDate} 
                                                 onChange={(e) => setShareDate(e.target.value)} 
                                                 style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '14px', border: '1.5px solid #E2E8F0', fontSize: '0.9rem', fontWeight: '750', outline: 'none', background: 'white' }} 
@@ -4795,6 +4960,8 @@ const BusinessPeople = () => {
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem' }}>Date</label>
                                     <input 
                                         type="date" 
+                                        min="1900-01-01" 
+                                        max="2100-12-31" 
                                         value={groupTxForm.date} 
                                         onChange={(e) => setGroupTxForm({ ...groupTxForm, date: e.target.value })} 
                                         style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} 
@@ -5049,6 +5216,53 @@ const BusinessPeople = () => {
                                     </button>
                                 </div>
                             </form>
+                        </Motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* Proof / Bill Preview Modal */}
+            <AnimatePresence>
+                {proofModalUrl && (
+                    <div 
+                        onClick={() => setProofModalUrl(null)}
+                        style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, backdropFilter: 'blur(6px)' }}
+                    >
+                        <Motion.div 
+                            onClick={(e) => e.stopPropagation()}
+                            initial={{ opacity: 0, scale: 0.95 }} 
+                            animate={{ opacity: 1, scale: 1 }} 
+                            exit={{ opacity: 0, scale: 0.95 }} 
+                            style={{ background: 'white', width: '92%', maxWidth: '640px', borderRadius: '24px', padding: '1.75rem', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35)' }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #F1F5F9', paddingBottom: '0.75rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <Paperclip size={18} color="#064E3B" />
+                                    <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '800', color: '#0F172A' }}>{proofModalTitle || 'Transaction Bill Proof'}</h4>
+                                </div>
+                                <button onClick={() => setProofModalUrl(null)} style={{ border: 'none', background: '#F1F5F9', padding: '0.5rem', borderRadius: '10px', cursor: 'pointer', display: 'flex' }}>
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <div style={{ flex: 1, overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F8FAFC', borderRadius: '16px', padding: '1rem', minHeight: '320px' }}>
+                                {proofModalUrl.startsWith('data:application/pdf') ? (
+                                    <iframe src={proofModalUrl} title="Bill PDF" style={{ width: '100%', height: '480px', border: 'none', borderRadius: '12px' }} />
+                                ) : (
+                                    <img src={proofModalUrl} alt="Bill Proof" style={{ maxWidth: '100%', maxHeight: '480px', objectFit: 'contain', borderRadius: '12px' }} />
+                                )}
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1rem' }}>
+                                <a 
+                                    href={proofModalUrl} 
+                                    download="bill_proof"
+                                    target="_blank" 
+                                    rel="noreferrer"
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '0.65rem 1.25rem', borderRadius: '12px', background: '#064E3B', color: 'white', textDecoration: 'none', fontWeight: '750', fontSize: '0.85rem' }}
+                                >
+                                    <Download size={15} />
+                                    Download Proof
+                                </a>
+                            </div>
                         </Motion.div>
                     </div>
                 )}

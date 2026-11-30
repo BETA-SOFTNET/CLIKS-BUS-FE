@@ -3395,6 +3395,7 @@ const BusinessExpenses = ({ defaultTab }) => {
                                         <input 
                                             required 
                                             type="date" 
+                                            min="1900-01-01"
                                             value={newClaim.date} 
                                             max={new Date().toISOString().split('T')[0]}
                                             onChange={(e) => {
@@ -3715,7 +3716,7 @@ const BusinessExpenses = ({ defaultTab }) => {
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.3rem' }}>Next Due Date</label>
-                                    <input required type="date" value={newRecurring.next_due_date} onChange={(e) => setNewRecurring({ ...newRecurring, next_due_date: e.target.value })} style={{ width: '100%', padding: '0.7rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none' }} />
+                                    <input required type="date" min="1900-01-01" max="2100-12-31" value={newRecurring.next_due_date} onChange={(e) => setNewRecurring({ ...newRecurring, next_due_date: e.target.value })} style={{ width: '100%', padding: '0.7rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none' }} />
                                 </div>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
@@ -3775,6 +3776,8 @@ const BusinessExpenses = ({ defaultTab }) => {
                                 <input 
                                     required 
                                     type="date" 
+                                    min="1900-01-01" 
+                                    max="2100-12-31" 
                                     value={paymentDetails.paymentDate} 
                                     onChange={(e) => setPaymentDetails({ ...paymentDetails, paymentDate: e.target.value })} 
                                     style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600' }} 
@@ -3874,6 +3877,8 @@ const BusinessExpenses = ({ defaultTab }) => {
                                     <input 
                                         required 
                                         type="date" 
+                                        min="1900-01-01" 
+                                        max="2100-12-31" 
                                         value={recordSpendingForm.date} 
                                         onChange={(e) => setRecordSpendingForm({ ...recordSpendingForm, date: e.target.value })} 
                                         style={{ width: '100%', padding: '0.7rem 0.8rem', borderRadius: '10px', border: '1px solid #CBD5E1', outline: 'none', fontWeight: '700', fontSize: '0.82rem', boxSizing: 'border-box' }} 
