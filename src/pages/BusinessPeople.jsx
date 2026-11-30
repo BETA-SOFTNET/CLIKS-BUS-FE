@@ -4347,11 +4347,22 @@ const BusinessPeople = () => {
                                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                                     <p style={{ margin: 0, fontSize: '0.72rem', fontWeight: '850', color: '#166534', textTransform: 'uppercase' }}>To Give (Private)</p>
                                                     <span style={{ fontSize: '0.65rem', fontWeight: '800', background: '#DCFCE7', color: '#15803D', padding: '2px 6px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                                                        <Lock size={10} /> Only You
+                                                        <Lock size={10} /> Outgoing
                                                     </span>
                                                 </div>
                                                 <h3 style={{ margin: '0.35rem 0 0 0', fontSize: '1.4rem', fontWeight: '900', color: '#14532D' }}>
                                                     {formatCurr(selectedGroupDetails.summary?.total_private_commitments || 0)}
+                                                </h3>
+                                            </div>
+                                            <div style={{ padding: '1.25rem', background: '#ECFDF5', borderRadius: '18px', border: '1.5px solid #6EE7B7' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                    <p style={{ margin: 0, fontSize: '0.72rem', fontWeight: '850', color: '#065F46', textTransform: 'uppercase' }}>To Receive (Private)</p>
+                                                    <span style={{ fontSize: '0.65rem', fontWeight: '800', background: '#D1FAE5', color: '#047857', padding: '2px 6px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                                                        <Lock size={10} /> Incoming
+                                                    </span>
+                                                </div>
+                                                <h3 style={{ margin: '0.35rem 0 0 0', fontSize: '1.4rem', fontWeight: '900', color: '#065F46' }}>
+                                                    {formatCurr(selectedGroupDetails.summary?.total_private_receivables || 0)}
                                                 </h3>
                                             </div>
                                         </div>
@@ -4372,7 +4383,7 @@ const BusinessPeople = () => {
                                                         <th style={{ padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textAlign: 'right' }}>Net Balance</th>
                                                         <th style={{ padding: '1rem 1.25rem', fontSize: '0.75rem', fontWeight: '800', color: '#047857', textAlign: 'right' }}>
                                                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                                <Lock size={11} /> Money to Give
+                                                                <Lock size={11} /> Private Notes (Give / Receive)
                                                             </span>
                                                         </th>
                                                     </tr>
@@ -4411,49 +4422,89 @@ const BusinessPeople = () => {
                                                                 </span>
                                                             </td>
                                                             <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-                                                                {b.private_note ? (
-                                                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
-                                                                        <span style={{ fontWeight: '900', fontSize: '0.9rem', color: '#047857' }}>
-                                                                            {formatCurr(b.private_note.amount)}
-                                                                        </span>
-                                                                        {b.private_note.notes && (
-                                                                            <span style={{ fontSize: '0.7rem', color: '#64748B', maxWidth: '140px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={b.private_note.notes}>
-                                                                                {b.private_note.notes}
-                                                                            </span>
-                                                                        )}
+                                                                {(() => {
+                                                                    const myMemberId = selectedGroupDetails?.my_membership?.id;
+                                                                    const myEmail = (userProfile?.email || '').toLowerCase().trim();
+                                                                    const isMe = (myMemberId && (String(b.member_id) === String(myMemberId) || String(b.id) === String(myMemberId))) ||
+                                                                                 (myEmail && (b.email || '').toLowerCase().trim() === myEmail);
+
+                                                                    if (isMe) {
+                                                                        if (selectedGroupDetails.summary?.total_private_receivables > 0) {
+                                                                            return (
+                                                                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                                                                                    <span style={{ fontWeight: '900', fontSize: '0.85rem', color: '#047857' }}>
+                                                                                        Receiving: {formatCurr(selectedGroupDetails.summary.total_private_receivables)}
+                                                                                    </span>
+                                                                                    <span style={{ fontSize: '0.7rem', color: '#64748B' }}>From group partners</span>
+                                                                                </div>
+                                                                            );
+                                                                        }
+                                                                        return <span style={{ color: '#94A3B8', fontSize: '0.75rem', fontWeight: '750' }}>(You)</span>;
+                                                                    }
+
+                                                                    if (b.incoming_private_note) {
+                                                                        return (
+                                                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                                                                                <span style={{ fontWeight: '900', fontSize: '0.85rem', color: '#047857' }}>
+                                                                                    Will give you: {formatCurr(b.incoming_private_note.amount)}
+                                                                                </span>
+                                                                                {b.incoming_private_note.notes && (
+                                                                                    <span style={{ fontSize: '0.7rem', color: '#047857', maxWidth: '140px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: 'italic' }} title={b.incoming_private_note.notes}>
+                                                                                        "{b.incoming_private_note.notes}"
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        );
+                                                                    }
+
+                                                                    if (b.private_note) {
+                                                                        return (
+                                                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                                                                                <span style={{ fontWeight: '900', fontSize: '0.85rem', color: '#047857' }}>
+                                                                                    You will give: {formatCurr(b.private_note.amount)}
+                                                                                </span>
+                                                                                {b.private_note.notes && (
+                                                                                    <span style={{ fontSize: '0.7rem', color: '#64748B', maxWidth: '140px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={b.private_note.notes}>
+                                                                                        {b.private_note.notes}
+                                                                                    </span>
+                                                                                )}
+                                                                                <button
+                                                                                    onClick={() => {
+                                                                                        setPrivateNoteModalData({ member_id: b.member_id, name: b.name, email: b.email });
+                                                                                        setPrivateNoteForm({ amount: b.private_note.amount || '', notes: b.private_note.notes || '' });
+                                                                                    }}
+                                                                                    style={{ border: 'none', background: 'none', color: '#059669', fontSize: '0.7rem', fontWeight: '750', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                                                                                >
+                                                                                    Edit Note
+                                                                                </button>
+                                                                            </div>
+                                                                        );
+                                                                    }
+
+                                                                    return (
                                                                         <button
                                                                             onClick={() => {
                                                                                 setPrivateNoteModalData({ member_id: b.member_id, name: b.name, email: b.email });
-                                                                                setPrivateNoteForm({ amount: b.private_note.amount || '', notes: b.private_note.notes || '' });
+                                                                                setPrivateNoteForm({ amount: '', notes: '' });
                                                                             }}
-                                                                            style={{ border: 'none', background: 'none', color: '#059669', fontSize: '0.7rem', fontWeight: '750', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                                                                            style={{
+                                                                                display: 'inline-flex',
+                                                                                alignItems: 'center',
+                                                                                gap: '3px',
+                                                                                padding: '0.35rem 0.65rem',
+                                                                                borderRadius: '8px',
+                                                                                border: '1px dashed #86EFAC',
+                                                                                background: '#F0FDF4',
+                                                                                color: '#15803D',
+                                                                                fontSize: '0.72rem',
+                                                                                fontWeight: '750',
+                                                                                cursor: 'pointer'
+                                                                            }}
                                                                         >
-                                                                            Edit Note
+                                                                            <Plus size={11} /> Note to Give
                                                                         </button>
-                                                                    </div>
-                                                                ) : (
-                                                                    <button
-                                                                        onClick={() => {
-                                                                            setPrivateNoteModalData({ member_id: b.member_id, name: b.name, email: b.email });
-                                                                            setPrivateNoteForm({ amount: '', notes: '' });
-                                                                        }}
-                                                                        style={{
-                                                                            display: 'inline-flex',
-                                                                            alignItems: 'center',
-                                                                            gap: '3px',
-                                                                            padding: '0.35rem 0.65rem',
-                                                                            borderRadius: '8px',
-                                                                            border: '1px dashed #86EFAC',
-                                                                            background: '#F0FDF4',
-                                                                            color: '#15803D',
-                                                                            fontSize: '0.72rem',
-                                                                            fontWeight: '750',
-                                                                            cursor: 'pointer'
-                                                                        }}
-                                                                    >
-                                                                        <Plus size={11} /> Note to Give
-                                                                    </button>
-                                                                )}
+                                                                    );
+                                                                })()}
                                                             </td>
                                                         </tr>
                                                     ))}
@@ -4547,22 +4598,23 @@ const BusinessPeople = () => {
                                 {/* SUBTAB 3: Members & Invitations */}
                                 {groupActiveSubTab === 'members' && (
                                     <div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                                        <div style={{ marginBottom: '1rem' }}>
                                             <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: '850', color: '#0F172A' }}>Group Governance & Participants</h4>
-                                            <button 
-                                                onClick={() => setIsInviteMemberModalOpen(true)}
-                                                style={{ padding: '0.55rem 0.95rem', borderRadius: '10px', background: '#064E3B', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-                                            >
-                                                <UserPlus size={14} /> Invite Partner
-                                            </button>
                                         </div>
 
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
-                                            {selectedGroupDetails.members?.map(m => (
+                                            {selectedGroupDetails.members?.map(m => {
+                                                const isMe = m.user_id === user?.id || (user?.email && m.email?.toLowerCase() === user?.email?.toLowerCase()) || (selectedGroupDetails.my_membership?.id && m.id === selectedGroupDetails.my_membership.id);
+                                                return (
                                                 <div key={m.id} style={{ padding: '1.25rem', background: '#F8FAFC', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.85rem' }}>
                                                     <div>
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.4rem' }}>
-                                                            <h5 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '850', color: '#0F172A' }}>{m.name}</h5>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                                <h5 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '850', color: '#0F172A' }}>{m.name}</h5>
+                                                                {isMe && (
+                                                                    <span style={{ fontSize: '0.65rem', fontWeight: '800', background: '#F1F5F9', color: '#64748B', padding: '1px 5px', borderRadius: '4px' }}>(You)</span>
+                                                                )}
+                                                            </div>
                                                             <span style={{ padding: '0.15rem 0.45rem', borderRadius: '4px', background: '#E2E8F0', color: '#334155', fontSize: '0.68rem', fontWeight: '800', textTransform: 'uppercase' }}>
                                                                 {m.role}
                                                             </span>
@@ -4572,37 +4624,75 @@ const BusinessPeople = () => {
                                                         </p>
                                                     </div>
 
-                                                    {/* Private Commitment Note (Only visible to authenticated user) */}
+                                                    {/* Private Commitment Notes */}
                                                     <div style={{ padding: '0.65rem 0.85rem', background: '#F0FDF4', borderRadius: '12px', border: '1px solid #BBF7D0' }}>
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                             <span style={{ fontSize: '0.7rem', fontWeight: '850', color: '#065F46', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                                <Lock size={11} /> My Private Note (Only for me)
+                                                                <Lock size={11} /> {isMe ? 'Private Balance' : 'Private Notes'}
                                                             </span>
-                                                            <button
-                                                                onClick={() => {
-                                                                    setPrivateNoteModalData({ member_id: m.id, name: m.name, email: m.email });
-                                                                    setPrivateNoteForm({ amount: m.private_note?.amount || '', notes: m.private_note?.notes || '' });
-                                                                }}
-                                                                style={{ border: 'none', background: 'none', color: '#059669', fontSize: '0.72rem', fontWeight: '800', cursor: 'pointer', padding: 0 }}
-                                                            >
-                                                                {m.private_note ? 'Edit' : '+ Note to Give'}
-                                                            </button>
+                                                            {!isMe && (
+                                                                <button
+                                                                    onClick={() => {
+                                                                        setPrivateNoteModalData({ member_id: m.id, name: m.name, email: m.email });
+                                                                        setPrivateNoteForm({ amount: m.private_note?.amount || '', notes: m.private_note?.notes || '' });
+                                                                    }}
+                                                                    style={{ border: 'none', background: 'none', color: '#059669', fontSize: '0.72rem', fontWeight: '800', cursor: 'pointer', padding: 0 }}
+                                                                >
+                                                                    {m.private_note ? 'Edit' : '+ Note to Give'}
+                                                                </button>
+                                                            )}
                                                         </div>
-                                                        {m.private_note ? (
+                                                        {isMe ? (
                                                             <div style={{ marginTop: '4px' }}>
-                                                                <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: '900', color: '#064E3B' }}>
-                                                                    I will give: {formatCurr(m.private_note.amount)}
-                                                                </p>
-                                                                {m.private_note.notes && (
-                                                                    <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#047857', fontStyle: 'italic' }}>
-                                                                        "{m.private_note.notes}"
+                                                                {m.incoming_private_note ? (
+                                                                    <div>
+                                                                        <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: '900', color: '#065F46' }}>
+                                                                            Receiving: {formatCurr(m.incoming_private_note.amount)}
+                                                                        </p>
+                                                                        {m.incoming_private_note.notes && (
+                                                                            <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#047857', fontStyle: 'italic' }}>
+                                                                                "{m.incoming_private_note.notes}"
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+                                                                ) : (
+                                                                    <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#64748B' }}>
+                                                                        Your personal ledger card
                                                                     </p>
                                                                 )}
                                                             </div>
                                                         ) : (
-                                                            <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#059669' }}>
-                                                                No private commitment set yet
-                                                            </p>
+                                                            <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                                                {m.private_note && (
+                                                                    <div>
+                                                                        <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: '900', color: '#064E3B' }}>
+                                                                            You will give: {formatCurr(m.private_note.amount)}
+                                                                        </p>
+                                                                        {m.private_note.notes && (
+                                                                            <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#047857', fontStyle: 'italic' }}>
+                                                                                "{m.private_note.notes}"
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                                {m.incoming_private_note && (
+                                                                    <div style={{ paddingTop: m.private_note ? '4px' : '0', borderTop: m.private_note ? '1px dashed #A7F3D0' : 'none' }}>
+                                                                        <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: '900', color: '#047857' }}>
+                                                                            Will give you: {formatCurr(m.incoming_private_note.amount)}
+                                                                        </p>
+                                                                        {m.incoming_private_note.notes && (
+                                                                            <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#047857', fontStyle: 'italic' }}>
+                                                                                "{m.incoming_private_note.notes}"
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                                {!m.private_note && !m.incoming_private_note && (
+                                                                    <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#059669' }}>
+                                                                        No private commitments set
+                                                                    </p>
+                                                                )}
+                                                            </div>
                                                         )}
                                                     </div>
 
@@ -4635,7 +4725,8 @@ const BusinessPeople = () => {
                                                         )}
                                                     </div>
                                                 </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 )}
@@ -4700,25 +4791,14 @@ const BusinessPeople = () => {
                                     />
                                 </div>
 
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem' }}>Category</label>
-                                        <input 
-                                            placeholder="Inventory, Rent, Equipment..." 
-                                            value={groupTxForm.category} 
-                                            onChange={(e) => setGroupTxForm({ ...groupTxForm, category: e.target.value })} 
-                                            style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} 
-                                        />
-                                    </div>
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem' }}>Date</label>
-                                        <input 
-                                            type="date" 
-                                            value={groupTxForm.date} 
-                                            onChange={(e) => setGroupTxForm({ ...groupTxForm, date: e.target.value })} 
-                                            style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} 
-                                        />
-                                    </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem' }}>Date</label>
+                                    <input 
+                                        type="date" 
+                                        value={groupTxForm.date} 
+                                        onChange={(e) => setGroupTxForm({ ...groupTxForm, date: e.target.value })} 
+                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem' }} 
+                                    />
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
@@ -4882,7 +4962,7 @@ const BusinessPeople = () => {
                                     </div>
                                     <div>
                                         <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '900', color: '#0F172A' }}>Private Member Note</h3>
-                                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#059669', fontWeight: '750' }}>Only visible to you</p>
+                                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#059669', fontWeight: '750' }}>Direct pledge to member</p>
                                     </div>
                                 </div>
                                 <button onClick={() => setPrivateNoteModalData(null)} style={{ border: 'none', background: '#F1F5F9', padding: '0.5rem', borderRadius: '12px', cursor: 'pointer' }}>
@@ -4934,7 +5014,7 @@ const BusinessPeople = () => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0.5rem 0.75rem', background: '#ECFDF5', borderRadius: '10px', border: '1px solid #A7F3D0' }}>
                                     <Lock size={14} style={{ color: '#065F46', flexShrink: 0 }} />
                                     <span style={{ fontSize: '0.72rem', color: '#065F46', fontWeight: '750' }}>
-                                        This note and amount will NEVER be visible to any other group member or admin.
+                                        This commitment is confidential between you and {privateNoteModalData.name}. It is hidden from other group members.
                                     </span>
                                 </div>
 
