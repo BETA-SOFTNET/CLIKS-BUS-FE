@@ -17,7 +17,11 @@ import {
     History,
     Search,
     MoreVertical,
-    Edit2
+    Edit2,
+    Clock,
+    Timer,
+    Calendar,
+    Hourglass
 } from 'lucide-react';
 import { goalWalletService } from '../services';
 import '../App.css';
@@ -39,7 +43,10 @@ const BusinessPurposeWallet = () => {
     const [formData, setFormData] = useState({
         name: '',
         target_amount: '',
-        description: ''
+        description: '',
+        target_date: '',
+        duration_years: '',
+        duration_months: ''
     });
     const [error, setError] = useState('');
 
@@ -76,6 +83,109 @@ const BusinessPurposeWallet = () => {
     });
 
     const wallets = Array.isArray(responseData) ? responseData : [];
+
+    // Helper to calculate goal timer and remaining duration
+    const calculateGoalTimer = (wallet) => {
+        if (!wallet.target_date) return null;
+
+        const now = new Date();
+        const targetDate = new Date(wallet.target_date);
+        const startDate = wallet.created_at ? new Date(wallet.created_at) : new Date(now.getTime() - 86400000);
+
+        const isPast = targetDate < now;
+        const isCompleted = isWalletClaimed(wallet);
+
+        const diffMs = Math.abs(targetDate - now);
+        const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        const years = Math.floor(totalDays / 365);
+        const months = Math.floor((totalDays % 365) / 30);
+        const days = (totalDays % 365) % 30;
+
+        let timeString = '';
+        if (years > 0) {
+            timeString = `${years}y ${months}m`;
+            if (months === 0) timeString = `${years} ${years === 1 ? 'Year' : 'Years'}`;
+            else timeString = `${years}y ${months}m`;
+        } else if (months > 0) {
+            timeString = `${months} ${months === 1 ? 'Month' : 'Months'}`;
+        } else {
+            timeString = `${days} ${days === 1 ? 'Day' : 'Days'}`;
+        }
+
+        const totalDurationMs = Math.max(86400000, targetDate - startDate);
+        const elapsedMs = Math.max(0, now - startDate);
+        const timeProgress = Math.min(100, Math.max(0, Math.round((elapsedMs / totalDurationMs) * 100)));
+
+        return {
+            isPast,
+            isCompleted,
+            timeString,
+            totalDays,
+            timeProgress,
+            targetDateFormatted: targetDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        };
+    };
+
+    const applyDurationPreset = (years, months = 0) => {
+        const d = new Date();
+        d.setFullYear(d.getFullYear() + years);
+        d.setMonth(d.getMonth() + months);
+        const dateStr = d.toISOString().split('T')[0];
+        setFormData(prev => ({
+            ...prev,
+            duration_years: years > 0 ? String(years) : '',
+            duration_months: months > 0 ? String(months) : '',
+            target_date: dateStr
+        }));
+    };
+
+    const handleTargetDateChange = (dateVal) => {
+        if (!dateVal) {
+            setFormData(prev => ({ ...prev, target_date: '', duration_years: '', duration_months: '' }));
+            return;
+        }
+        const chosen = new Date(dateVal);
+        const now = new Date();
+        const totalMonths = (chosen.getFullYear() - now.getFullYear()) * 12 + (chosen.getMonth() - now.getMonth());
+        const y = Math.max(0, Math.floor(totalMonths / 12));
+        const m = Math.max(0, totalMonths % 12);
+        setFormData(prev => ({
+            ...prev,
+            target_date: dateVal,
+            duration_years: y > 0 ? String(y) : '',
+            duration_months: m > 0 ? String(m) : ''
+        }));
+    };
+
+    const handleDurationYearsChange = (yVal) => {
+        let clean = yVal.replace(/[^0-9]/g, '');
+        if (clean.length > 2) clean = clean.slice(0, 2);
+        const y = parseInt(clean || '0', 10);
+        const m = parseInt(formData.duration_months || '0', 10);
+        const d = new Date();
+        d.setFullYear(d.getFullYear() + y);
+        d.setMonth(d.getMonth() + m);
+        setFormData(prev => ({
+            ...prev,
+            duration_years: clean,
+            target_date: (y > 0 || m > 0) ? d.toISOString().split('T')[0] : ''
+        }));
+    };
+
+    const handleDurationMonthsChange = (mVal) => {
+        let clean = mVal.replace(/[^0-9]/g, '');
+        if (clean.length > 2) clean = clean.slice(0, 2);
+        const y = parseInt(formData.duration_years || '0', 10);
+        const m = parseInt(clean || '0', 10);
+        const d = new Date();
+        d.setFullYear(d.getFullYear() + y);
+        d.setMonth(d.getMonth() + m);
+        setFormData(prev => ({
+            ...prev,
+            duration_months: clean,
+            target_date: (y > 0 || m > 0) ? d.toISOString().split('T')[0] : ''
+        }));
+    };
 
     // Mutations
     const createMutation = useMutation({
@@ -142,7 +252,14 @@ const BusinessPurposeWallet = () => {
     const closeCreateModal = () => {
         setIsCreateModalOpen(false);
         setEditingWalletId(null);
-        setFormData({ name: '', target_amount: '', description: '' });
+        setFormData({
+            name: '',
+            target_amount: '',
+            description: '',
+            target_date: '',
+            duration_years: '',
+            duration_months: ''
+        });
         setError('');
     };
 
@@ -161,10 +278,37 @@ const BusinessPurposeWallet = () => {
         }
         setEditingWalletId(wallet.id);
         const roundedTarget = Math.round(parseFloat(wallet.target_amount || 0));
+
+        let targetDateStr = '';
+        if (wallet.target_date) {
+            targetDateStr = wallet.target_date.split('T')[0];
+        }
+        let dYears = '';
+        let dMonths = '';
+        if (wallet.duration_months) {
+            const y = Math.floor(wallet.duration_months / 12);
+            const m = wallet.duration_months % 12;
+            if (y > 0) dYears = String(y);
+            if (m > 0) dMonths = String(m);
+        } else if (targetDateStr) {
+            const targetDate = new Date(targetDateStr);
+            const now = new Date();
+            const totalM = (targetDate.getFullYear() - now.getFullYear()) * 12 + (targetDate.getMonth() - now.getMonth());
+            if (totalM > 0) {
+                const y = Math.floor(totalM / 12);
+                const m = totalM % 12;
+                if (y > 0) dYears = String(y);
+                if (m > 0) dMonths = String(m);
+            }
+        }
+
         setFormData({
-            name: wallet.name,
+            name: wallet.name || '',
             target_amount: roundedTarget > 0 ? roundedTarget.toString() : '',
-            description: wallet.description || ''
+            description: wallet.description || '',
+            target_date: targetDateStr,
+            duration_years: dYears,
+            duration_months: dMonths
         });
         setError('');
         setIsCreateModalOpen(true);
@@ -173,6 +317,12 @@ const BusinessPurposeWallet = () => {
     const openAddMoneyModal = (wallet) => {
         if (isWalletClaimed(wallet)) {
             return alert("Funds cannot be added to a fully claimed wallet.");
+        }
+        const currentSaved = parseFloat(wallet.current_amount || 0);
+        const targetCeiling = parseFloat(wallet.target_amount || 0);
+        const remainingTarget = Math.max(0, targetCeiling - currentSaved);
+        if (targetCeiling > 0 && remainingTarget <= 0) {
+            return alert(`Target ceiling of ${formatCurrency(targetCeiling)} is already achieved (100%). No excess funds can be added.`);
         }
         setSelectedWallet(wallet);
         setIsAddMoneyModalOpen(true);
@@ -188,9 +338,11 @@ const BusinessPurposeWallet = () => {
         e.preventDefault();
         if (!targetAmount || Number(targetAmount) <= 0) {
             setError("Target amount must be strictly greater than 0");
-            return; // Prevent API post completely
+            return;
         }
-        const amt = parseInt(targetAmount, 10);
+        let cleanAmt = targetAmount.toString().replace(/[^0-9]/g, '');
+        if (cleanAmt.length > 10) cleanAmt = cleanAmt.slice(0, 10);
+        const amt = parseInt(cleanAmt, 10);
         if (isNaN(amt) || amt <= 0) {
             setError("Target amount must be strictly greater than 0");
             return;
@@ -199,10 +351,24 @@ const BusinessPurposeWallet = () => {
             setError("The target amount cannot be less than the amount already saved.");
             return;
         }
+        if (amt > 999999999) {
+            setError("Target amount cannot exceed ₹99,99,99,999.");
+            return;
+        }
+
+        const totalDurationMonths = (parseInt(formData.duration_years || '0', 10) * 12) + parseInt(formData.duration_months || '0', 10);
+        const payload = {
+            name: formData.name.trim(),
+            target_amount: amt,
+            description: formData.description?.trim() || null,
+            target_date: formData.target_date || null,
+            duration_months: totalDurationMonths > 0 ? totalDurationMonths : null
+        };
+
         if (editingWalletId) {
-            updateMutation.mutate({ id: editingWalletId, data: { ...formData, target_amount: amt } });
+            updateMutation.mutate({ id: editingWalletId, data: payload });
         } else {
-            createMutation.mutate({ ...formData, target_amount: amt });
+            createMutation.mutate(payload);
         }
     };
 
@@ -210,9 +376,21 @@ const BusinessPurposeWallet = () => {
         e.preventDefault();
         if (!selectedWallet) return;
 
+        const currentSaved = parseFloat(selectedWallet.current_amount || 0);
+        const targetCeiling = parseFloat(selectedWallet.target_amount || 0);
+        const remainingTarget = Math.max(0, targetCeiling - currentSaved);
+
+        if (targetCeiling > 0 && remainingTarget <= 0) {
+            return alert("Target ceiling already reached! You cannot add excess funds to this purpose wallet.");
+        }
+
         if (!addAmount || Number(addAmount) <= 0) return alert("Enter a valid deposit amount greater than 0.");
         let amt = parseFloat(addAmount);
         if (isNaN(amt) || amt <= 0) return alert("Enter a valid deposit amount greater than 0.");
+
+        if (targetCeiling > 0 && amt > remainingTarget) {
+            return alert(`You can only deposit up to the remaining target amount (${formatCurrency(remainingTarget)}). Excess funds cannot be added.`);
+        }
 
         addMoneyMutation.mutate({ id: selectedWallet.id, amount: amt });
     };
@@ -221,7 +399,7 @@ const BusinessPurposeWallet = () => {
     const activeWallets = wallets.filter(w => !isWalletClaimed(w)).length;
     const totalAllocated = wallets.reduce((sum, w) => sum + parseFloat(w.current_amount || 0), 0);
     const totalTarget = wallets.reduce((sum, w) => sum + parseFloat(w.target_amount || 0), 0);
-    const globalProgress = totalTarget > 0 ? Math.round((totalAllocated / totalTarget) * 100) : 0;
+    const globalProgress = totalTarget > 0 ? Math.min(100, Math.round((totalAllocated / totalTarget) * 100)) : 0;
 
     const categoryCounts = React.useMemo(() => {
         let inProgress = 0;
@@ -396,11 +574,13 @@ const BusinessPurposeWallet = () => {
                         padding: '1.5rem', 
                         borderRadius: '20px', 
                         border: '1px solid #E2E8F0', 
-                        boxShadow: '0 4px 20px -4px rgba(0,0,0,0.02)' 
+                        boxShadow: '0 4px 20px -4px rgba(0,0,0,0.02)',
+                        minWidth: 0,
+                        overflow: 'hidden'
                     }}>
-                        <div>
+                        <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
                             <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: '0 0 0.25rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{stat.label}</p>
-                            <h3 style={{ fontSize: '1.5rem', fontWeight: '950', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{stat.value}</h3>
+                            <h3 style={{ fontSize: '1.4rem', fontWeight: '950', color: '#0F172A', letterSpacing: '-0.02em', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(stat.value)}>{stat.value}</h3>
                         </div>
                         <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: stat.color, flexShrink: 0 }}>
                             <stat.icon size={22} />
@@ -521,11 +701,12 @@ const BusinessPurposeWallet = () => {
                         const isCompleted = isClaimed;
                         const allocated = parseFloat(wallet.current_amount || 0);
                         const targetCeiling = parseFloat(wallet.target_amount || 0);
-                        const percent = targetCeiling > 0 ? Math.round((allocated / targetCeiling) * 100) : 0;
-                        const pct = Math.min(percent, 100);
+                        const percent = targetCeiling > 0 ? Math.min(100, Math.round((allocated / targetCeiling) * 100)) : 0;
+                        const pct = percent;
                         const current = allocated;
                         const target = targetCeiling;
                         const canClaim = targetCeiling > 0 && current >= target && !isCompleted;
+                        const timerInfo = calculateGoalTimer(wallet);
 
                         return (
                             <div key={wallet.id} style={{ 
@@ -538,7 +719,8 @@ const BusinessPurposeWallet = () => {
                                 flexDirection: 'column',
                                 transition: 'transform 0.25s ease, box-shadow 0.25s ease',
                                 position: 'relative',
-                                overflow: 'hidden'
+                                overflow: 'hidden',
+                                minWidth: 0
                             }}>
                                 {/* Top Border accent */}
                                 <div style={{ 
@@ -546,11 +728,11 @@ const BusinessPurposeWallet = () => {
                                     background: isCompleted ? '#64748B' : `linear-gradient(90deg, #1B6B3A ${pct}%, #E2E8F0 ${pct}%)` 
                                 }} />
 
-                                <div style={{ padding: '2rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                                <div style={{ padding: '2rem', flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
                                     {/* Header Row */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
-                                        <div>
-                                            <h4 style={{ fontSize: '1.2rem', fontWeight: '850', color: '#1E293B', margin: '0 0 0.25rem 0' }}>{wallet.name}</h4>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', minWidth: 0 }}>
+                                        <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.5rem' }}>
+                                            <h4 style={{ fontSize: '1.2rem', fontWeight: '850', color: '#1E293B', margin: '0 0 0.25rem 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={wallet.name}>{wallet.name}</h4>
                                             <span style={{ 
                                                 fontSize: '0.7rem', 
                                                 fontWeight: '800', 
@@ -562,10 +744,10 @@ const BusinessPurposeWallet = () => {
                                                 color: isCompleted ? '#475569' : '#047857',
                                                 display: 'inline-block'
                                             }}>
-                                                {isCompleted ? '🎉 FULLY CLAIMED' : current > target && target > 0 ? '🚀 TARGET EXCEEDED' : pct >= 100 ? '🎯 TARGET MET' : '🌱 GROWING'}
+                                                {isCompleted ? '🎉 FULLY CLAIMED' : pct >= 100 ? '🎯 TARGET MET' : `🌱 ${pct}%`}
                                             </span>
                                         </div>
-                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}>
                                             <button 
                                                 onClick={() => { setHistoryWalletId(wallet.id); setIsHistoryModalOpen(true); }}
                                                 style={{ border: 'none', background: 'transparent', color: '#059669', opacity: 0.6, cursor: 'pointer', padding: '4px', transition: 'opacity 0.2s' }}
@@ -696,27 +878,103 @@ const BusinessPurposeWallet = () => {
                                     </div>
 
                                     {/* Description */}
-                                    <p style={{ color: '#64748B', fontSize: '0.88rem', lineHeight: 1.5, margin: '0 0 1.5rem 0', flex: 1 }}>
+                                    <p style={{ color: '#64748B', fontSize: '0.88rem', lineHeight: 1.5, margin: '0 0 1.25rem 0', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                         {wallet.description || 'No additional descriptions defined.'}
                                     </p>
 
                                     {/* Metrics breakdown */}
-                                    <div style={{ background: '#F8FAFC', padding: '1rem 1.25rem', borderRadius: '16px', border: '1px solid #F1F5F9', marginBottom: '1.5rem' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+                                    <div style={{ background: '#F8FAFC', padding: '1rem 1.25rem', borderRadius: '16px', border: '1px solid #F1F5F9', marginBottom: '1.25rem' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', minWidth: 0 }}>
                                             <span style={{ color: '#64748B', fontSize: '0.8rem', fontWeight: '700' }}>Saved Allocated</span>
-                                            <span style={{ color: '#1E293B', fontSize: '0.85rem', fontWeight: '900' }}>{formatCurrency(current)}</span>
+                                            <span style={{ color: '#1E293B', fontSize: '0.85rem', fontWeight: '900', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px', textAlign: 'right' }} title={formatCurrency(current)}>{formatCurrency(current)}</span>
                                         </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 0 }}>
                                             <span style={{ color: '#64748B', fontSize: '0.8rem', fontWeight: '700' }}>Target Ceiling</span>
-                                            <span style={{ color: '#1E293B', fontSize: '0.85rem', fontWeight: '900' }}>{formatCurrency(target)}</span>
+                                            <span style={{ color: '#1E293B', fontSize: '0.85rem', fontWeight: '900', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '160px', textAlign: 'right' }} title={formatCurrency(target)}>{formatCurrency(target)}</span>
                                         </div>
                                     </div>
 
+                                    {/* Goal Timeline / Timer Widget */}
+                                    {timerInfo ? (
+                                        <div style={{
+                                            background: timerInfo.isPast && !isCompleted ? '#FEF2F2' : isCompleted ? '#F8FAFC' : '#F0FDF4',
+                                            border: `1px solid ${timerInfo.isPast && !isCompleted ? '#FECACA' : isCompleted ? '#E2E8F0' : '#BBF7D0'}`,
+                                            borderRadius: '14px',
+                                            padding: '0.75rem 1rem',
+                                            marginBottom: '1.25rem',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '0.35rem'
+                                        }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.72rem', fontWeight: '800', color: timerInfo.isPast && !isCompleted ? '#DC2626' : isCompleted ? '#64748B' : '#15803D', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                                    <Clock size={13} />
+                                                    <span>{timerInfo.isPast && !isCompleted ? 'Timeline Overdue' : isCompleted ? 'Target Achieved' : 'Goal Timer'}</span>
+                                                </div>
+                                                <span style={{ fontSize: '0.82rem', fontWeight: '900', color: timerInfo.isPast && !isCompleted ? '#DC2626' : isCompleted ? '#059669' : '#0F172A' }}>
+                                                    {isCompleted ? '✓ Within Target' : timerInfo.isPast ? `${timerInfo.timeString} overdue` : `⏳ ${timerInfo.timeString} left`}
+                                                </span>
+                                            </div>
+
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: '#64748B', fontWeight: '600' }}>
+                                                <span>Target: <strong style={{ color: '#334155' }}>{timerInfo.targetDateFormatted}</strong></span>
+                                                {!isCompleted && !timerInfo.isPast && (
+                                                    <span>Elapsed: <strong style={{ color: '#0F172A' }}>{timerInfo.timeProgress}%</strong></span>
+                                                )}
+                                            </div>
+
+                                            {/* Time progression bar */}
+                                            {!isCompleted && (
+                                                <div style={{ height: '4px', borderRadius: '4px', background: '#E2E8F0', overflow: 'hidden', marginTop: '2px' }}>
+                                                    <div style={{
+                                                        height: '100%',
+                                                        width: `${timerInfo.timeProgress}%`,
+                                                        background: timerInfo.isPast ? '#EF4444' : '#10B981',
+                                                        borderRadius: '4px',
+                                                        transition: 'width 0.4s ease'
+                                                    }} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div style={{
+                                            background: '#F8FAFC',
+                                            border: '1px dashed #E2E8F0',
+                                            borderRadius: '12px',
+                                            padding: '0.55rem 0.85rem',
+                                            marginBottom: '1.25rem',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center'
+                                        }}>
+                                            <span style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                <Timer size={13} style={{ color: '#94A3B8' }} /> No Goal Timer Set
+                                            </span>
+                                            {!isCompleted && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openEditModal(wallet)}
+                                                    style={{
+                                                        background: 'transparent',
+                                                        border: 'none',
+                                                        color: '#059669',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: '800',
+                                                        cursor: 'pointer',
+                                                        padding: '2px 4px'
+                                                    }}
+                                                >
+                                                    + Set Timer
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+
                                     {/* Visual Progression */}
-                                    <div style={{ marginBottom: '2rem' }}>
+                                    <div style={{ marginBottom: '1.75rem' }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                                             <span style={{ color: '#334155', fontSize: '0.82rem', fontWeight: '800' }}>Goal Status</span>
-                                            <span style={{ color: '#059669', fontSize: '0.88rem', fontWeight: '950' }}>{percent}%</span>
+                                            <span style={{ color: '#059669', fontSize: '0.88rem', fontWeight: '950' }}>{pct}%</span>
                                         </div>
                                         <div style={{ height: '8px', borderRadius: '10px', background: '#E2E8F0', overflow: 'hidden' }}>
                                             <div style={{ 
@@ -861,6 +1119,7 @@ const BusinessPurposeWallet = () => {
                                         required 
                                         type="number" 
                                         min={editingWalletId ? savedAllocated : 1}
+                                        max="999999999"
                                         step="1"
                                         placeholder="0" 
                                         value={formData.target_amount} 
@@ -871,6 +1130,7 @@ const BusinessPurposeWallet = () => {
                                         }}
                                         onChange={(e) => {
                                             let val = e.target.value.replace(/[^0-9]/g, '');
+                                            if (val.length > 10) val = val.slice(0, 10);
                                             if (val.length > 1 && val.startsWith('0')) {
                                                 val = val.replace(/^0+/, '') || '0';
                                             }
@@ -878,6 +1138,8 @@ const BusinessPurposeWallet = () => {
                                             const numVal = Number(val);
                                             if (editingWalletId && val !== '' && numVal < savedAllocated) {
                                                 setError('The target amount cannot be less than the amount already saved.');
+                                            } else if (numVal > 999999999) {
+                                                setError('Target amount cannot exceed ₹99,99,99,999.');
                                             } else if (val && numVal > 0) {
                                                 setError('');
                                             } else if (val !== '') {
@@ -925,6 +1187,92 @@ const BusinessPurposeWallet = () => {
                                 )}
                             </div>
 
+                            {/* Target Timeframe / Duration & Timer Section */}
+                            <div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                                    <label style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                        <Clock size={13} style={{ color: '#059669' }} /> Target Timeframe & Timer (e.g. 8 Yrs)
+                                    </label>
+                                    {formData.target_date && (
+                                        <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#059669' }}>
+                                            Deadline: {new Date(formData.target_date).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {/* Quick Presets */}
+                                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                                    {[
+                                        { label: '6 Mos', y: 0, m: 6 },
+                                        { label: '1 Year', y: 1, m: 0 },
+                                        { label: '2 Years', y: 2, m: 0 },
+                                        { label: '3 Years', y: 3, m: 0 },
+                                        { label: '5 Years', y: 5, m: 0 },
+                                        { label: '8 Years (Loan / Asset)', y: 8, m: 0 }
+                                    ].map(preset => {
+                                        const isSelected = Number(formData.duration_years || 0) === preset.y && Number(formData.duration_months || 0) === preset.m;
+                                        return (
+                                            <button
+                                                key={preset.label}
+                                                type="button"
+                                                onClick={() => applyDurationPreset(preset.y, preset.m)}
+                                                style={{
+                                                    padding: '0.35rem 0.65rem',
+                                                    borderRadius: '8px',
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: '800',
+                                                    cursor: 'pointer',
+                                                    border: isSelected ? '1px solid #059669' : '1px solid #E2E8F0',
+                                                    background: isSelected ? '#DCF2E4' : '#F8FAFC',
+                                                    color: isSelected ? '#064E3B' : '#475569',
+                                                    transition: 'all 0.15s ease'
+                                                }}
+                                            >
+                                                {preset.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Custom Duration & Target Date Inputs */}
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '0.5rem' }}>
+                                    <div>
+                                        <span style={{ fontSize: '0.68rem', fontWeight: '750', color: '#64748B', display: 'block', marginBottom: '0.2rem' }}>Years</span>
+                                        <input 
+                                            type="number"
+                                            min="0"
+                                            max="50"
+                                            placeholder="0"
+                                            value={formData.duration_years}
+                                            onChange={e => handleDurationYearsChange(e.target.value)}
+                                            style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '700', fontSize: '0.88rem', color: '#1E293B', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+                                    <div>
+                                        <span style={{ fontSize: '0.68rem', fontWeight: '750', color: '#64748B', display: 'block', marginBottom: '0.2rem' }}>Months</span>
+                                        <input 
+                                            type="number"
+                                            min="0"
+                                            max="11"
+                                            placeholder="0"
+                                            value={formData.duration_months}
+                                            onChange={e => handleDurationMonthsChange(e.target.value)}
+                                            style={{ width: '100%', padding: '0.6rem 0.8rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '700', fontSize: '0.88rem', color: '#1E293B', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+                                    <div>
+                                        <span style={{ fontSize: '0.68rem', fontWeight: '750', color: '#64748B', display: 'block', marginBottom: '0.2rem' }}>Target Date</span>
+                                        <input 
+                                            type="date"
+                                            min={new Date().toISOString().split('T')[0]}
+                                            value={formData.target_date}
+                                            onChange={e => handleTargetDateChange(e.target.value)}
+                                            style={{ width: '100%', padding: '0.55rem 0.6rem', borderRadius: '10px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600', fontSize: '0.82rem', color: '#1E293B', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
                             <div>
                                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Descriptive Notes</label>
                                 <textarea 
@@ -968,211 +1316,261 @@ const BusinessPurposeWallet = () => {
                 const targetCeiling = parseFloat(selectedWallet.target_amount || 0);
                 const remainingTarget = Math.max(0, targetCeiling - currentSaved);
                 const enteredAmount = parseFloat(addAmount) || 0;
-                const projectedBalance = currentSaved + enteredAmount;
+                const projectedBalance = Math.min(targetCeiling > 0 ? targetCeiling : Infinity, currentSaved + enteredAmount);
+                const isTargetAlreadyMet = targetCeiling > 0 && remainingTarget <= 0;
 
                 const handleAddAmountChange = (e) => {
-                    let raw = e.target.value.replace(/[^0-9.]/g, '');
+                    let raw = e.target.value.replace(/[^0-9]/g, '');
+                    if (raw.length > 10) raw = raw.slice(0, 10);
+                    if (raw !== '') {
+                        const num = Number(raw);
+                        if (targetCeiling > 0 && num > remainingTarget) {
+                            raw = String(remainingTarget);
+                        }
+                    }
                     setAddAmount(raw);
                 };
 
                 const handleQuickIncrement = (inc) => {
                     const currentEntered = parseFloat(addAmount) || 0;
-                    let nextVal = currentEntered + inc;
+                    let nextVal = targetCeiling > 0 ? Math.min(remainingTarget, currentEntered + inc) : currentEntered + inc;
                     setAddAmount(String(nextVal));
                 };
 
                 return (
                     <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-                        <div style={{ background: 'white', width: '100%', maxWidth: '480px', borderRadius: '28px', padding: '2rem', border: '1px solid #E2E8F0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+                        <div style={{ background: 'white', width: '100%', maxWidth: '480px', borderRadius: '28px', padding: '2rem', border: '1px solid #E2E8F0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', minWidth: 0 }}>
 
                             {/* Modal Header */}
-                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem' }}>
-                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem', minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', minWidth: 0, overflow: 'hidden' }}>
                                     <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: '#DCF2E4', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: '2px' }}>
                                         <Plus size={22} strokeWidth={2.5} />
                                     </div>
-                                    <div>
-                                        <h3 style={{ fontSize: '1.25rem', fontWeight: '850', color: '#0F172A', margin: 0, letterSpacing: '-0.01em' }}>
+                                    <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                                        <h3 style={{ fontSize: '1.25rem', fontWeight: '850', color: '#0F172A', margin: 0, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={selectedWallet.name}>
                                             Add Cash to {selectedWallet.name}
                                         </h3>
                                         <p style={{ margin: '3px 0 0 0', fontSize: '0.78rem', color: '#64748B', fontWeight: '600' }}>
-                                            Saved: ₹{currentSaved.toLocaleString('en-IN')} of ₹{targetCeiling.toLocaleString('en-IN')} • {remainingTarget > 0 ? (
-                                                <>Remaining to Target: <strong style={{ color: '#DC2626' }}>₹{remainingTarget.toLocaleString('en-IN')}</strong></>
+                                            Saved: {formatCurrency(currentSaved)} of {formatCurrency(targetCeiling)} • {remainingTarget > 0 ? (
+                                                <>Remaining to Target: <strong style={{ color: '#DC2626' }}>{formatCurrency(remainingTarget)}</strong></>
                                             ) : (
-                                                <strong style={{ color: '#059669' }}>Target Met (Exceeded by ₹{(currentSaved - targetCeiling).toLocaleString('en-IN')})</strong>
+                                                <strong style={{ color: '#059669' }}>Target Met (100% Completed)</strong>
                                             )}
                                         </p>
                                     </div>
                                 </div>
-                                <button onClick={closeAddMoneyModal} style={{ border: 'none', background: '#F1F5F9', color: '#64748B', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <button onClick={closeAddMoneyModal} style={{ border: 'none', background: '#F1F5F9', color: '#64748B', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                     <X size={18} />
                                 </button>
                             </div>
 
-                            <form onSubmit={handleAddSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                                {/* Amount Input with Badge */}
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                        ENTER DEPOSIT AMOUNT (INR)
-                                    </label>
-                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                                        <span style={{
-                                            position: 'absolute',
-                                            left: '12px',
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            background: '#F1F5F9',
-                                            color: '#334155',
-                                            border: '1px solid #CBD5E1',
-                                            padding: '3px 8px',
-                                            borderRadius: '6px',
-                                            fontSize: '0.75rem',
-                                            fontWeight: '800',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            zIndex: 2
-                                        }}>
-                                            ₹ INR
-                                        </span>
-                                        <input
-                                            required
-                                            autoFocus
-                                            type="number"
-                                            placeholder="0"
-                                            min="1"
-                                            step="any"
-                                            value={addAmount}
-                                            onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === '+') e.preventDefault(); }}
-                                            onChange={handleAddAmountChange}
+                            {isTargetAlreadyMet ? (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                    <div style={{ background: '#ECFDF5', border: '1px solid #BBF7D0', padding: '1.25rem', borderRadius: '16px', color: '#065F46', textAlign: 'center' }}>
+                                        <p style={{ margin: '0 0 0.5rem 0', fontWeight: '850', fontSize: '1rem' }}>🎯 Target Ceiling Reached</p>
+                                        <p style={{ margin: 0, fontSize: '0.85rem', color: '#047857', lineHeight: 1.4 }}>
+                                            This wallet has reached its goal ceiling of {formatCurrency(targetCeiling)}. In target-isolated wallets, excess funds cannot be deposited.
+                                        </p>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                        <button
+                                            type="button"
+                                            onClick={closeAddMoneyModal}
                                             style={{
-                                                width: '100%',
-                                                padding: '0.85rem 1.1rem 0.85rem 4.5rem',
-                                                borderRadius: '14px',
-                                                border: '1.5px solid #CBD5E1',
-                                                outline: 'none',
-                                                fontWeight: '850',
-                                                fontSize: '1.2rem',
-                                                color: '#0F172A',
-                                                boxSizing: 'border-box'
+                                                padding: '0.75rem 1.6rem',
+                                                borderRadius: '12px',
+                                                border: 'none',
+                                                background: '#0d3829',
+                                                color: '#FFFFFF',
+                                                fontWeight: '800',
+                                                fontSize: '0.88rem',
+                                                cursor: 'pointer'
                                             }}
-                                        />
-                                    </div>
-
-                                    {/* Quick Action Chips Row */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
-                                        {remainingTarget > 0 && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setAddAmount(String(remainingTarget))}
-                                                style={{
-                                                    background: '#FEF2F2',
-                                                    color: '#DC2626',
-                                                    border: '1px solid #FECACA',
-                                                    padding: '0.3rem 0.65rem',
-                                                    borderRadius: '8px',
-                                                    fontSize: '0.72rem',
-                                                    fontWeight: '800',
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.15s'
-                                                }}
-                                                onMouseOver={(ev) => ev.currentTarget.style.background = '#FEE2E2'}
-                                                onMouseOut={(ev) => ev.currentTarget.style.background = '#FEF2F2'}
-                                            >
-                                                Fill Target (₹{remainingTarget.toLocaleString('en-IN')})
-                                            </button>
-                                        )}
-
-                                        {[1000, 5000, 10000, 25000].map(inc => (
-                                            <button
-                                                key={inc}
-                                                type="button"
-                                                onClick={() => handleQuickIncrement(inc)}
-                                                style={{
-                                                    background: '#F0FDF4',
-                                                    color: '#15803D',
-                                                    border: '1px solid #BBF7D0',
-                                                    padding: '0.3rem 0.65rem',
-                                                    borderRadius: '8px',
-                                                    fontSize: '0.72rem',
-                                                    fontWeight: '800',
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.15s'
-                                                }}
-                                                onMouseOver={(ev) => ev.currentTarget.style.background = '#DCFCE7'}
-                                                onMouseOut={(ev) => ev.currentTarget.style.background = '#F0FDF4'}
-                                            >
-                                                +₹{inc.toLocaleString('en-IN')}
-                                            </button>
-                                        ))}
+                                        >
+                                            Close
+                                        </button>
                                     </div>
                                 </div>
+                            ) : (
+                                <form onSubmit={handleAddSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                    {/* Amount Input with Badge */}
+                                    <div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                                            <label style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                                ENTER DEPOSIT AMOUNT ({currency.code})
+                                            </label>
+                                            <span style={{ fontSize: '0.72rem', fontWeight: '750', color: '#059669' }}>
+                                                Max: {formatCurrency(remainingTarget)}
+                                            </span>
+                                        </div>
+                                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                            <span style={{
+                                                position: 'absolute',
+                                                left: '12px',
+                                                top: '50%',
+                                                transform: 'translateY(-50%)',
+                                                background: '#F1F5F9',
+                                                color: '#334155',
+                                                border: '1px solid #CBD5E1',
+                                                padding: '3px 8px',
+                                                borderRadius: '6px',
+                                                fontSize: '0.75rem',
+                                                fontWeight: '800',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                zIndex: 2
+                                            }}>
+                                                {currency.symbol} {currency.code}
+                                            </span>
+                                            <input
+                                                required
+                                                autoFocus
+                                                type="number"
+                                                placeholder="0"
+                                                min="1"
+                                                max={remainingTarget}
+                                                step="1"
+                                                value={addAmount}
+                                                onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === '+' || e.key === '.') e.preventDefault(); }}
+                                                onChange={handleAddAmountChange}
+                                                style={{
+                                                    width: '100%',
+                                                    padding: '0.85rem 1.1rem 0.85rem 5rem',
+                                                    borderRadius: '14px',
+                                                    border: '1.5px solid #CBD5E1',
+                                                    outline: 'none',
+                                                    fontWeight: '850',
+                                                    fontSize: '1.2rem',
+                                                    color: '#0F172A',
+                                                    boxSizing: 'border-box'
+                                                }}
+                                            />
+                                        </div>
 
-                                {/* Projected Balance Box */}
-                                <div style={{
-                                    background: '#F8FAFC',
-                                    border: '1px solid #E2E8F0',
-                                    borderRadius: '14px', 
-                                    padding: '0.85rem 1.1rem',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center'
-                                }}>
-                                    <span style={{ fontSize: '0.8rem', fontWeight: '750', color: '#64748B' }}>
-                                        Projected Balance After Deposit:
-                                    </span>
-                                    <span style={{ fontSize: '1.05rem', fontWeight: '950', color: '#064E3B' }}>
-                                        ₹{projectedBalance.toLocaleString('en-IN')}
-                                    </span>
-                                </div>
+                                        {/* Quick Action Chips Row */}
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
+                                            {remainingTarget > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setAddAmount(String(remainingTarget))}
+                                                    style={{
+                                                        background: '#FEF2F2',
+                                                        color: '#DC2626',
+                                                        border: '1px solid #FECACA',
+                                                        padding: '0.3rem 0.65rem',
+                                                        borderRadius: '8px',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: '800',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.15s'
+                                                    }}
+                                                    onMouseOver={(ev) => ev.currentTarget.style.background = '#FEE2E2'}
+                                                    onMouseOut={(ev) => ev.currentTarget.style.background = '#FEF2F2'}
+                                                >
+                                                    Fill Target ({formatCurrency(remainingTarget)})
+                                                </button>
+                                            )}
 
-                                {/* Bottom Buttons */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
-                                    <button
-                                        type="button"
-                                        onClick={closeAddMoneyModal}
-                                        style={{
-                                            padding: '0.75rem 1.4rem',
-                                            borderRadius: '12px',
-                                            border: '1px solid #CBD5E1',
-                                            background: '#FFFFFF',
-                                            color: '#334155',
-                                            fontWeight: '800',
-                                            fontSize: '0.88rem',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.15s'
-                                        }}
-                                    >
-                                        Cancel
-                                    </button>
+                                            {[1000, 5000, 10000, 25000].map(inc => {
+                                                const isExceeded = enteredAmount + inc > remainingTarget;
+                                                return (
+                                                    <button
+                                                        key={inc}
+                                                        type="button"
+                                                        onClick={() => handleQuickIncrement(inc)}
+                                                        disabled={isExceeded}
+                                                        style={{
+                                                            background: isExceeded ? '#F1F5F9' : '#F0FDF4',
+                                                            color: isExceeded ? '#94A3B8' : '#15803D',
+                                                            border: isExceeded ? '1px solid #E2E8F0' : '1px solid #BBF7D0',
+                                                            padding: '0.3rem 0.65rem',
+                                                            borderRadius: '8px',
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: '800',
+                                                            cursor: isExceeded ? 'not-allowed' : 'pointer',
+                                                            opacity: isExceeded ? 0.6 : 1,
+                                                            transition: 'all 0.15s'
+                                                        }}
+                                                        onMouseOver={(ev) => { if (!isExceeded) ev.currentTarget.style.background = '#DCFCE7'; }}
+                                                        onMouseOut={(ev) => { if (!isExceeded) ev.currentTarget.style.background = '#F0FDF4'; }}
+                                                    >
+                                                        +{formatCurrency(inc)}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
 
-                                    <button
-                                        type="submit"
-                                        disabled={addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0}
-                                        style={{
-                                            padding: '0.75rem 1.6rem',
-                                            borderRadius: '12px',
-                                            border: 'none',
-                                            background: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0) ? '#94A3B8' : '#0d3829',
-                                            color: '#FFFFFF',
-                                            fontWeight: '800',
-                                            fontSize: '0.88rem',
-                                            cursor: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0) ? 'not-allowed' : 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '0.5rem',
-                                            boxShadow: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0) ? 'none' : '0 4px 14px rgba(13, 56, 41, 0.3)',
-                                            opacity: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0) ? 0.6 : 1,
-                                            transition: 'all 0.15s'
-                                        }}
-                                    >
-                                        {addMoneyMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : (
-                                            <>
-                                                ✓ Deposit Cash
-                                            </>
-                                        )}
-                                    </button>
-                                </div>
-                            </form>
+                                    {/* Projected Balance Box */}
+                                    <div style={{
+                                        background: '#F8FAFC',
+                                        border: '1px solid #E2E8F0',
+                                        borderRadius: '14px', 
+                                        padding: '0.85rem 1.1rem',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        minWidth: 0,
+                                        overflow: 'hidden'
+                                    }}>
+                                        <span style={{ fontSize: '0.8rem', fontWeight: '750', color: '#64748B', flexShrink: 0, marginRight: '0.5rem' }}>
+                                            Projected Balance After Deposit:
+                                        </span>
+                                        <span style={{ fontSize: '1.05rem', fontWeight: '950', color: '#064E3B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '220px', textAlign: 'right' }} title={formatCurrency(projectedBalance)}>
+                                            {formatCurrency(projectedBalance)}
+                                        </span>
+                                    </div>
+
+                                    {/* Bottom Buttons */}
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+                                        <button
+                                            type="button"
+                                            onClick={closeAddMoneyModal}
+                                            style={{
+                                                padding: '0.75rem 1.4rem',
+                                                borderRadius: '12px',
+                                                border: '1px solid #CBD5E1',
+                                                background: '#FFFFFF',
+                                                color: '#334155',
+                                                fontWeight: '800',
+                                                fontSize: '0.88rem',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.15s'
+                                            }}
+                                        >
+                                            Cancel
+                                        </button>
+
+                                        <button
+                                            type="submit"
+                                            disabled={addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0 || enteredAmount > remainingTarget}
+                                            style={{
+                                                padding: '0.75rem 1.6rem',
+                                                borderRadius: '12px',
+                                                border: 'none',
+                                                background: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0 || enteredAmount > remainingTarget) ? '#94A3B8' : '#0d3829',
+                                                color: '#FFFFFF',
+                                                fontWeight: '800',
+                                                fontSize: '0.88rem',
+                                                cursor: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0 || enteredAmount > remainingTarget) ? 'not-allowed' : 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '0.5rem',
+                                                boxShadow: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0 || enteredAmount > remainingTarget) ? 'none' : '0 4px 14px rgba(13, 56, 41, 0.3)',
+                                                opacity: (addMoneyMutation.isPending || !enteredAmount || enteredAmount <= 0 || enteredAmount > remainingTarget) ? 0.6 : 1,
+                                                transition: 'all 0.15s'
+                                            }}
+                                        >
+                                            {addMoneyMutation.isPending ? <Loader2 className="animate-spin" size={18} /> : (
+                                                <>
+                                                    ✓ Deposit Cash
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                </form>
+                            )}
                         </div>
                     </div>
                 );
