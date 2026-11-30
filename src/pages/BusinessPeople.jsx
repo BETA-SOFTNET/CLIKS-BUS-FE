@@ -2670,14 +2670,30 @@ const BusinessPeople = () => {
                                         <td style={{ padding: '1.5rem 2rem', color: '#475569', fontWeight: '650' }}>{r.memo_label || r.title}</td>
                                         <td style={{ padding: '1.5rem 2rem', textAlign: 'right', fontWeight: '900', color: '#0F172A' }}>{formatCurr(r.claim_cap !== undefined ? r.claim_cap : r.amount)}</td>
                                         <td style={{ padding: '1.5rem 2rem', textAlign: 'right' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }}>
+                                                <button 
+                                                    onClick={() => {
+                                                        const phone = (r.contact_phone || '').replace(/\D/g, '');
+                                                        const targetName = r.target_contact || r.person_name || 'Contact';
+                                                        const capVal = formatCurr(r.claim_cap !== undefined ? r.claim_cap : r.amount);
+                                                        const dueVal = new Date(r.maturity_date || r.due_date || r.date).toLocaleDateString('en-IN');
+                                                        const msg = `Hi ${targetName}, friendly repayment reminder for "${r.memo_label || r.title || 'Settlement'}" of ${capVal} due on ${dueVal}. Sent via Cliks Business.`;
+                                                        const cleanPhone = phone.length === 10 ? phone : (phone.startsWith('91') && phone.length === 12 ? phone.slice(2) : phone);
+                                                        window.location.href = cleanPhone ? `sms:${cleanPhone}?body=${encodeURIComponent(msg)}` : `sms:?body=${encodeURIComponent(msg)}`;
+                                                    }}
+                                                    style={{ border: 'none', background: '#EFF6FF', padding: '0.45rem 0.65rem', borderRadius: '8px', color: '#1D4ED8', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                                                    title="Send alert via SMS"
+                                                >
+                                                    <MessageSquare size={13} />
+                                                    SMS
+                                                </button>
                                                 <button 
                                                     onClick={() => handleSendAlertReminder(r)}
-                                                    style={{ border: 'none', background: r.status === 'Dispatched' ? '#E0F2FE' : '#F0FDF4', padding: '0.5rem 0.75rem', borderRadius: '8px', color: r.status === 'Dispatched' ? '#0369A1' : '#1B6B3A', fontWeight: '800', cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '5px' }}
-                                                    title={r.status === 'Dispatched' ? 'Re-send alert via Email & WhatsApp' : 'Send alert via Email & WhatsApp'}
+                                                    style={{ border: 'none', background: r.status === 'Dispatched' ? '#E0F2FE' : '#F0FDF4', padding: '0.45rem 0.65rem', borderRadius: '8px', color: r.status === 'Dispatched' ? '#0369A1' : '#1B6B3A', fontWeight: '800', cursor: 'pointer', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                                                    title={r.status === 'Dispatched' ? 'Re-send alert via WhatsApp & Email' : 'Send alert via WhatsApp & Email'}
                                                 >
                                                     <Send size={13} />
-                                                    {r.status === 'Dispatched' ? 'Re-send' : 'Send'}
+                                                    {r.status === 'Dispatched' ? 'WhatsApp (Re)' : 'WhatsApp'}
                                                 </button>
                                                 <button 
                                                     onClick={() => setAlertToDelete(r)}

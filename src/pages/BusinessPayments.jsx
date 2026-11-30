@@ -69,6 +69,8 @@ const BusinessPayments = ({
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState(null);
+    const [reminderModalData, setReminderModalData] = useState(null);
+    const [reminderPhoneNumber, setReminderPhone] = useState('');
 
     React.useEffect(() => {
         if (propIsReconcileOpen !== undefined) {
@@ -324,7 +326,7 @@ const BusinessPayments = ({
                         } catch {}
                         return `${p}${Date.now().toString().slice(-4)}`;
                     })(),
-                    reconciliation_status: 'matched'
+                    reconciliation_status: 'unreconciled'
                 };
                 setCustomerReceivables(prev => [newReceipt, ...prev.filter(x => x.payment_id !== newReceipt.payment_id)]);
             }
@@ -452,7 +454,8 @@ const BusinessPayments = ({
 
             const isMatched = paidAmt >= originalTotal && originalTotal > 0;
             const isPartial = paidAmt > 0 && paidAmt < originalTotal;
-            const reconStatus = rec.reconciliation_status || (isMatched ? 'matched' : (isPartial ? 'partially matched' : 'unreconciled'));
+            const rawRecon = String(rec.reconciliation_status || '').trim().toLowerCase();
+            const reconStatus = (rawRecon === 'matched' || rawRecon === 'reconciled') ? 'matched' : (rec.reconciliation_status || 'unreconciled');
 
             let payNumber = rec.payment_number;
             if (!payNumber) {
@@ -524,7 +527,7 @@ const BusinessPayments = ({
                 payment_mode: inv.payment_mode || 'Cash',
                 transaction_reference: invNum,
                 receipt_number: `RCT-${inv.id}`,
-                reconciliation_status: isMatched ? 'matched' : (isPartial ? 'partially matched' : 'unreconciled')
+                reconciliation_status: (inv.reconciliation_status && inv.reconciliation_status !== 'unreconciled') ? inv.reconciliation_status : 'unreconciled'
             };
         });
 
@@ -573,7 +576,8 @@ const BusinessPayments = ({
 
             const isMatched = paidAmt >= originalTotal && originalTotal > 0;
             const isPartial = paidAmt > 0 && paidAmt < originalTotal;
-            const reconStatus = rec.reconciliation_status || (isMatched ? 'matched' : (isPartial ? 'partially matched' : 'unreconciled'));
+            const rawRecon = String(rec.reconciliation_status || '').trim().toLowerCase();
+            const reconStatus = (rawRecon === 'matched' || rawRecon === 'reconciled') ? 'matched' : (rec.reconciliation_status || 'unreconciled');
             const purId = rec.invoice_id || `BILL-REF-${rec.id}`;
 
             let payNumber = rec.payment_number;
@@ -590,13 +594,19 @@ const BusinessPayments = ({
                 }
             }
 
+            const resolvedSupplier = (rec.party_name && rec.party_name !== 'Generic Cash Supplier')
+                ? rec.party_name
+                : ((rec.supplier_name && rec.supplier_name !== 'Generic Cash Supplier')
+                    ? rec.supplier_name
+                    : (rec.notes ? String(rec.notes).replace(/^.*?Bill\s+/i, '') : '') || rec.category || 'Direct Supplier');
+
             return {
                 payment_id: rec.payment_id || rec.id,
                 payment_number: payNumber,
                 payment_type: 'pay',
                 payment_date: rec.payment_date || (rec.created_at ? rec.created_at.split('T')[0] : 'N/A'),
                 payment_status: rec.payment_status || 'completed',
-                supplier_name: rec.party_name || rec.supplier_name || 'General Vendor',
+                supplier_name: resolvedSupplier,
                 purchase_id: purId,
                 total_amount: originalTotal,
                 paid_amount: paidAmt,
@@ -618,10 +628,11 @@ const BusinessPayments = ({
         }).map(p => {
             const tot = parseFloat(p.grand_total || p.subtotal || p.total_amount || 0);
             const paid = parseFloat(p.paid_amount !== undefined && p.paid_amount !== null ? p.paid_amount : (p.advance_amount || (p.status && p.status.toLowerCase() === 'paid' ? tot : 0)));
-            const isMatched = paid >= tot && tot > 0;
-            const isPartial = paid > 0 && paid < tot;
             const purNum = p.purchase_number || `PO-${p.id}`;
             const payNum = purNum.startsWith('VCH-') ? purNum : (purNum.startsWith('PO-') ? `VCH-${purNum.replace(/^PO-?/i, '')}` : (purNum.startsWith('BILL-') ? `VCH-${purNum.replace(/^BILL-?/i, '')}` : `VCH-${purNum}`));
+            const resolvedExtraSupplier = (p.supplier_name && p.supplier_name !== 'Generic Cash Supplier')
+                ? p.supplier_name
+                : (p.party_name || p.vendor_name || p.category || 'Direct Supplier');
 
             return {
                 payment_id: `pur-${p.id}`,
@@ -629,14 +640,14 @@ const BusinessPayments = ({
                 payment_type: 'pay',
                 payment_date: p.purchase_date || (p.created_at ? p.created_at.split('T')[0] : 'N/A'),
                 payment_status: p.status?.toLowerCase() === 'paid' ? 'completed' : (p.status || 'pending'),
-                supplier_name: p.supplier_name || 'General Vendor',
+                supplier_name: resolvedExtraSupplier,
                 purchase_id: purNum,
                 total_amount: tot,
                 paid_amount: paid,
                 pending_amount: Math.max(0, tot - paid),
                 payment_mode: p.payment_mode || 'Bank Transfer',
                 cheque_number: p.purchase_number || `CHQ-${p.id}`,
-                reconciliation_status: isMatched ? 'matched' : (isPartial ? 'partially matched' : 'unreconciled')
+                reconciliation_status: (p.reconciliation_status && p.reconciliation_status !== 'unreconciled') ? p.reconciliation_status : 'unreconciled'
             };
         });
 
@@ -1378,31 +1389,69 @@ const BusinessPayments = ({
     );
 
     const unifiedTransactions = React.useMemo(() => {
-        const inward = (customerReceivables || []).map(r => ({
-            id: `inward-${r.payment_id || r.payment_number}`,
-            entryId: r.payment_number || `REC-${r.payment_id}`,
-            date: r.payment_date || 'N/A',
-            flowType: 'INWARD',
-            party: r.customerProfile || r.customer_name || 'General Client',
-            referenceNum: r.invoiceLinkedId || r.invoice_id || r.transaction_reference || 'N/A',
-            originalAmount: parseFloat(r.totalOriginalAmount !== undefined ? r.totalOriginalAmount : (r.total_amount || 0)),
-            transactedAmount: parseFloat(r.paidAmount !== undefined ? r.paidAmount : (r.paid_amount || 0)),
-            mode: r.payment_mode || 'Other',
-            status: (r.reconciliation_status || r.payment_status || 'Completed').toUpperCase()
-        }));
+        const inward = (customerReceivables || []).map(r => {
+            const rawRecon = String(r.reconciliation_status || '').trim().toLowerCase();
+            const isExplicitlyMatched = rawRecon === 'matched' || rawRecon === 'reconciled';
+            const originalAmt = parseFloat(r.totalOriginalAmount !== undefined ? r.totalOriginalAmount : (r.total_amount || 0));
+            const transactedAmt = parseFloat(r.paidAmount !== undefined ? r.paidAmount : (r.paid_amount || 0));
+            const pendingAmt = parseFloat(r.pending_amount !== undefined ? r.pending_amount : Math.max(0, originalAmt - transactedAmt));
+            
+            let status = 'UNRECONCILED';
+            if (isExplicitlyMatched) {
+                status = 'MATCHED';
+            } else if (pendingAmt > 0 && transactedAmt === 0) {
+                status = 'PENDING';
+            } else {
+                status = 'UNRECONCILED';
+            }
 
-        const outward = (supplierPayables || []).map(p => ({
-            id: `outward-${p.payment_id || p.payment_number}`,
-            entryId: p.payment_number || `VCH-${p.payment_id}`,
-            date: p.payment_date || 'N/A',
-            flowType: 'OUTWARD',
-            party: p.supplier_name || 'General Vendor',
-            referenceNum: p.purchase_id || p.cheque_number || 'N/A',
-            originalAmount: parseFloat(p.total_amount || 0),
-            transactedAmount: parseFloat(p.paid_amount || 0),
-            mode: p.payment_mode || 'Other',
-            status: (p.reconciliation_status || p.payment_status || 'Completed').toUpperCase()
-        }));
+            return {
+                id: `inward-${r.payment_id || r.payment_number}`,
+                entryId: r.payment_number || `REC-${r.payment_id}`,
+                date: r.payment_date || 'N/A',
+                flowType: 'INWARD',
+                party: r.customerProfile || r.customer_name || 'General Client',
+                referenceNum: r.invoiceLinkedId || r.invoice_id || r.transaction_reference || 'N/A',
+                originalAmount: originalAmt,
+                transactedAmount: transactedAmt,
+                mode: r.payment_mode || 'Other',
+                status
+            };
+        });
+
+        const outward = (supplierPayables || []).map(p => {
+            const rawRecon = String(p.reconciliation_status || '').trim().toLowerCase();
+            const isExplicitlyMatched = rawRecon === 'matched' || rawRecon === 'reconciled';
+            const originalAmt = parseFloat(p.total_amount || 0);
+            const transactedAmt = parseFloat(p.paid_amount || 0);
+            const pendingAmt = parseFloat(p.pending_amount !== undefined ? p.pending_amount : Math.max(0, originalAmt - transactedAmt));
+
+            let status = 'UNRECONCILED';
+            if (isExplicitlyMatched) {
+                status = 'MATCHED';
+            } else if (pendingAmt > 0 && transactedAmt === 0) {
+                status = 'PENDING';
+            } else {
+                status = 'UNRECONCILED';
+            }
+
+            const resolvedParty = (p.supplier_name && p.supplier_name !== 'Generic Cash Supplier')
+                ? p.supplier_name
+                : (p.party_name || p.vendor_name || p.category || 'Direct Supplier');
+
+            return {
+                id: `outward-${p.payment_id || p.payment_number}`,
+                entryId: p.payment_number || `VCH-${p.payment_id}`,
+                date: p.payment_date || 'N/A',
+                flowType: 'OUTWARD',
+                party: resolvedParty,
+                referenceNum: p.purchase_id || p.cheque_number || 'N/A',
+                originalAmount: originalAmt,
+                transactedAmount: transactedAmt,
+                mode: p.payment_mode || 'Other',
+                status
+            };
+        });
 
         const combined = [...inward, ...outward];
         return combined.sort((a, b) => {
@@ -1425,6 +1474,19 @@ const BusinessPayments = ({
     }, [unifiedTransactions]);
 
     const netBalanceAmount = totalInwardAmount - totalOutwardAmount;
+
+    const getResponsiveAmountSize = (amt) => {
+        const str = String(formatCurrency(Math.abs(amt || 0)));
+        if (str.length > 25) return '0.95rem';
+        if (str.length > 18) return '1.12rem';
+        if (str.length > 13) return '1.3rem';
+        return '1.5rem';
+    };
+
+    const openReminderModal = (ov) => {
+        setReminderModalData(ov);
+        setReminderPhone(ov?.client_phone || '');
+    };
 
     const filteredUnifiedTransactions = unifiedTransactions.filter(item =>
         (item.party || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1565,12 +1627,24 @@ const BusinessPayments = ({
             {activeTab === 'inward_outward' && (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', marginBottom: '1.5rem' }}>
                     {/* 3-Metric Summary Header */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.25rem', marginBottom: '1.25rem', flexShrink: 0 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '1.25rem', marginBottom: '1.25rem', flexShrink: 0 }}>
                         {/* Total Inward */}
-                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
-                            <div>
-                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Inward (+₹)</p>
-                                <h3 style={{ fontSize: '1.5rem', fontWeight: '900', color: '#16A34A', margin: '0.2rem 0 0 0', letterSpacing: '-0.02em' }}>
+                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
+                            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
+                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Inward (+₹)</p>
+                                <h3 
+                                    title={`+₹${formatCurrency(totalInwardAmount)}`}
+                                    style={{ 
+                                        fontSize: getResponsiveAmountSize(totalInwardAmount), 
+                                        fontWeight: '900', 
+                                        color: '#16A34A', 
+                                        margin: '0.2rem 0 0 0', 
+                                        letterSpacing: '-0.02em',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                    }}
+                                >
                                     +{formatCurrency(totalInwardAmount)}
                                 </h3>
                             </div>
@@ -1580,10 +1654,22 @@ const BusinessPayments = ({
                         </div>
 
                         {/* Total Outward */}
-                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
-                            <div>
-                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Outward (-₹)</p>
-                                <h3 style={{ fontSize: '1.5rem', fontWeight: '900', color: '#DC2626', margin: '0.2rem 0 0 0', letterSpacing: '-0.02em' }}>
+                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
+                            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
+                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Outward (-₹)</p>
+                                <h3 
+                                    title={`-₹${formatCurrency(totalOutwardAmount)}`}
+                                    style={{ 
+                                        fontSize: getResponsiveAmountSize(totalOutwardAmount), 
+                                        fontWeight: '900', 
+                                        color: '#DC2626', 
+                                        margin: '0.2rem 0 0 0', 
+                                        letterSpacing: '-0.02em',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                    }}
+                                >
                                     -{formatCurrency(totalOutwardAmount)}
                                 </h3>
                             </div>
@@ -1593,10 +1679,22 @@ const BusinessPayments = ({
                         </div>
 
                         {/* Net Balance */}
-                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
-                            <div>
-                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Net Balance (Inward - Outward)</p>
-                                <h3 style={{ fontSize: '1.5rem', fontWeight: '900', color: netBalanceAmount >= 0 ? '#1B6B3A' : '#DC2626', margin: '0.2rem 0 0 0', letterSpacing: '-0.02em' }}>
+                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
+                            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
+                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Net Balance (Inward - Outward)</p>
+                                <h3 
+                                    title={`${netBalanceAmount >= 0 ? '+' : '-'}₹${formatCurrency(Math.abs(netBalanceAmount))}`}
+                                    style={{ 
+                                        fontSize: getResponsiveAmountSize(netBalanceAmount), 
+                                        fontWeight: '900', 
+                                        color: netBalanceAmount >= 0 ? '#1B6B3A' : '#DC2626', 
+                                        margin: '0.2rem 0 0 0', 
+                                        letterSpacing: '-0.02em',
+                                        whiteSpace: 'nowrap',
+                                        overflow: 'hidden',
+                                        textOverflow: 'ellipsis'
+                                    }}
+                                >
                                     {netBalanceAmount >= 0 ? '+' : '-'}{formatCurrency(Math.abs(netBalanceAmount))}
                                 </h3>
                             </div>
@@ -1609,7 +1707,7 @@ const BusinessPayments = ({
                     {/* Table Card */}
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
                         <div style={{ flex: 1, overflowY: 'auto', overflowX: 'auto', minHeight: 0 }}>
-                            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                            <table style={{ width: '100%', minWidth: '1080px', borderCollapse: 'collapse', textAlign: 'left' }}>
                                 <FilterableTableHead columns={[
                                     { key: 'entryId', label: 'ENTRY ID', placeholder: 'e.g. REC-001' },
                                     { key: 'date', label: 'DATE', placeholder: 'e.g. 2026-05' },
@@ -1624,32 +1722,44 @@ const BusinessPayments = ({
                                 <tbody>
                                     {filteredUnifiedTransactions.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((item) => (
                                         <tr key={item.id} style={{ borderBottom: '1px solid #F8FAFC' }}>
-                                            <td style={{ padding: '1.25rem 1.5rem' }}>
-                                                <p style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.92rem', margin: 0 }}>{item.entryId}</p>
+                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
+                                                <p style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.92rem', margin: 0, whiteSpace: 'nowrap' }}>{item.entryId}</p>
                                             </td>
                                             <td style={{ padding: '1.25rem 1.5rem', color: '#64748B', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>{item.date}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem' }}>
+                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
                                                 {item.flowType === 'INWARD' ? (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#DCFCE7', color: '#15803D', fontWeight: '850', fontSize: '0.75rem', letterSpacing: '0.02em', border: '1px solid #BBF7D0' }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#DCFCE7', color: '#15803D', fontWeight: '850', fontSize: '0.75rem', letterSpacing: '0.02em', border: '1px solid #BBF7D0', whiteSpace: 'nowrap' }}>
                                                         ↘ INWARD
                                                     </span>
                                                 ) : (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#FEE2E2', color: '#B91C1C', fontWeight: '850', fontSize: '0.75rem', letterSpacing: '0.02em', border: '1px solid #FECACA' }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#FEE2E2', color: '#B91C1C', fontWeight: '850', fontSize: '0.75rem', letterSpacing: '0.02em', border: '1px solid #FECACA', whiteSpace: 'nowrap' }}>
                                                         ↗ OUTWARD
                                                     </span>
                                                 )}
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '750', color: '#1E293B', fontSize: '0.9rem' }}>{item.party}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem', color: '#475569', fontWeight: '600', fontSize: '0.85rem' }}>{item.referenceNum}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '600', color: '#475569', fontSize: '0.88rem' }}>{formatCurrency(item.originalAmount)}</td>
+                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '750', color: '#1E293B', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>{item.party}</td>
+                                            <td style={{ padding: '1.25rem 1.5rem', color: '#475569', fontWeight: '600', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>{item.referenceNum}</td>
+                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '600', color: '#475569', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>{formatCurrency(item.originalAmount)}</td>
                                             <td style={{ padding: '1.25rem 1.5rem', fontWeight: '850', color: item.flowType === 'INWARD' ? '#16A34A' : '#DC2626', fontSize: '0.92rem', whiteSpace: 'nowrap' }}>
                                                 {item.flowType === 'INWARD' ? '+' : '-'}{formatCurrency(item.transactedAmount)}
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem' }}>
-                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: item.flowType === 'INWARD' ? '#F0FDF4' : '#FEF2F2', color: item.flowType === 'INWARD' ? '#1B6B3A' : '#EF4444', fontWeight: '800', fontSize: '0.75rem' }}>{item.mode}</span>
+                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
+                                                <span style={{ display: 'inline-block', whiteSpace: 'nowrap', padding: '0.28rem 0.65rem', borderRadius: '6px', background: item.flowType === 'INWARD' ? '#F0FDF4' : '#FEF2F2', color: item.flowType === 'INWARD' ? '#1B6B3A' : '#EF4444', fontWeight: '800', fontSize: '0.75rem', border: item.flowType === 'INWARD' ? '1px solid #DCFCE7' : '1px solid #FECACA' }}>{item.mode}</span>
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem' }}>
-                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#EFF6FF', color: '#2563EB', fontWeight: '800', fontSize: '0.75rem' }}>{item.status}</span>
+                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
+                                                <span style={{ 
+                                                    display: 'inline-block',
+                                                    whiteSpace: 'nowrap',
+                                                    padding: '0.28rem 0.65rem', 
+                                                    borderRadius: '6px', 
+                                                    background: item.status === 'MATCHED' ? '#ECFDF5' : (item.status === 'UNRECONCILED' ? '#FFFBEB' : '#EFF6FF'), 
+                                                    color: item.status === 'MATCHED' ? '#059669' : (item.status === 'UNRECONCILED' ? '#D97706' : '#2563EB'), 
+                                                    fontWeight: '800', 
+                                                    fontSize: '0.75rem',
+                                                    border: item.status === 'MATCHED' ? '1px solid #A7F3D0' : (item.status === 'UNRECONCILED' ? '1px solid #FDE68A' : '1px solid #BFDBFE')
+                                                }}>
+                                                    {item.status}
+                                                </span>
                                             </td>
                                         </tr>
                                     ))}
@@ -1713,8 +1823,8 @@ const BusinessPayments = ({
                                         <td className="whitespace-nowrap text-right" style={{ padding: '1rem', textAlign: 'right', whiteSpace: 'nowrap', minWidth: '170px' }}>
                                             <button 
                                                 type="button"
-                                                onClick={() => sendWhatsAppReminder(ov)}
-                                                title="Send reminder via WhatsApp"
+                                                onClick={() => openReminderModal(ov)}
+                                                title="Send payment reminder via SMS or WhatsApp"
                                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-all hover:bg-emerald-100 whitespace-nowrap"
                                                 style={{ 
                                                     display: 'inline-flex', 
@@ -2505,6 +2615,221 @@ const BusinessPayments = ({
                 receivables={receivables}
                 payables={supplierPayables || payables}
             />
+
+            {/* Khatabook-style Dual Reminder Modal (SMS and WhatsApp) */}
+            {reminderModalData && (
+                <div 
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+                        backdropFilter: 'blur(4px)',
+                        zIndex: 9999,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '1rem'
+                    }}
+                    onClick={() => setReminderModalData(null)}
+                >
+                    <div 
+                        style={{
+                            background: 'white',
+                            borderRadius: '24px',
+                            width: '100%',
+                            maxWidth: '460px',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+                            overflow: 'hidden',
+                            border: '1px solid #E2E8F0',
+                            animation: 'fadeIn 0.15s ease-out'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Header */}
+                        <div style={{
+                            padding: '1.25rem 1.5rem',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            borderBottom: '1px solid #F1F5F9'
+                        }}>
+                            <h3 style={{
+                                fontSize: '1.12rem',
+                                fontWeight: '800',
+                                color: '#0F172A',
+                                margin: 0
+                            }}>
+                                Request {reminderModalData.customer_name} to pay you
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setReminderModalData(null)}
+                                aria-label="Close"
+                                style={{
+                                    background: '#F1F5F9',
+                                    border: 'none',
+                                    borderRadius: '50%',
+                                    width: '32px',
+                                    height: '32px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    color: '#64748B'
+                                }}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {/* Body */}
+                        <div style={{ padding: '1.5rem' }}>
+                            {/* Outstanding Due Amount Banner */}
+                            <div style={{ marginBottom: '1.25rem' }}>
+                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0 0 0.35rem 0' }}>Outstanding Due Amount</p>
+                                <h2 style={{
+                                    fontSize: '2.4rem',
+                                    fontWeight: '900',
+                                    color: '#0F172A',
+                                    margin: 0,
+                                    letterSpacing: '-0.03em'
+                                }}>
+                                    ₹ {formatCurrency(reminderModalData.pending_amount)}
+                                </h2>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.5rem', padding: '0.3rem 0.75rem', background: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                                    <FileText size={14} style={{ color: '#64748B' }} />
+                                    <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#475569' }}>
+                                        Invoice #{reminderModalData.invoice_id} {reminderModalData.due_date ? `• Due: ${reminderModalData.due_date}` : ''}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Phone Input */}
+                            <div style={{ marginBottom: '1.25rem' }}>
+                                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '750', color: '#334155', marginBottom: '0.4rem' }}>
+                                    Customer Mobile Number
+                                </label>
+                                <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '0.65rem 0.85rem', background: '#F8FAFC' }}>
+                                    <span style={{ fontWeight: '800', color: '#64748B', fontSize: '0.9rem', marginRight: '0.5rem' }}>+91</span>
+                                    <input
+                                        type="tel"
+                                        placeholder="Enter 10-digit mobile number"
+                                        value={reminderPhoneNumber}
+                                        onChange={(e) => setReminderPhone(e.target.value)}
+                                        style={{
+                                            border: 'none',
+                                            background: 'transparent',
+                                            outline: 'none',
+                                            width: '100%',
+                                            fontSize: '0.92rem',
+                                            fontWeight: '700',
+                                            color: '#0F172A'
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Khatabook Feature Notice */}
+                            <div style={{
+                                padding: '0.85rem 1rem',
+                                background: '#F0FDF4',
+                                borderRadius: '14px',
+                                border: '1px solid #DCFCE7',
+                                marginBottom: '1.5rem',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.75rem'
+                            }}>
+                                <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#16A34A', flexShrink: 0 }}>
+                                    <Clock size={18} />
+                                </div>
+                                <div>
+                                    <p style={{ margin: 0, fontWeight: '800', fontSize: '0.82rem', color: '#166534' }}>Send Dual-Channel Reminders</p>
+                                    <p style={{ margin: 0, fontSize: '0.75rem', color: '#15803D' }}>Choose SMS or WhatsApp below to instantly dispatch the payment reminder with invoice details.</p>
+                                </div>
+                            </div>
+
+                            {/* Dual Side-by-Side Action Buttons: SMS & WHATSAPP */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                {/* SMS Button */}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const rawPhone = String(reminderPhoneNumber || reminderModalData.client_phone || '').replace(/\D/g, '');
+                                        const cleanPhone = rawPhone.length === 10 ? rawPhone : (rawPhone.startsWith('91') && rawPhone.length === 12 ? rawPhone.slice(2) : rawPhone);
+                                        const msg = `Dear ${reminderModalData.customer_name}, this is a payment reminder for Invoice #${reminderModalData.invoice_id}. Outstanding balance is ₹${formatCurrency(reminderModalData.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
+                                        
+                                        window.location.href = cleanPhone ? `sms:${cleanPhone}?body=${encodeURIComponent(msg)}` : `sms:?body=${encodeURIComponent(msg)}`;
+                                        setToast({
+                                            message: `SMS reminder opened for ${reminderModalData.customer_name}!`,
+                                            type: 'success'
+                                        });
+                                        setReminderModalData(null);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '0.5rem',
+                                        padding: '0.85rem 1rem',
+                                        borderRadius: '14px',
+                                        background: '#1D4ED8',
+                                        color: 'white',
+                                        border: 'none',
+                                        fontWeight: '850',
+                                        fontSize: '0.92rem',
+                                        letterSpacing: '0.04em',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 6px -1px rgba(29, 78, 216, 0.25)',
+                                        transition: 'all 0.15s ease'
+                                    }}
+                                >
+                                    <MessageSquare size={18} />
+                                    <span>SMS</span>
+                                </button>
+
+                                {/* WHATSAPP Button */}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const rawPhone = String(reminderPhoneNumber || reminderModalData.client_phone || '').replace(/\D/g, '');
+                                        const cleanPhone = rawPhone.length === 10 ? '91' + rawPhone : rawPhone;
+                                        const msg = `Dear ${reminderModalData.customer_name}, this is a payment reminder for Invoice #${reminderModalData.invoice_id}. Outstanding balance is ₹${formatCurrency(reminderModalData.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
+                                        
+                                        const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                                        window.open(waUrl, '_blank');
+                                        setToast({
+                                            message: `WhatsApp reminder dispatched for ${reminderModalData.customer_name}!`,
+                                            type: 'success'
+                                        });
+                                        setReminderModalData(null);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '0.5rem',
+                                        padding: '0.85rem 1rem',
+                                        borderRadius: '14px',
+                                        background: '#047857',
+                                        color: 'white',
+                                        border: 'none',
+                                        fontWeight: '850',
+                                        fontSize: '0.92rem',
+                                        letterSpacing: '0.04em',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 6px -1px rgba(4, 120, 87, 0.25)',
+                                        transition: 'all 0.15s ease'
+                                    }}
+                                >
+                                    <Send size={18} />
+                                    <span>WHATSAPP</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* In-app Toast Notification Banner (Bottom-Right UI) */}
             {toast && (

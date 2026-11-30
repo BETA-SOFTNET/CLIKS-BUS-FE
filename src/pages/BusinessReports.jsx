@@ -272,7 +272,7 @@ const BusinessReports = () => {
                     const transactions = [];
 
                     purchases.forEach(p => {
-                        const sname = p.supplier_name || p.supplier || p.vendor_name || 'Generic Cash Supplier';
+                        const sname = (p.supplier_name && p.supplier_name !== 'Generic Cash Supplier') ? p.supplier_name : (p.supplier || p.vendor_name || p.party_name || p.category || 'Direct Supplier');
                         const total = parseFloat(p.grand_total || p.total_amount || p.total || 0);
                         const paid = parseFloat(p.paid_amount !== undefined ? p.paid_amount : (p.status === 'completed' || p.status === 'paid' ? total : 0));
                         const due = parseFloat(p.due_amount !== undefined ? p.due_amount : Math.max(total - paid, 0));
