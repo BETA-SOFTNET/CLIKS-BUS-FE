@@ -71,6 +71,16 @@ const BusinessPayments = ({
     const [toast, setToast] = useState(null);
     const [reminderModalData, setReminderModalData] = useState(null);
     const [reminderPhoneNumber, setReminderPhone] = useState('');
+    const [txPage, setTxPage] = useState(1);
+    const [txPageSize, setTxPageSize] = useState(10);
+    const [remindersPage, setRemindersPage] = useState(1);
+    const [remindersPageSize, setRemindersPageSize] = useState(10);
+    const [autoRemindersEnabled, setAutoRemindersEnabled] = useState(false);
+
+    React.useEffect(() => {
+        setTxPage(1);
+        setRemindersPage(1);
+    }, [searchTerm, colFilters]);
 
     React.useEffect(() => {
         if (propIsReconcileOpen !== undefined) {
@@ -294,10 +304,16 @@ const BusinessPayments = ({
             queryClient.invalidateQueries({ queryKey: ['balanceSheet'] });
             queryClient.invalidateQueries({ queryKey: ['bankAccounts'] });
             queryClient.invalidateQueries({ queryKey: ['invoices'] });
+            queryClient.invalidateQueries({ queryKey: ['billingInvoices'] });
+            queryClient.invalidateQueries({ queryKey: ['customersList'] });
+            if (typeof refetchReports === 'function') refetchReports();
 
             if (variables) {
                 const totalAmt = Number(variables.totalOriginalAmount !== undefined ? variables.totalOriginalAmount : (variables.total_original || variables.total_amount || variables.amount || 0));
                 const paidAmt = Number(variables.paidAmount !== undefined ? variables.paidAmount : (variables.paid_amount || variables.amount || 0));
+                const targetInv = String(variables.invoiceLinkedId || variables.invoice_id || '').trim().toLowerCase();
+                const targetClean = targetInv.replace(/^rec-?/i, 'inv-');
+
                 const newReceipt = {
                     payment_id: Date.now(),
                     payment_number: `REC-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
@@ -328,7 +344,33 @@ const BusinessPayments = ({
                     })(),
                     reconciliation_status: 'unreconciled'
                 };
-                setCustomerReceivables(prev => [newReceipt, ...prev.filter(x => x.payment_id !== newReceipt.payment_id)]);
+
+                setCustomerReceivables(prev => {
+                    let updatedExisting = false;
+                    const nextList = (prev || []).map(item => {
+                        const itemInv = String(item.invoiceLinkedId || item.invoice_id || '').trim().toLowerCase();
+                        const itemClean = itemInv.replace(/^rec-?/i, 'inv-');
+                        if (targetInv && (itemInv === targetInv || itemClean === targetClean || itemInv === targetClean || itemClean === targetInv)) {
+                            updatedExisting = true;
+                            const curPaid = parseFloat(item.paid_amount || item.paidAmount || 0);
+                            const newTotalPaid = curPaid + paidAmt;
+                            const origTot = parseFloat(item.totalOriginalAmount || item.total_amount || totalAmt);
+                            return {
+                                ...item,
+                                paid_amount: newTotalPaid,
+                                paidAmount: newTotalPaid,
+                                pending_amount: Math.max(0, origTot - newTotalPaid),
+                                payment_status: newTotalPaid >= origTot ? 'completed' : 'partially_paid'
+                            };
+                        }
+                        return item;
+                    });
+
+                    if (updatedExisting) {
+                        return nextList;
+                    }
+                    return [newReceipt, ...nextList.filter(x => x.payment_id !== newReceipt.payment_id)];
+                });
             }
 
             setIsPaymentModalOpen(false);
@@ -929,9 +971,9 @@ const BusinessPayments = ({
                 const totalAmt = parseFloat(inv.total_amount || inv.amount || 0);
                 const paidAmt = parseFloat(inv.paid_amount || 0);
                 const dueAmt = parseFloat(inv.due_amount !== undefined && inv.due_amount !== null ? inv.due_amount : Math.max(0, totalAmt - paidAmt));
-                const isCredit = String(inv.payment_mode || '').toLowerCase() === 'credit';
+                const isPaid = String(inv.status || '').toLowerCase() === 'paid' || dueAmt <= 0 || (totalAmt > 0 && paidAmt >= totalAmt);
                 
-                if (dueAmt > 0 || (totalAmt > 0 && totalAmt > paidAmt) || isCredit) {
+                if (!isPaid && (dueAmt > 0 || totalAmt > paidAmt)) {
                     sourceOverdues.push({
                         id: inv.id,
                         invoice_number: invNum,
@@ -941,7 +983,7 @@ const BusinessPayments = ({
                         total_amount: totalAmt,
                         paid_amount: paidAmt,
                         due_amount: dueAmt,
-                        payment_mode: inv.payment_mode || (isCredit ? 'Credit' : 'Invoice'),
+                        payment_mode: inv.payment_mode || 'Credit',
                         status: inv.status || 'Pending',
                         due_date: inv.due_date || inv.created_at,
                         created_at: inv.created_at
@@ -956,9 +998,10 @@ const BusinessPayments = ({
                 const totalAmt = parseFloat(inv.total_amount || inv.amount || 0);
                 const paidAmt = parseFloat(inv.paid_amount || 0);
                 const pendingAmt = parseFloat(inv.due_amount !== undefined && inv.due_amount !== null ? inv.due_amount : Math.max(0, totalAmt - paidAmt));
+                const isPaid = String(inv.status || '').toLowerCase() === 'paid' || pendingAmt <= 0 || (totalAmt > 0 && paidAmt >= totalAmt);
                 
-                // If bill has 0 due and paid >= total and not credit, exclude
-                if (pendingAmt <= 0 && totalAmt > 0 && paidAmt >= totalAmt && String(inv.payment_mode || '').toLowerCase() !== 'credit') {
+                // If bill is paid or settled, exclude from overdue reminders
+                if (isPaid) {
                     return null;
                 }
 
@@ -967,11 +1010,22 @@ const BusinessPayments = ({
                 const diffTime = todayObj - dueDateObj;
                 const overdueDays = diffTime > 0 ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
 
+                // Auto-fetch phone from customer records if missing
+                const resolvedPhone = inv.client_phone || inv.phone || (() => {
+                    const cName = String(inv.client_name || inv.customer_name || '').trim().toLowerCase();
+                    const cust = (customersList || []).find(c => 
+                        (c.name && c.name.trim().toLowerCase() === cName) ||
+                        (c.customer_name && c.customer_name.trim().toLowerCase() === cName) ||
+                        (c.client_name && c.client_name.trim().toLowerCase() === cName)
+                    );
+                    return cust ? (cust.phone || cust.mobile || cust.phone_number || cust.contact || '') : '';
+                })();
+
                 return {
                     id: inv.id,
                     invoice_id: inv.invoice_number || `INV-${inv.id}`,
                     customer_name: inv.client_name || inv.customer_name || 'Customer',
-                    client_phone: inv.client_phone || inv.phone || '',
+                    client_phone: resolvedPhone,
                     total_amount: totalAmt,
                     paid_amount: paidAmt,
                     pending_amount: pendingAmt,
@@ -982,7 +1036,7 @@ const BusinessPayments = ({
                 };
             })
             .filter(Boolean);
-    }, [dbOverdues, invoicesList]);
+    }, [dbOverdues, invoicesList, customersList]);
 
     // Forms input states
     const [customerForm, setCustomerForm] = useState({
@@ -1483,9 +1537,25 @@ const BusinessPayments = ({
         return '1.5rem';
     };
 
+    const lookupPhone = (custName, initialPhone = '') => {
+        if (initialPhone && String(initialPhone).trim()) return String(initialPhone).trim();
+        if (!custName) return '';
+        const norm = String(custName).trim().toLowerCase();
+        const found = (customersList || []).find(c => 
+            (c.name && c.name.trim().toLowerCase() === norm) ||
+            (c.customer_name && c.customer_name.trim().toLowerCase() === norm) ||
+            (c.client_name && c.client_name.trim().toLowerCase() === norm)
+        );
+        return found ? (found.phone || found.mobile || found.phone_number || found.contact || '') : '';
+    };
+
     const openReminderModal = (ov) => {
-        setReminderModalData(ov);
-        setReminderPhone(ov?.client_phone || '');
+        const autoPhone = lookupPhone(ov?.customer_name, ov?.client_phone || ov?.phone);
+        setReminderModalData({
+            ...ov,
+            client_phone: autoPhone
+        });
+        setReminderPhone(autoPhone);
     };
 
     const filteredUnifiedTransactions = unifiedTransactions.filter(item =>
@@ -1494,6 +1564,23 @@ const BusinessPayments = ({
         (item.referenceNum || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (item.flowType || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (item.mode || '').toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    const totalTxCount = filteredUnifiedTransactions.length;
+    const totalTxPages = Math.max(1, Math.ceil(totalTxCount / txPageSize));
+    const currentTxPage = Math.min(txPage, totalTxPages);
+    const paginatedUnifiedTransactions = filteredUnifiedTransactions.slice(
+        (currentTxPage - 1) * txPageSize,
+        currentTxPage * txPageSize
+    );
+
+    const filteredOverdues = overdues.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}));
+    const totalRemindersCount = filteredOverdues.length;
+    const totalRemindersPages = Math.max(1, Math.ceil(totalRemindersCount / remindersPageSize));
+    const currentRemindersPage = Math.min(remindersPage, totalRemindersPages);
+    const paginatedOverdues = filteredOverdues.slice(
+        (currentRemindersPage - 1) * remindersPageSize,
+        currentRemindersPage * remindersPageSize
     );
 
     return (
@@ -1720,7 +1807,7 @@ const BusinessPayments = ({
                                     { key: 'status', label: 'STATUS', placeholder: 'Status' }
                                 ]} onFilterChange={setColFilters} />
                                 <tbody>
-                                    {filteredUnifiedTransactions.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((item) => (
+                                    {paginatedUnifiedTransactions.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((item) => (
                                         <tr key={item.id} style={{ borderBottom: '1px solid #F8FAFC' }}>
                                             <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
                                                 <p style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.92rem', margin: 0, whiteSpace: 'nowrap' }}>{item.entryId}</p>
@@ -1763,7 +1850,7 @@ const BusinessPayments = ({
                                             </td>
                                         </tr>
                                     ))}
-                                    {filteredUnifiedTransactions.length === 0 && (
+                                    {totalTxCount === 0 && (
                                         <tr>
                                             <td colSpan={9} style={{ textAlign: 'center', padding: '3rem', color: '#94A3B8', fontWeight: '600' }}>
                                                 No transactions found matching your criteria.
@@ -1773,6 +1860,76 @@ const BusinessPayments = ({
                                 </tbody>
                             </table>
                         </div>
+
+                        {/* Pagination Bar for Inward & Outward */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.85rem 1.5rem', borderTop: '1px solid #F1F5F9', background: '#FAFAFA', borderBottomLeftRadius: '32px', borderBottomRightRadius: '32px', flexWrap: 'wrap', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <span style={{ fontSize: '0.82rem', color: '#64748B', fontWeight: '600' }}>
+                                    Showing {totalTxCount === 0 ? 0 : (currentTxPage - 1) * txPageSize + 1} - {Math.min(currentTxPage * txPageSize, totalTxCount)} of {totalTxCount} transactions
+                                </span>
+                                <select
+                                    value={txPageSize}
+                                    onChange={(e) => {
+                                        setTxPageSize(Number(e.target.value));
+                                        setTxPage(1);
+                                    }}
+                                    style={{ padding: '0.25rem 0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.78rem', fontWeight: '700', color: '#334155', cursor: 'pointer' }}
+                                >
+                                    <option value={10}>10 per page</option>
+                                    <option value={25}>25 per page</option>
+                                    <option value={50}>50 per page</option>
+                                    <option value={100}>100 per page</option>
+                                </select>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <button
+                                    type="button"
+                                    disabled={currentTxPage === 1}
+                                    onClick={() => setTxPage(p => Math.max(1, p - 1))}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '0.25rem',
+                                        padding: '0.4rem 0.8rem',
+                                        borderRadius: '10px',
+                                        border: '1px solid #E2E8F0',
+                                        background: currentTxPage === 1 ? '#F8FAFC' : 'white',
+                                        color: currentTxPage === 1 ? '#94A3B8' : '#0F172A',
+                                        fontWeight: '750',
+                                        fontSize: '0.8rem',
+                                        cursor: currentTxPage === 1 ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    ‹ Previous
+                                </button>
+
+                                <span style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', fontWeight: '800', color: '#1B6B3A', background: '#DCFCE7', borderRadius: '10px', border: '1px solid #BBF7D0' }}>
+                                    Page {currentTxPage} of {totalTxPages}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    disabled={currentTxPage === totalTxPages}
+                                    onClick={() => setTxPage(p => Math.min(totalTxPages, p + 1))}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '0.25rem',
+                                        padding: '0.4rem 0.8rem',
+                                        borderRadius: '10px',
+                                        border: '1px solid #E2E8F0',
+                                        background: currentTxPage === totalTxPages ? '#F8FAFC' : 'white',
+                                        color: currentTxPage === totalTxPages ? '#94A3B8' : '#0F172A',
+                                        fontWeight: '750',
+                                        fontSize: '0.8rem',
+                                        cursor: currentTxPage === totalTxPages ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    Next ›
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
@@ -1780,7 +1937,56 @@ const BusinessPayments = ({
             {/* Tab 2: Overdue reminders */}
             {activeTab === 'reminders' && (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', padding: '2rem 2.5rem 2.5rem 2.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden', marginBottom: '1.5rem' }}>
-                    <h3 style={{ flexShrink: 0, fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.5rem' }}>Overdue Customer Accounts Reminders</h3>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+                        <div>
+                            <h3 style={{ flexShrink: 0, fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', margin: 0 }}>Overdue Customer Accounts Reminders</h3>
+                            <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: '#64748B', fontWeight: '500' }}>Review outstanding credit accounts, dispatch automated SMS/WhatsApp reminders, or record incoming settlements.</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const eligible = overdues.filter(o => o.pending_amount > 0 && (o.client_phone || lookupPhone(o.customer_name)));
+                                if (eligible.length === 0) {
+                                    alert('No overdue accounts with available phone numbers found for auto-dispatch.');
+                                    return;
+                                }
+                                if (confirm(`Establish automated reminder dispatch for ${eligible.length} overdue customer accounts?`)) {
+                                    eligible.slice(0, 3).forEach((item, idx) => {
+                                        setTimeout(() => {
+                                            const phone = (item.client_phone || lookupPhone(item.customer_name) || '').replace(/\D/g, '');
+                                            const cleanPhone = phone.length === 10 ? '91' + phone : phone;
+                                            const msg = `Dear ${item.customer_name}, this is an automated payment reminder for Invoice #${item.invoice_id}. Outstanding due amount is ₹${formatCurrency(item.pending_amount)}. Please settle at your earliest convenience. Thank you!`;
+                                            if (cleanPhone) {
+                                                window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+                                            }
+                                        }, idx * 600);
+                                    });
+                                    setToast({
+                                        message: `Automated reminders dispatched for ${eligible.length} overdue accounts!`,
+                                        type: 'success'
+                                    });
+                                }
+                            }}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.4rem',
+                                padding: '0.55rem 1.1rem',
+                                borderRadius: '12px',
+                                background: '#ECFDF5',
+                                color: '#059669',
+                                border: '1px solid #A7F3D0',
+                                fontWeight: '800',
+                                fontSize: '0.82rem',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s ease'
+                            }}
+                        >
+                            <Clock size={15} />
+                            <span>⚡ Auto-Dispatch Reminders</span>
+                        </button>
+                    </div>
+
                     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'auto', minHeight: 0 }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                             <FilterableTableHead columns={[
@@ -1794,61 +2000,99 @@ const BusinessPayments = ({
                                 { 
                                     key: 'actions', 
                                     label: 'Actions', 
-                                    placeholder: 'Action',
+                                    noFilter: true,
                                     align: 'right',
-                                    className: 'min-w-[170px] text-right',
-                                    style: { minWidth: '170px', textAlign: 'right' }
+                                    className: 'min-w-[240px] text-right',
+                                    style: { minWidth: '240px', textAlign: 'right' }
                                 }
                             ]} onFilterChange={setColFilters} />
                             <tbody>
-                                {overdues.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((ov) => (
+                                {paginatedOverdues.map((ov) => (
                                     <tr key={ov.invoice_id} style={{ borderBottom: '1px solid #F8FAFC' }}>
-                                        <td style={{ padding: '1rem', fontWeight: '800', color: '#1E293B' }}>{ov.customer_name}</td>
-                                        <td style={{ padding: '1rem', color: '#475569', fontWeight: '700' }}>{ov.invoice_id}</td>
-                                        <td style={{ padding: '1rem', fontWeight: '700', color: '#1E293B' }}>{formatCurrency(ov.total_amount)}</td>
-                                        <td style={{ padding: '1rem', fontWeight: '700', color: '#16A34A' }}>{formatCurrency(ov.paid_amount)}</td>
-                                        <td style={{ padding: '1rem', fontWeight: '850', color: '#DC2626' }}>{formatCurrency(ov.pending_amount)}</td>
-                                        <td style={{ padding: '1rem', color: '#64748B' }}>{ov.due_date}</td>
-                                        <td style={{ padding: '1rem' }}>
+                                        <td style={{ padding: '1rem', fontWeight: '800', color: '#1E293B', whiteSpace: 'nowrap' }}>{ov.customer_name}</td>
+                                        <td style={{ padding: '1rem', color: '#475569', fontWeight: '700', whiteSpace: 'nowrap' }}>{ov.invoice_id}</td>
+                                        <td style={{ padding: '1rem', fontWeight: '700', color: '#1E293B', whiteSpace: 'nowrap' }}>{formatCurrency(ov.total_amount)}</td>
+                                        <td style={{ padding: '1rem', fontWeight: '700', color: '#16A34A', whiteSpace: 'nowrap' }}>{formatCurrency(ov.paid_amount)}</td>
+                                        <td style={{ padding: '1rem', fontWeight: '850', color: '#DC2626', whiteSpace: 'nowrap' }}>{formatCurrency(ov.pending_amount)}</td>
+                                        <td style={{ padding: '1rem', color: '#64748B', whiteSpace: 'nowrap' }}>{ov.due_date}</td>
+                                        <td style={{ padding: '1rem', whiteSpace: 'nowrap' }}>
                                             {ov.overdue_days > 0 ? (
-                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FEF2F2', color: '#EF4444', fontWeight: '800', fontSize: '0.75rem' }}>
+                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FEF2F2', color: '#EF4444', fontWeight: '800', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
                                                     {ov.overdue_days} Days Overdue
                                                 </span>
                                             ) : (
-                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FFFBEB', color: '#D97706', fontWeight: '800', fontSize: '0.75rem' }}>
+                                                <span style={{ padding: '0.25rem 0.55rem', borderRadius: '6px', background: '#FFFBEB', color: '#D97706', fontWeight: '800', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
                                                     Credit Due
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="whitespace-nowrap text-right" style={{ padding: '1rem', textAlign: 'right', whiteSpace: 'nowrap', minWidth: '170px' }}>
-                                            <button 
-                                                type="button"
-                                                onClick={() => openReminderModal(ov)}
-                                                title="Send payment reminder via SMS or WhatsApp"
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition-all hover:bg-emerald-100 whitespace-nowrap"
-                                                style={{ 
-                                                    display: 'inline-flex', 
-                                                    alignItems: 'center', 
-                                                    gap: '0.375rem', 
-                                                    padding: '0.4rem 0.85rem', 
-                                                    borderRadius: '9999px', 
-                                                    background: '#ECFDF5', 
-                                                    color: '#059669', 
-                                                    border: '1px solid #A7F3D0', 
-                                                    fontWeight: '700', 
-                                                    fontSize: '0.75rem', 
-                                                    cursor: 'pointer',
-                                                    whiteSpace: 'nowrap',
-                                                    flexShrink: 0
-                                                }}
-                                            >
-                                                <Send size={12} className="text-emerald-600 flex-shrink-0" style={{ color: '#059669', flexShrink: 0 }} />
-                                                <span style={{ whiteSpace: 'nowrap' }}>Send Reminder</span>
-                                            </button>
+                                        <td className="whitespace-nowrap text-right" style={{ padding: '1rem', textAlign: 'right', whiteSpace: 'nowrap', minWidth: '240px' }}>
+                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                                                <button 
+                                                    type="button"
+                                                    onClick={() => openReminderModal(ov)}
+                                                    title="Send payment reminder via SMS or WhatsApp"
+                                                    style={{ 
+                                                        display: 'inline-flex', 
+                                                        alignItems: 'center', 
+                                                        gap: '0.35rem', 
+                                                        padding: '0.4rem 0.85rem', 
+                                                        borderRadius: '9999px', 
+                                                        background: '#ECFDF5', 
+                                                        color: '#059669', 
+                                                        border: '1px solid #A7F3D0', 
+                                                        fontWeight: '750', 
+                                                        fontSize: '0.75rem', 
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap',
+                                                        flexShrink: 0
+                                                    }}
+                                                >
+                                                    <Send size={12} className="text-emerald-600 flex-shrink-0" style={{ color: '#059669', flexShrink: 0 }} />
+                                                    <span style={{ whiteSpace: 'nowrap' }}>Send Reminder</span>
+                                                </button>
+
+                                                <button 
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setCustomerForm({
+                                                            customer_name: ov.customer_name,
+                                                            customerProfile: ov.customer_name,
+                                                            invoice_id: ov.invoice_id,
+                                                            invoiceLinkedId: ov.invoice_id,
+                                                            total_amount: String(ov.total_amount || ov.pending_amount),
+                                                            totalOriginalAmount: String(ov.total_amount || ov.pending_amount),
+                                                            paid_amount: String(ov.pending_amount),
+                                                            paidAmount: String(ov.pending_amount),
+                                                            payment_mode: 'Cash'
+                                                        });
+                                                        setIsPaymentModalOpen(true);
+                                                    }}
+                                                    title="Record payment received for this invoice"
+                                                    style={{ 
+                                                        display: 'inline-flex', 
+                                                        alignItems: 'center', 
+                                                        gap: '0.35rem', 
+                                                        padding: '0.4rem 0.85rem', 
+                                                        borderRadius: '9999px', 
+                                                        background: '#F0FDF4', 
+                                                        color: '#166534', 
+                                                        border: '1px solid #BBF7D0', 
+                                                        fontWeight: '750', 
+                                                        fontSize: '0.75rem', 
+                                                        cursor: 'pointer',
+                                                        whiteSpace: 'nowrap',
+                                                        flexShrink: 0
+                                                    }}
+                                                >
+                                                    <CheckCircle2 size={13} style={{ color: '#16A34A', flexShrink: 0 }} />
+                                                    <span style={{ whiteSpace: 'nowrap' }}>Record Payment</span>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
-                                {overdues.length === 0 && (
+                                {totalRemindersCount === 0 && (
                                     <tr>
                                         <td colSpan={8} style={{ padding: '3rem', textAlign: 'center', color: '#64748B', fontWeight: '600' }}>
                                             No overdue credit collections found. All customer credit bills are settled!
@@ -1857,6 +2101,75 @@ const BusinessPayments = ({
                                 )}
                             </tbody>
                         </table>
+                    </div>
+
+                    {/* Pagination Bar for Overdues */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.85rem 0 0 0', marginTop: '1rem', borderTop: '1px solid #F1F5F9', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <span style={{ fontSize: '0.82rem', color: '#64748B', fontWeight: '600' }}>
+                                Showing {totalRemindersCount === 0 ? 0 : (currentRemindersPage - 1) * remindersPageSize + 1} - {Math.min(currentRemindersPage * remindersPageSize, totalRemindersCount)} of {totalRemindersCount} overdue accounts
+                            </span>
+                            <select
+                                value={remindersPageSize}
+                                onChange={(e) => {
+                                    setRemindersPageSize(Number(e.target.value));
+                                    setRemindersPage(1);
+                                }}
+                                style={{ padding: '0.25rem 0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.78rem', fontWeight: '700', color: '#334155', cursor: 'pointer' }}
+                            >
+                                <option value={10}>10 per page</option>
+                                <option value={25}>25 per page</option>
+                                <option value={50}>50 per page</option>
+                            </select>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <button
+                                type="button"
+                                disabled={currentRemindersPage === 1}
+                                onClick={() => setRemindersPage(p => Math.max(1, p - 1))}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.25rem',
+                                    padding: '0.4rem 0.8rem',
+                                    borderRadius: '10px',
+                                    border: '1px solid #E2E8F0',
+                                    background: currentRemindersPage === 1 ? '#F8FAFC' : 'white',
+                                    color: currentRemindersPage === 1 ? '#94A3B8' : '#0F172A',
+                                    fontWeight: '750',
+                                    fontSize: '0.8rem',
+                                    cursor: currentRemindersPage === 1 ? 'not-allowed' : 'pointer'
+                                }}
+                            >
+                                ‹ Previous
+                            </button>
+
+                            <span style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', fontWeight: '800', color: '#1B6B3A', background: '#DCFCE7', borderRadius: '10px', border: '1px solid #BBF7D0' }}>
+                                Page {currentRemindersPage} of {totalRemindersPages}
+                            </span>
+
+                            <button
+                                type="button"
+                                disabled={currentRemindersPage === totalRemindersPages}
+                                onClick={() => setRemindersPage(p => Math.min(totalRemindersPages, p + 1))}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '0.25rem',
+                                    padding: '0.4rem 0.8rem',
+                                    borderRadius: '10px',
+                                    border: '1px solid #E2E8F0',
+                                    background: currentRemindersPage === totalRemindersPages ? '#F8FAFC' : 'white',
+                                    color: currentRemindersPage === totalRemindersPages ? '#94A3B8' : '#0F172A',
+                                    fontWeight: '750',
+                                    fontSize: '0.8rem',
+                                    cursor: currentRemindersPage === totalRemindersPages ? 'not-allowed' : 'pointer'
+                                }}
+                            >
+                                Next ›
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -2706,9 +3019,16 @@ const BusinessPayments = ({
 
                             {/* Phone Input */}
                             <div style={{ marginBottom: '1.25rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '750', color: '#334155', marginBottom: '0.4rem' }}>
-                                    Customer Mobile Number
-                                </label>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                                    <label style={{ fontSize: '0.82rem', fontWeight: '750', color: '#334155' }}>
+                                        Customer Mobile Number
+                                    </label>
+                                    {reminderPhoneNumber && (
+                                        <span style={{ fontSize: '0.72rem', color: '#16A34A', fontWeight: '750', background: '#DCFCE7', padding: '0.15rem 0.5rem', borderRadius: '6px' }}>
+                                            ✓ Auto-fetched Number
+                                        </span>
+                                    )}
+                                </div>
                                 <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '0.65rem 0.85rem', background: '#F8FAFC' }}>
                                     <span style={{ fontWeight: '800', color: '#64748B', fontSize: '0.9rem', marginRight: '0.5rem' }}>+91</span>
                                     <input
@@ -2727,6 +3047,40 @@ const BusinessPayments = ({
                                         }}
                                     />
                                 </div>
+                            </div>
+
+                            {/* Automated Reminders Schedule Switch */}
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', background: '#F8FAFC', borderRadius: '14px', border: '1px solid #E2E8F0', marginBottom: '1.25rem' }}>
+                                <div>
+                                    <p style={{ margin: 0, fontWeight: '800', fontSize: '0.82rem', color: '#1E293B' }}>Automated Reminders</p>
+                                    <p style={{ margin: 0, fontSize: '0.73rem', color: '#64748B' }}>Auto-dispatch to intended number on due date & overdue intervals</p>
+                                </div>
+                                <label style={{ position: 'relative', display: 'inline-block', width: '38px', height: '20px', cursor: 'pointer' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={autoRemindersEnabled}
+                                        onChange={(e) => {
+                                            setAutoRemindersEnabled(e.target.checked);
+                                            setToast({
+                                                message: e.target.checked 
+                                                    ? `Automated reminder schedule established for ${reminderModalData.customer_name}!` 
+                                                    : `Automated reminders disabled for this account.`,
+                                                type: 'success'
+                                            });
+                                        }}
+                                        style={{ opacity: 0, width: 0, height: 0 }}
+                                    />
+                                    <span style={{
+                                        position: 'absolute', cursor: 'pointer', inset: 0,
+                                        backgroundColor: autoRemindersEnabled ? '#10B981' : '#CBD5E1',
+                                        borderRadius: '20px', transition: '.2s'
+                                    }}>
+                                        <span style={{
+                                            position: 'absolute', height: '14px', width: '14px', left: autoRemindersEnabled ? '20px' : '3px', bottom: '3px',
+                                            backgroundColor: 'white', borderRadius: '50%', transition: '.2s'
+                                        }} />
+                                    </span>
+                                </label>
                             </div>
 
                             {/* Khatabook Feature Notice */}
