@@ -1161,8 +1161,15 @@ html, body, .sidebar, .topbar, .main-content-area, .card, .stat-card {
   #printable-barcode-sticker,
   #printable-barcode-sticker *,
   .printable-barcode-area,
-  .printable-barcode-area * {
+  .printable-barcode-area *,
+  #split-print-area,
+  #split-print-area * {
     visibility: visible;
+  }
+  .no-print,
+  .no-print * {
+    display: none !important;
+    visibility: hidden !important;
   }
 
   /* Center receipt horizontally on the physical page / print sheet */
