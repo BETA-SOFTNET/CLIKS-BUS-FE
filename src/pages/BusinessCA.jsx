@@ -361,6 +361,7 @@ export default function BusinessCA({ mode }) {
     const [showAddClientModal, setShowAddClientModal] = useState(false);
     const [newClientName, setNewClientName] = useState('');
     const [newClientEmail, setNewClientEmail] = useState('');
+    const [clientLookupMatch, setClientLookupMatch] = useState(null);
     const newClientStatus = 'Active';
     const [newClientRegime, setNewClientRegime] = useState('New');
     const [newClientIncome, setNewClientIncome] = useState('');
@@ -893,33 +894,43 @@ export default function BusinessCA({ mode }) {
                 }
                 return response;
             } catch (err) {
-                throw err?.message ? err : new Error('Unable to save GST credentials. Please try again.');
+                throw err?.message ? err : new Error('Unable to save portal credentials. Please try again.');
             }
         },
-        onSuccess: () => {
+        onSuccess: (res, variables) => {
             refetchOwnerGstCreds();
-            alert('GST Portal credentials saved and shared successfully!');
+            const portalObj = AUDIT_PORTALS.find(p => p.id === variables?.portalType);
+            alert(`${portalObj?.name || 'Portal'} credentials saved and shared successfully!`);
         },
         onError: (err) => alert(err?.response?.data?.message || err?.message || 'Failed to save credentials')
     });
 
     const revokeOwnerGstMutation = useMutation({
-        mutationFn: async () => {
+        mutationFn: async (portalType) => {
             try {
-                const response = await caService.revokeOwnerGstCredentials();
+                const response = await caService.revokeOwnerGstCredentials(portalType);
                 if (!response) {
                     throw new Error('Server returned an empty response.');
                 }
                 return response;
             } catch (err) {
-                throw err?.message ? err : new Error('Unable to revoke GST credentials. Please try again.');
+                throw err?.message ? err : new Error('Unable to revoke portal credentials. Please try again.');
             }
         },
-        onSuccess: () => {
+        onSuccess: (res, portalType) => {
             refetchOwnerGstCreds();
-            setOwnerGstUser('');
-            setOwnerGstPass('');
-            alert('GST Portal credentials access revoked successfully.');
+            if (portalType) {
+                setPortalsState(prev => ({
+                    ...prev,
+                    [portalType]: { username: '', password: '' }
+                }));
+            }
+            if (!portalType || portalType === 'gst') {
+                setOwnerGstUser('');
+                setOwnerGstPass('');
+            }
+            const portalObj = AUDIT_PORTALS.find(p => p.id === portalType);
+            alert(`${portalObj?.name || 'Portal'} credentials access revoked successfully.`);
         },
         onError: (err) => alert(err?.response?.data?.message || err?.message || 'Failed to revoke access')
     });
@@ -1041,14 +1052,77 @@ export default function BusinessCA({ mode }) {
         });
     };
 
+    // Lookup registered user by email when adding a client so real name is auto-fetched cleanly
+    useEffect(() => {
+        if (!showAddClientModal) return;
+        const emailTrim = (newClientEmail || '').trim().toLowerCase();
+        if (!emailTrim || !emailTrim.includes('@')) {
+            setClientLookupMatch(null);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            try {
+                const res = await caService.lookupUserByEmail(emailTrim);
+                if (res?.found && res?.name) {
+                    setClientLookupMatch(res);
+                    setNewClientName(res.name);
+                } else {
+                    setClientLookupMatch(null);
+                }
+            } catch {
+                setClientLookupMatch(null);
+            }
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [showAddClientModal, newClientEmail]);
+
+    const closeClientModal = () => {
+        setShowAddClientModal(false);
+        setNewClientName('');
+        setNewClientEmail('');
+        setNewClientRegime('New');
+        setNewClientIncome('');
+        setClientLookupMatch(null);
+    };
+
+    const closeRequestModal = () => {
+        setShowAddRequestModal(false);
+        setNewRequestClient('');
+        setNewRequestClientEmail('');
+        setNewRequestTitle('');
+        setNewRequestDesc('');
+        setNewRequestDueDate('');
+        setNewRequestPriority('Medium');
+        setNewRequestDocType('Form 16');
+        setIsCustomDocType(false);
+        setCustomDocTypeInput('');
+    };
+
+    const closeTaskModal = () => {
+        setShowAddTaskModal(false);
+        setNewTaskClient('');
+        setNewTaskBusinessOwnerEmail('');
+        setNewTaskTitle('');
+        setNewTaskPriority('Medium');
+        setNewTaskDueDate('');
+        setNewTaskAskForDocument(false);
+    };
+
+    const closeTeamModal = () => {
+        setShowAddTeamMemberModal(false);
+        setNewTeamEmail('');
+        setNewTeamRole('Senior Tax Consultant');
+        setCustomTeamRole('');
+    };
+
     useEffect(() => {
         if (showAddRequestModal && allPracticeClients.length > 0) {
             const matched = allPracticeClients.find(c => c.name === newRequestClient);
             if (!matched && newRequestClient !== '__custom__') {
                 setNewRequestClient(allPracticeClients[0].name || '');
                 setNewRequestClientEmail(allPracticeClients[0].email || '');
-            } else if (matched && !newRequestClientEmail) {
-                setNewRequestClientEmail(matched.email || '');
+            } else if (matched && matched.email && !newRequestClientEmail) {
+                setNewRequestClientEmail(matched.email);
             }
         }
     }, [showAddRequestModal, allPracticeClients, newRequestClient, newRequestClientEmail]);
@@ -1059,8 +1133,8 @@ export default function BusinessCA({ mode }) {
             if (!matched && newTaskClient !== '__custom__') {
                 setNewTaskClient(allPracticeClients[0].name || '');
                 setNewTaskBusinessOwnerEmail(allPracticeClients[0].email || '');
-            } else if (matched && !newTaskBusinessOwnerEmail) {
-                setNewTaskBusinessOwnerEmail(matched.email || '');
+            } else if (matched && matched.email && !newTaskBusinessOwnerEmail) {
+                setNewTaskBusinessOwnerEmail(matched.email);
             }
         }
     }, [showAddTaskModal, allPracticeClients, newTaskClient, newTaskBusinessOwnerEmail]);
@@ -2199,7 +2273,9 @@ export default function BusinessCA({ mode }) {
 
                                                 {/* Tabs Selector for Portals */}
                                                 <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px', borderBottom: '1px solid #E2E8F0' }}>
-                                                    {AUDIT_PORTALS.map(portal => (
+                                                    {AUDIT_PORTALS.map(portal => {
+                                                        const portalShared = ownerGstCreds?.portals?.[portal.id]?.isShared || (portal.id === 'gst' && ownerGstCreds?.gstShareStatus === 'Shared');
+                                                        return (
                                                         <button
                                                             key={portal.id}
                                                             type="button"
@@ -2208,8 +2284,8 @@ export default function BusinessCA({ mode }) {
                                                                 padding: '8px 14px',
                                                                 borderRadius: '8px',
                                                                 border: '1.5px solid',
-                                                                borderColor: activePortalTab === portal.id ? '#004aad' : '#CBD5E1',
-                                                                background: activePortalTab === portal.id ? '#EFF6FF' : '#FFFFFF',
+                                                                borderColor: activePortalTab === portal.id ? '#004aad' : (portalShared ? '#BBF7D0' : '#CBD5E1'),
+                                                                background: activePortalTab === portal.id ? '#EFF6FF' : (portalShared ? '#F0FDF4' : '#FFFFFF'),
                                                                 color: activePortalTab === portal.id ? '#004aad' : '#475569',
                                                                 fontWeight: activePortalTab === portal.id ? '800' : '600',
                                                                 fontSize: '12.5px',
@@ -2223,8 +2299,12 @@ export default function BusinessCA({ mode }) {
                                                         >
                                                             <span>{portal.icon}</span>
                                                             <span>{portal.shortName}</span>
+                                                            {portalShared && (
+                                                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#16A34A', flexShrink: 0 }} title="Shared with CA" />
+                                                            )}
                                                         </button>
-                                                    ))}
+                                                        );
+                                                    })}
                                                 </div>
 
                                                 {(() => {
@@ -2334,7 +2414,7 @@ export default function BusinessCA({ mode }) {
                                                                         type="button"
                                                                         onClick={() => {
                                                                             if (confirm(`Are you sure you want to revoke ${curPortal.name} credentials access? Your CA will no longer be able to view them.`)) {
-                                                                                revokeOwnerGstMutation.mutate();
+                                                                                revokeOwnerGstMutation.mutate(activePortalTab);
                                                                             }
                                                                         }}
                                                                         style={{ padding: '10px 20px', background: '#FFF1F2', color: '#E11D48', border: '1px solid #FECDD3', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer' }}
@@ -5241,17 +5321,17 @@ export default function BusinessCA({ mode }) {
                                                             {gstShareStatus === 'Not Shared' && (
                                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                                                     <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                        🔑 GST Portal Credentials
+                                                                        🔐 Government & Compliance Portal Credentials
                                                                     </h3>
                                                                     <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: '1.5', fontWeight: '600' }}>
-                                                                        GST Portal credentials have not been provided by the Business Owner.
+                                                                        Portal credentials (GST, Income Tax, TRACES, MCA, EPFO) have not been provided by the Business Owner.
                                                                     </p>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => requestGstCredentialsMutation.mutate(selectedWorkpaperClientId)}
                                                                         style={{ padding: '10px 16px', background: '#1E3A8A', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' }}
                                                                     >
-                                                                        🔑 Request GST Portal Credentials
+                                                                        🔑 Request Portal Credentials
                                                                     </button>
                                                                 </div>
                                                             )}
@@ -5260,7 +5340,7 @@ export default function BusinessCA({ mode }) {
                                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                                         <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                            🔑 GST Portal Credentials
+                                                                            🔐 Government & Compliance Portal Credentials
                                                                         </h3>
                                                                         <span style={{ fontSize: '12px', fontWeight: '800', color: '#D97706', background: '#FEF3C7', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#D97706' }}></span>
@@ -5286,7 +5366,7 @@ export default function BusinessCA({ mode }) {
                                                                         }}
                                                                     >
                                                                         <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                            🔐 GST Portal Credentials
+                                                                            🔐 Government & Compliance Portal Credentials
                                                                         </h3>
                                                                         <span
                                                                             style={{
@@ -5311,7 +5391,7 @@ export default function BusinessCA({ mode }) {
                                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
                                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                                                                             <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: '650' }}>
-                                                                                Business Owner has securely shared their GST Portal credentials.
+                                                                                Business Owner has securely shared portal credentials.
                                                                             </span>
                                                                             <span style={{ fontSize: '12px', fontWeight: '800', color: '#16A34A', background: '#DCFCE7', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                                                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#16A34A' }}></span>
@@ -5497,7 +5577,7 @@ export default function BusinessCA({ mode }) {
                                                             {gstShareStatus === 'Revoked' && (
                                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                                                     <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                        🔐 GST Portal Credentials
+                                                                        🔐 Government & Compliance Portal Credentials
                                                                     </h3>
                                                                     <span style={{ fontSize: '12px', fontWeight: '800', color: '#DC2626', background: '#FEE2E2', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', width: 'fit-content' }}>
                                                                         <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#DC2626' }}></span>
@@ -6010,6 +6090,13 @@ export default function BusinessCA({ mode }) {
                                     </div>
                                 </Motion.div>
                             )}
+
+                            {/* AUDIT ENGINE SHORTCUT SUB-TABS (Smart Vouching, Fixed Asset, Bank BRS) */}
+                            {(personalTab === 'smart_vouching' || personalTab === 'fixed_asset' || personalTab === 'bank_brs') && (
+                                <Motion.div key={personalTab} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                                    {selectedAuditorRole === 'tax' ? <TaxAuditForm3CDHub /> : <StatutoryFinancialAuditSuite />}
+                                </Motion.div>
+                            )}
                         </AnimatePresence>
                     </div>
 
@@ -6020,12 +6107,43 @@ export default function BusinessCA({ mode }) {
                                 <h3 style={{ fontSize: '16px', fontWeight: '900', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>👤 Register New Taxpayer Client</h3>
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TAXPAYER FULL NAME</label>
-                                    <input type="text" value={newClientName} onChange={e => setNewClientName(e.target.value)} required placeholder="Aditya Birla, Rohan Sharma..." style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }} />
+                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>EMAIL ADDRESS (Business Owner Mail) *</label>
+                                    <input
+                                        type="email"
+                                        value={newClientEmail}
+                                        onChange={e => setNewClientEmail(e.target.value)}
+                                        required
+                                        placeholder="client@business.com"
+                                        style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }}
+                                    />
+                                    {clientLookupMatch?.found && (
+                                        <span style={{ fontSize: '11.5px', fontWeight: '750', color: '#15803d', background: '#F0FDF4', padding: '4px 10px', borderRadius: '6px', border: '1px solid #BBF7D0' }}>
+                                            ✓ Fetched registered taxpayer: {clientLookupMatch.name}
+                                        </span>
+                                    )}
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>EMAIL ADDRESS</label>
-                                    <input type="email" value={newClientEmail} onChange={e => setNewClientEmail(e.target.value)} required placeholder="client@name.com" style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }} />
+                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TAXPAYER FULL NAME</label>
+                                    <input
+                                        type="text"
+                                        value={newClientName}
+                                        onChange={e => {
+                                            if (!clientLookupMatch?.found) setNewClientName(e.target.value);
+                                        }}
+                                        readOnly={Boolean(clientLookupMatch?.found)}
+                                        required
+                                        placeholder="Auto-fetched from registered account or enter manually..."
+                                        style={{
+                                            padding: '10px 14px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #CBD5E1',
+                                            fontSize: '13px',
+                                            fontWeight: '600',
+                                            outline: 'none',
+                                            background: clientLookupMatch?.found ? '#F8FAFC' : '#FFFFFF',
+                                            color: clientLookupMatch?.found ? '#0F172A' : '#0F172A'
+                                        }}
+                                    />
                                 </div>
 
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -6043,7 +6161,7 @@ export default function BusinessCA({ mode }) {
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddClientModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeClientModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Register Client</button>
                                 </div>
                             </form>
@@ -6078,7 +6196,14 @@ export default function BusinessCA({ mode }) {
                                     </select>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>CLIENT / TAXPAYER EMAIL (Intended Recipient) *</label>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                        <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>CLIENT / TAXPAYER EMAIL (Auto-fetched recipient) *</label>
+                                        {allPracticeClients.some(c => c.email && c.email.toLowerCase() === (newRequestClientEmail || '').toLowerCase()) && (
+                                            <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#15803d', background: '#F0FDF4', padding: '2px 8px', borderRadius: '10px', border: '1px solid #BBF7D0' }}>
+                                                ✓ Auto-fetched
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="email"
                                         value={newRequestClientEmail}
@@ -6142,7 +6267,7 @@ export default function BusinessCA({ mode }) {
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddRequestModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeRequestModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Issue Request</button>
                                 </div>
                             </form>
@@ -6161,9 +6286,11 @@ export default function BusinessCA({ mode }) {
                                         onChange={e => {
                                             const val = e.target.value;
                                             setNewTaskClient(val);
-                                            const matched = allPracticeClients.find(c => c.name === val);
-                                            if (matched?.email) {
-                                                setNewTaskBusinessOwnerEmail(matched.email);
+                                            if (val === '__custom__') {
+                                                setNewTaskBusinessOwnerEmail('');
+                                            } else {
+                                                const matched = allPracticeClients.find(c => c.name === val);
+                                                setNewTaskBusinessOwnerEmail(matched?.email || '');
                                             }
                                         }}
                                         style={{ padding: '10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#475569', outline: 'none' }}
@@ -6175,7 +6302,14 @@ export default function BusinessCA({ mode }) {
                                     </select>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>BUSINESS OWNER EMAIL (For sync & notification) *</label>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                        <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>BUSINESS OWNER EMAIL (Auto-fetched for sync) *</label>
+                                        {allPracticeClients.some(c => c.email && c.email.toLowerCase() === (newTaskBusinessOwnerEmail || '').toLowerCase()) && (
+                                            <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#15803d', background: '#F0FDF4', padding: '2px 8px', borderRadius: '10px', border: '1px solid #BBF7D0' }}>
+                                                ✓ Auto-fetched
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="email"
                                         value={newTaskBusinessOwnerEmail}
@@ -6211,7 +6345,7 @@ export default function BusinessCA({ mode }) {
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddTaskModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeTaskModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Assign Task</button>
                                 </div>
                             </form>
@@ -6255,7 +6389,7 @@ export default function BusinessCA({ mode }) {
                                 )}
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddTeamMemberModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeTeamModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Send Invitation</button>
                                 </div>
                             </form>

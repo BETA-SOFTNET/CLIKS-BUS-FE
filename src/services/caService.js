@@ -16,6 +16,7 @@ export const caService = {
     revokeInvitation: (id) => apiClient.delete(`/ca/invitations/${id}`).then(res => res.data.data || res.data),
 
     // Practice Workspace Management
+    lookupUserByEmail: (email) => apiClient.get('/ca/lookup-user', { params: { email } }).then(res => res.data.data || res.data),
     getClients: () => apiClient.get('/ca/clients').then(res => res.data.data || res.data),
     addClient: (client) => apiClient.post('/ca/clients', client).then(res => res.data.data || res.data),
     getClientDocuments: (clientId) => apiClient.get(`/ca/clients/${clientId}/documents`).then(res => res.data.data || res.data),
@@ -33,7 +34,7 @@ export const caService = {
     logGstClientAction: (clientId, action) => apiClient.post(`/ca/clients/${clientId}/gst-audit`, { action }).then(res => res?.data ?? res),
     getOwnerGstCredentials: () => apiClient.get('/ca/owner/gst-credentials').then(res => res?.data ?? res),
     saveOwnerGstCredentials: (credentials) => apiClient.post('/ca/owner/gst-credentials', credentials).then(res => res?.data ?? res),
-    revokeOwnerGstCredentials: () => apiClient.delete('/ca/owner/gst-credentials').then(res => res?.data ?? res),
+    revokeOwnerGstCredentials: (portalType) => apiClient.delete('/ca/owner/gst-credentials', portalType ? { params: { portalType } } : undefined).then(res => res?.data ?? res),
 
     getRequests: () => apiClient.get('/ca/requests').then(res => res.data.data || res.data),
     addRequest: (req) => apiClient.post('/ca/requests', req).then(res => res.data.data || res.data),
