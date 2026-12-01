@@ -108,6 +108,11 @@ function buildHeaders(customHeaders = {}) {
         headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const bnxToken = localStorage.getItem('bnx_auth_token');
+    if (bnxToken) {
+        headers['x-bnx-token'] = bnxToken;
+    }
+
     // Inject in-memory branch header for multi-branch scoping (no localStorage)
     if (inMemoryActiveBranchId) {
         headers['x-branch-id'] = inMemoryActiveBranchId;

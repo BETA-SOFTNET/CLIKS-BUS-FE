@@ -25,12 +25,58 @@ import {
     Briefcase,
     Zap,
     TrendingUp,
-    Sparkles
+    Sparkles,
+    Send
 } from 'lucide-react';
 import { plannedPaymentsService, peopleService } from '../services';
 import { customConfirm } from '../utils/customConfirm';
 import { useCurrency } from '../context';
 import '../App.css';
+
+// Client-side BNX Mail fallback helper if backend mail dispatch could not reach BNX Mail or lacked token
+const dispatchBnxMailClientFallback = async (mailStatus) => {
+    if (!mailStatus || (mailStatus.sent && mailStatus.sent.length > 0)) {
+        return mailStatus;
+    }
+    const recipients = mailStatus.intendedRecipients || [];
+    const payload = mailStatus.emailPayload;
+    const bnxToken = localStorage.getItem('bnx_auth_token');
+    if (!bnxToken || !payload || recipients.length === 0) {
+        return mailStatus;
+    }
+
+    const authHeader = bnxToken.startsWith('Bearer ') ? bnxToken : `Bearer ${bnxToken}`;
+    const sent = [...(mailStatus.sent || [])];
+    const failed = [];
+
+    for (const toEmail of recipients) {
+        try {
+            const res = await fetch('https://api.bnxmail.com/api/mail/send', {
+                method: 'POST',
+                headers: {
+                    'Authorization': authHeader,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    to: toEmail,
+                    subject: payload.subject,
+                    body: payload.htmlBody,
+                    isHtml: true,
+                    fromName: payload.fromName || 'Cliks Business Finance'
+                })
+            });
+            if (!res.ok) {
+                const errJson = await res.json().catch(() => ({}));
+                throw new Error(errJson.message || `HTTP ${res.status}`);
+            }
+            sent.push(toEmail);
+        } catch (err) {
+            failed.push({ email: toEmail, error: err.message });
+        }
+    }
+
+    return { ...mailStatus, sent, failed };
+};
 
 const BusinessPaymentPlan = () => {
     const { currency, formatCurrency } = useCurrency();
@@ -41,8 +87,15 @@ const BusinessPaymentPlan = () => {
     const filterType = activeFilter;
     const setFilterType = setActiveFilter;
 
+    // Duplicate prevention state & Manual Send Mail Modal state
+    const [markingPlanId, setMarkingPlanId] = useState(null);
+    const [sendMailModalPlan, setSendMailModalPlan] = useState(null);
+    const [sendMailForm, setSendMailForm] = useState({ to: '', message: '' });
+    const [isSendingManualMail, setIsSendingManualMail] = useState(false);
+
     const [formData, setFormData] = useState({
         person_id: '',
+        recipient_email: '',
         name: '', // Display name for the plan
         amount: '',
         due_date: new Date().toISOString().split('T')[0],
@@ -126,11 +179,22 @@ const BusinessPaymentPlan = () => {
     // Mutations
     const createMutation = useMutation({
         mutationFn: plannedPaymentsService.createPayment,
-        onSuccess: (data) => {
+        onSuccess: async (data) => {
             queryClient.invalidateQueries({ queryKey: ['planned-payments'] });
             const freqNote = formData.frequency === 'monthly' ? ' (Recurring Monthly)' : '';
+            const planName = data?.name || formData.name;
+            let mailStatus = data?.mailStatus;
+            if (mailStatus && (!mailStatus.sent || mailStatus.sent.length === 0) && mailStatus.intendedRecipients?.length > 0) {
+                mailStatus = await dispatchBnxMailClientFallback(mailStatus);
+            }
             closeModal();
-            alert(`✅ Payment "${data?.name || formData.name}" scheduled successfully${freqNote}! Instant email notification has been dispatched.`);
+            if (mailStatus?.sent?.length > 0) {
+                alert(`✅ Payment "${planName}" scheduled${freqNote}! Notification email sent to ${mailStatus.sent.join(', ')}.`);
+            } else if (mailStatus?.intendedRecipients?.length > 0) {
+                alert(`✅ Payment "${planName}" scheduled${freqNote}, but email delivery failed (${mailStatus?.failed?.[0]?.error || mailStatus?.skippedReason || 'Check BNX session'}). You can click "Send Mail" anytime.`);
+            } else {
+                alert(`✅ Payment "${planName}" scheduled successfully${freqNote}!`);
+            }
         },
         onError: (err) => {
             alert(err?.response?.data?.message || 'Failed to schedule payment. Please try again.');
@@ -139,18 +203,82 @@ const BusinessPaymentPlan = () => {
 
     const markPaidMutation = useMutation({
         mutationFn: plannedPaymentsService.markAsPaid,
-        onSuccess: (data) => {
+        onMutate: (id) => {
+            setMarkingPlanId(id);
+        },
+        onSettled: () => {
+            setMarkingPlanId(null);
+        },
+        onSuccess: async (data) => {
             queryClient.invalidateQueries({ queryKey: ['planned-payments'] });
+            let mailStatus = data?.mailStatus;
+            if (mailStatus && (!mailStatus.sent || mailStatus.sent.length === 0) && mailStatus.intendedRecipients?.length > 0) {
+                mailStatus = await dispatchBnxMailClientFallback(mailStatus);
+            }
+            const mailNote = mailStatus?.sent?.length > 0 ? ` Email sent to ${mailStatus.sent.join(', ')}.` : '';
             if (data?.nextRecurringPayment) {
-                alert(`✅ Payment marked as paid! Next monthly cycle automatically scheduled for ${data.nextRecurringPayment.due_date}.`);
+                alert(`✅ Payment marked as paid! Next monthly cycle scheduled for ${data.nextRecurringPayment.due_date}.${mailNote}`);
             } else {
-                alert('✅ Payment marked as paid!');
+                alert(`✅ Payment marked as paid!${mailNote}`);
             }
         },
         onError: (err) => {
             alert(err?.response?.data?.message || 'Failed to mark payment as paid.');
         }
     });
+
+    const handleMarkAsPaid = (planId) => {
+        if (markingPlanId === planId || markPaidMutation.isPending) return;
+        markPaidMutation.mutate(planId);
+    };
+
+    const openSendMailModal = (plan) => {
+        const defaultEmail = plan.recipient_email || plan.person_email || '';
+        setSendMailForm({
+            to: defaultEmail,
+            message: ''
+        });
+        setSendMailModalPlan(plan);
+    };
+
+    const handleManualSendMail = async (e) => {
+        e.preventDefault();
+        if (!sendMailModalPlan || isSendingManualMail) return;
+        const targetEmail = (sendMailForm.to || '').trim().toLowerCase();
+        if (!targetEmail || !targetEmail.includes('@')) {
+            alert('Please enter a valid intended email address (e.g. user@bnxmail.com).');
+            return;
+        }
+
+        setIsSendingManualMail(true);
+        try {
+            const res = await plannedPaymentsService.sendMail(sendMailModalPlan.id, {
+                to: targetEmail,
+                message: sendMailForm.message?.trim() || undefined
+            });
+            queryClient.invalidateQueries({ queryKey: ['planned-payments'] });
+
+            let mailStatus = res?.mailStatus;
+            if (mailStatus && (!mailStatus.sent || mailStatus.sent.length === 0)) {
+                mailStatus = await dispatchBnxMailClientFallback({
+                    ...mailStatus,
+                    intendedRecipients: [targetEmail]
+                });
+            }
+
+            if (mailStatus?.sent?.length > 0) {
+                alert(`✉️ Notification mail sent to ${mailStatus.sent.join(', ')}!`);
+                setSendMailModalPlan(null);
+            } else {
+                const errDetail = mailStatus?.failed?.[0]?.error || mailStatus?.skippedReason || 'BNX Mail API rejected or failed the request.';
+                alert(`⚠️ Could not deliver email to ${targetEmail}: ${errDetail}`);
+            }
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Failed to send email notification.');
+        } finally {
+            setIsSendingManualMail(false);
+        }
+    };
 
     const deleteMutation = useMutation({
         mutationFn: plannedPaymentsService.deletePayment,
@@ -163,6 +291,7 @@ const BusinessPaymentPlan = () => {
         setIsModalOpen(false);
         setFormData({
             person_id: '',
+            recipient_email: '',
             name: '',
             amount: '',
             due_date: new Date().toISOString().split('T')[0],
@@ -182,9 +311,12 @@ const BusinessPaymentPlan = () => {
     const metrics = React.useMemo(() => {
         const schedulesList = plans || [];
         let totalScheduled = schedulesList.length;
-        let toSendTotal = 0;
-        let toReceiveTotal = 0;
+        let toSendPendingTotal = 0;
+        let toReceivePendingTotal = 0;
+        let paidSendTotal = 0;
+        let paidReceiveTotal = 0;
         let pendingCount = 0;
+        let paidCount = 0;
         let monthlyCount = 0;
 
         schedulesList.forEach((item) => {
@@ -213,30 +345,38 @@ const BusinessPaymentPlan = () => {
                 String(item.flow || '').toLowerCase() === 'out';
 
             // 3. Status checks
-            const status = String(item.status || '').toUpperCase();
-            if (status === 'PENDING') {
+            const status = String(item.status || 'PENDING').toUpperCase();
+            const isPaid = status === 'PAID';
+            if (isPaid) {
+                paidCount += 1;
+            } else {
                 pendingCount += 1;
             }
 
-            // 4. Monthly recurring count
+            // 4. Monthly recurring count (active pending recurring plans)
             const isMonthly = item.frequency === 'monthly' || String(item.name || '').toLowerCase().includes('rent') || String(item.category || '').toLowerCase().includes('rent');
-            if (isMonthly) {
+            if (isMonthly && !isPaid) {
                 monthlyCount += 1;
             }
 
-            // 5. Accumulate totals
+            // 5. Accumulate upcoming (PENDING) vs settled (PAID) totals so recurring payments marked paid do not inflate upcoming Total Outward
             if (isReceive) {
-                toReceiveTotal += amount;
+                if (isPaid) paidReceiveTotal += amount;
+                else toReceivePendingTotal += amount;
             } else if (isSend) {
-                toSendTotal += amount;
+                if (isPaid) paidSendTotal += amount;
+                else toSendPendingTotal += amount;
             }
         });
 
         return {
             totalScheduled,
-            toSendTotal,
-            toReceiveTotal,
+            toSendTotal: toSendPendingTotal,
+            toReceiveTotal: toReceivePendingTotal,
+            paidSendTotal,
+            paidReceiveTotal,
             pendingCount,
+            paidCount,
             monthlyCount
         };
     }, [plans]);
@@ -247,7 +387,10 @@ const BusinessPaymentPlan = () => {
         toSendTotal: metrics.toSendTotal,
         toReceive: metrics.toReceiveTotal,
         toReceiveTotal: metrics.toReceiveTotal,
+        paidSendTotal: metrics.paidSendTotal,
+        paidReceiveTotal: metrics.paidReceiveTotal,
         pendingCount: metrics.pendingCount,
+        paidCount: metrics.paidCount,
         monthlyCount: metrics.monthlyCount
     };
 
@@ -308,17 +451,46 @@ const BusinessPaymentPlan = () => {
             {/* Quick Stats */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem', marginBottom: '2rem' }}>
                 {[
-                    { label: 'Total Scheduled', value: stats.totalScheduled, icon: CalendarIcon, color: '#1B6B3A', bg: '#DCF2E4' },
-                    { label: 'Total Outward', value: formatCurrency(stats.toSend), icon: ArrowUpRight, color: '#EF4444', bg: '#FEE2E2' },
-                    { label: 'Total Inward', value: formatCurrency(stats.toReceive), icon: ArrowDownRight, color: '#10B981', bg: '#D1FAE5' },
-                    { label: 'Monthly / Rent Plans', value: stats.monthlyCount, icon: Repeat, color: '#7C3AED', bg: '#F5F3FF' }
+                    {
+                        label: 'Total Scheduled',
+                        value: stats.pendingCount,
+                        sub: `${stats.paidCount} Paid • ${stats.totalScheduled} Total`,
+                        icon: CalendarIcon,
+                        color: '#1B6B3A',
+                        bg: '#DCF2E4'
+                    },
+                    {
+                        label: 'Total Outward',
+                        value: formatCurrency(stats.toSend),
+                        sub: stats.paidSendTotal > 0 ? `Paid: ${formatCurrency(stats.paidSendTotal)}` : 'Upcoming Pending',
+                        icon: ArrowUpRight,
+                        color: '#EF4444',
+                        bg: '#FEE2E2'
+                    },
+                    {
+                        label: 'Total Inward',
+                        value: formatCurrency(stats.toReceive),
+                        sub: stats.paidReceiveTotal > 0 ? `Received: ${formatCurrency(stats.paidReceiveTotal)}` : 'Upcoming Pending',
+                        icon: ArrowDownRight,
+                        color: '#10B981',
+                        bg: '#D1FAE5'
+                    },
+                    {
+                        label: 'Monthly / Rent Plans',
+                        value: stats.monthlyCount,
+                        sub: 'Active Recurring',
+                        icon: Repeat,
+                        color: '#7C3AED',
+                        bg: '#F5F3FF'
+                    }
                 ].map((stat, idx) => (
-                    <div key={idx} style={{ background: 'white', padding: '1.25rem', borderRadius: '20px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div>
+                    <div key={idx} style={{ background: 'white', padding: '1.25rem', borderRadius: '20px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
+                        <div style={{ minWidth: 0, flex: 1, marginRight: '0.5rem' }}>
                             <p style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', margin: 0 }}>{stat.label}</p>
-                            <h3 style={{ fontSize: '1.5rem', fontWeight: '900', color: '#1E293B', margin: '0.2rem 0 0 0' }}>{stat.value}</h3>
+                            <h3 style={{ fontSize: '1.45rem', fontWeight: '900', color: '#1E293B', margin: '0.2rem 0 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(stat.value)}>{stat.value}</h3>
+                            <p style={{ fontSize: '0.72rem', fontWeight: '600', color: '#64748B', margin: '0.2rem 0 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stat.sub}</p>
                         </div>
-                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: stat.bg, color: stat.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: stat.bg, color: stat.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                             <stat.icon size={24} />
                         </div>
                     </div>
@@ -453,35 +625,93 @@ const BusinessPaymentPlan = () => {
                                                         <User size={12} /> {item.contactName || item.person_name}
                                                     </span>
                                                 )}
-                                                <span title="Automated email notification active via BNX Mail" style={{ fontSize: '0.74rem', color: '#0284C7', background: '#F0F9FF', border: '1px solid #BAE6FD', padding: '0.1rem 0.45rem', borderRadius: '6px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                                                    <Mail size={11} /> Auto Notified
-                                                </span>
+                                                {(item.recipient_email || item.person_email) ? (
+                                                    <span title={`Notifications target: ${item.recipient_email || item.person_email}`} style={{ fontSize: '0.74rem', color: '#0284C7', background: '#F0F9FF', border: '1px solid #BAE6FD', padding: '0.1rem 0.45rem', borderRadius: '6px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                                                        <Mail size={11} /> {item.recipient_email || item.person_email}
+                                                    </span>
+                                                ) : (
+                                                    <span title="No recipient email linked yet — click Send Mail to specify" style={{ fontSize: '0.74rem', color: '#64748B', background: '#F1F5F9', border: '1px solid #E2E8F0', padding: '0.1rem 0.45rem', borderRadius: '6px', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                                                        <Mail size={11} /> No Mail Linked
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
-                                    <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '2rem' }}>
+                                    <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '1.25rem', flexShrink: 0 }}>
                                         <div>
                                             <p style={{ margin: 0, fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Amount</p>
                                             <h4 style={{ margin: '0.1rem 0 0 0', fontSize: '1.25rem', fontWeight: '900', color: isSend ? '#EF4444' : '#10B981' }}>
                                                 {formatCurrency(plan.amount)}
                                             </h4>
                                         </div>
-                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                            {plan.status !== 'paid' && (
+                                        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => openSendMailModal(plan)}
+                                                style={{
+                                                    height: '38px',
+                                                    padding: '0 0.85rem',
+                                                    borderRadius: '11px',
+                                                    background: '#EFF6FF',
+                                                    color: '#0284C7',
+                                                    border: '1px solid #BAE6FD',
+                                                    cursor: 'pointer',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    gap: '0.4rem',
+                                                    fontSize: '0.78rem',
+                                                    fontWeight: '800',
+                                                    whiteSpace: 'nowrap'
+                                                }}
+                                                title={plan.recipient_email || plan.person_email ? `Manually send mail to ${plan.recipient_email || plan.person_email}` : 'Manually send payment email'}
+                                            >
+                                                <Send size={14} /> Send Mail
+                                            </button>
+
+                                            {String(plan.status || '').toLowerCase() !== 'paid' && (
                                                 <button 
-                                                    onClick={() => markPaidMutation.mutate(plan.id)}
-                                                    style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#ECFDF5', color: '#10B981', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                                    title="Mark as Paid"
+                                                    type="button"
+                                                    disabled={markingPlanId === plan.id || markPaidMutation.isPending}
+                                                    onClick={() => handleMarkAsPaid(plan.id)}
+                                                    style={{
+                                                        height: '38px',
+                                                        padding: '0 0.85rem',
+                                                        borderRadius: '11px',
+                                                        background: (markingPlanId === plan.id || markPaidMutation.isPending) ? '#E2E8F0' : '#ECFDF5',
+                                                        color: (markingPlanId === plan.id || markPaidMutation.isPending) ? '#64748B' : '#059669',
+                                                        border: '1px solid #A7F3D0',
+                                                        cursor: (markingPlanId === plan.id || markPaidMutation.isPending) ? 'not-allowed' : 'pointer',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        gap: '0.4rem',
+                                                        fontSize: '0.78rem',
+                                                        fontWeight: '800',
+                                                        whiteSpace: 'nowrap',
+                                                        opacity: (markingPlanId === plan.id || markPaidMutation.isPending) ? 0.65 : 1
+                                                    }}
+                                                    title="Mark payment as Paid"
                                                 >
-                                                    <CheckCircle2 size={20} />
+                                                    {markingPlanId === plan.id ? (
+                                                        <>
+                                                            <Loader2 size={14} className="animate-spin" /> Paying...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <CheckCircle2 size={15} /> Mark Paid
+                                                        </>
+                                                    )}
                                                 </button>
                                             )}
+
                                             <button 
+                                                type="button"
                                                 onClick={() => handleDelete(plan.id)}
-                                                style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#FFF1F2', color: '#E11D48', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                                title="Cancel"
+                                                style={{ width: '38px', height: '38px', borderRadius: '11px', background: '#FFF1F2', color: '#E11D48', border: '1px solid #FECDD3', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                                                title="Delete Schedule"
                                             >
-                                                <Trash2 size={20} />
+                                                <Trash2 size={17} />
                                             </button>
                                         </div>
                                     </div>
@@ -657,7 +887,13 @@ const BusinessPaymentPlan = () => {
                                         if (e.target.value === 'ADD_NEW_PERSON') {
                                             setIsAddPersonModalOpen(true);
                                         } else {
-                                            setFormData({...formData, person_id: e.target.value});
+                                            const selectedId = e.target.value;
+                                            const matched = people.find(p => String(p.id) === String(selectedId));
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                person_id: selectedId,
+                                                recipient_email: matched?.email ? matched.email : (selectedId ? prev.recipient_email : '')
+                                            }));
                                         }
                                     }} 
                                     style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontSize: '0.88rem' }}
@@ -670,6 +906,20 @@ const BusinessPaymentPlan = () => {
                                 </select>
                             </div>
 
+                            {/* Recipient Email */}
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                                    Intended Recipient Email (BNX Mail)
+                                </label>
+                                <input 
+                                    type="email"
+                                    placeholder="e.g. payee@bnxmail.com"
+                                    value={formData.recipient_email}
+                                    onChange={e => setFormData({ ...formData, recipient_email: e.target.value })}
+                                    style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
                             {/* Amount & Due Date */}
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                                 <div>
@@ -678,6 +928,7 @@ const BusinessPaymentPlan = () => {
                                         required 
                                         type="number" 
                                         min="0"
+                                        max="999999999"
                                         step="any"
                                         placeholder="0.00" 
                                         value={formData.amount} 
@@ -689,6 +940,7 @@ const BusinessPaymentPlan = () => {
                                         onChange={e => {
                                             const val = e.target.value;
                                             if (val !== '' && Number(val) < 0) return;
+                                            if (val.length > 12) return;
                                             if (val === '' || parseFloat(val) >= 0) {
                                                 setFormData({...formData, amount: val});
                                             }
@@ -701,6 +953,8 @@ const BusinessPaymentPlan = () => {
                                     <input 
                                         required 
                                         type="date" 
+                                        min="1900-01-01"
+                                        max="2100-12-31"
                                         value={formData.due_date} 
                                         onChange={e => setFormData({...formData, due_date: e.target.value})} 
                                         style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600' }} 
@@ -714,25 +968,25 @@ const BusinessPaymentPlan = () => {
                                     <Mail size={16} />
                                 </div>
                                 <div style={{ fontSize: '0.75rem', color: '#166534', lineHeight: 1.4 }}>
-                                    <strong>Automated Email Notification Active:</strong> Instant confirmation email is dispatched via BNX Mail API upon scheduling. {formData.frequency === 'monthly' && <span>Monthly recurring payments (like rent) will automatically roll forward to next month when marked as paid.</span>}
+                                    <strong>Email Notification Dispatch:</strong> {formData.recipient_email ? `Confirmation will be sent to ${formData.recipient_email} via BNX Mail API.` : 'Enter or link a recipient email above to notify the payee immediately.'} {formData.frequency === 'monthly' && <span>Monthly recurring payments roll forward automatically when marked as paid.</span>}
                                 </div>
                             </div>
 
                             <button 
                                 type="submit" 
-                                disabled={createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0}
+                                disabled={createMutation.isPending || !formData.amount || Number(formData.amount) <= 0}
                                 style={{ 
                                     width: '100%', padding: '1rem', borderRadius: '16px', 
-                                    background: (!formData.amount || Number(formData.amount) <= 0) ? '#94A3B8' : 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
+                                    background: (createMutation.isPending || !formData.amount || Number(formData.amount) <= 0) ? '#94A3B8' : 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', 
                                     color: 'white', border: 'none', fontWeight: '800', fontSize: '1.05rem', 
                                     marginTop: '0.25rem', 
-                                    cursor: (createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0) ? 'not-allowed' : 'pointer', 
+                                    cursor: (createMutation.isPending || !formData.amount || Number(formData.amount) <= 0) ? 'not-allowed' : 'pointer', 
                                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem',
-                                    opacity: (createMutation.isLoading || !formData.amount || Number(formData.amount) <= 0) ? 0.6 : 1,
+                                    opacity: (createMutation.isPending || !formData.amount || Number(formData.amount) <= 0) ? 0.6 : 1,
                                     boxShadow: '0 4px 14px rgba(27, 107, 58, 0.25)'
                                 }}
                             >
-                                {createMutation.isLoading ? <Loader2 className="animate-spin" /> : (
+                                {createMutation.isPending ? <Loader2 className="animate-spin" /> : (
                                     <>
                                         <Plus size={18} /> Schedule Payment
                                     </>
@@ -839,6 +1093,121 @@ const BusinessPaymentPlan = () => {
                             >
                                 {createPersonMutation.isPending ? 'Enrolling Contact...' : 'Create Contact'}
                             </button>
+                        </form>
+                    </div>
+                </div>
+            )}
+            {/* Modal: Manual Send Payment Email */}
+            {sendMailModalPlan && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, backdropFilter: 'blur(8px)', padding: '1rem' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '460px', borderRadius: '28px', padding: '2rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: '#EFF6FF', color: '#0284C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    <Send size={18} />
+                                </div>
+                                <div>
+                                    <h3 style={{ fontSize: '1.15rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Send Payment Mail</h3>
+                                    <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: '600' }}>
+                                        {sendMailModalPlan.name} • {formatCurrency(sendMailModalPlan.amount)}
+                                    </span>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSendMailModalPlan(null)}
+                                style={{ border: 'none', background: '#F1F5F9', color: '#64748B', padding: '0.45rem', borderRadius: '10px', cursor: 'pointer', display: 'flex' }}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleManualSendMail} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            {people.some(p => p.email) && (
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>
+                                        Quick Pick from Contacts
+                                    </label>
+                                    <select
+                                        value=""
+                                        onChange={e => {
+                                            if (e.target.value) {
+                                                setSendMailForm(prev => ({ ...prev, to: e.target.value }));
+                                            }
+                                        }}
+                                        style={{ width: '100%', padding: '0.7rem 0.9rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#F8FAFC', fontSize: '0.84rem', fontWeight: '600', outline: 'none' }}
+                                    >
+                                        <option value="">Choose contact email...</option>
+                                        {people.filter(p => p.email).map(p => (
+                                            <option key={p.id} value={p.email}>{p.name} ({p.email})</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>
+                                    Intended Recipient Email <span style={{ color: '#EF4444' }}>*</span>
+                                </label>
+                                <input
+                                    required
+                                    type="email"
+                                    placeholder="payee@bnxmail.com"
+                                    value={sendMailForm.to}
+                                    onChange={e => setSendMailForm(prev => ({ ...prev, to: e.target.value }))}
+                                    style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid #CBD5E1', outline: 'none', fontWeight: '700', fontSize: '0.9rem', color: '#0F172A', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>
+                                    Custom Note (Optional)
+                                </label>
+                                <textarea
+                                    rows="3"
+                                    placeholder="e.g. Payment reminder for this month's cycle..."
+                                    value={sendMailForm.message}
+                                    onChange={e => setSendMailForm(prev => ({ ...prev, message: e.target.value }))}
+                                    style={{ width: '100%', padding: '0.8rem 1rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', resize: 'none', fontFamily: 'inherit', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.25rem' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setSendMailModalPlan(null)}
+                                    style={{ padding: '0.75rem 1.25rem', borderRadius: '12px', border: '1px solid #CBD5E1', background: 'white', color: '#334155', fontWeight: '750', fontSize: '0.86rem', cursor: 'pointer' }}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isSendingManualMail || !sendMailForm.to?.trim()}
+                                    style={{
+                                        padding: '0.75rem 1.4rem',
+                                        borderRadius: '12px',
+                                        border: 'none',
+                                        background: (isSendingManualMail || !sendMailForm.to?.trim()) ? '#94A3B8' : '#0284C7',
+                                        color: 'white',
+                                        fontWeight: '800',
+                                        fontSize: '0.86rem',
+                                        cursor: (isSendingManualMail || !sendMailForm.to?.trim()) ? 'not-allowed' : 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.45rem'
+                                    }}
+                                >
+                                    {isSendingManualMail ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" /> Sending...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Send size={15} /> Send Mail Now
+                                        </>
+                                    )}
+                                </button>
+                            </div>
                         </form>
                     </div>
                 </div>
