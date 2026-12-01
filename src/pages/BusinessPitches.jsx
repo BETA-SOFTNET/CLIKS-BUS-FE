@@ -136,16 +136,8 @@ export default function BusinessPitches({ openAuthModal = null }) {
     });
     const allMarketplacePitches = Array.isArray(rawMarketplacePitches) ? rawMarketplacePitches : (rawMarketplacePitches?.pitches || rawMarketplacePitches?.data || []);
     
-    // Filter deals shown in "Active Deals Marketplace"
-    // 1. Only Admin-approved / published deals
-    // 2. Sector Filter (matches selectedSector when not 'All Sectors' / 'ALL')
-    // 3. Search Query Filter (matches venture title, sector, headline, description, keywords)
-    const marketplacePitches = allMarketplacePitches.filter(deal => {
-        const status = (deal.review_status || deal.status || '').toLowerCase();
-        const isApproved = status === 'published' || status === 'accepted' || status === 'approved';
-        if (!isApproved) return false;
-
-        // Sector Filter
+    // Shared pitch search & sector matcher applied uniformly across Marketplace & My Studio
+    const matchesPitchFilters = (deal) => {
         if (selectedSector && selectedSector !== 'All Sectors' && selectedSector !== 'ALL') {
             const dealSector = (deal.sector || deal.industry || '').trim().toLowerCase();
             const targetSector = selectedSector.trim().toLowerCase();
@@ -154,7 +146,6 @@ export default function BusinessPitches({ openAuthModal = null }) {
             }
         }
 
-        // Search Query Filter
         if (searchQuery && searchQuery.trim()) {
             const q = searchQuery.trim().toLowerCase();
             const searchableText = [
@@ -179,13 +170,34 @@ export default function BusinessPitches({ openAuthModal = null }) {
         }
 
         return true;
+    };
+
+    // Filter deals shown in "Active Deals Marketplace" (only Admin-approved / published deals)
+    const marketplacePitches = allMarketplacePitches.filter(deal => {
+        const status = (deal.review_status || deal.status || '').toLowerCase();
+        const isApproved = status === 'published' || status === 'accepted' || status === 'approved';
+        if (!isApproved) return false;
+        return matchesPitchFilters(deal);
     });
 
+    const currentUserId = user?.id ?? user?.userId ?? null;
+    const currentUserEmail = (user?.email || business?.email || '').trim().toLowerCase();
+    const studioOwnerKey = currentUserId ? String(currentUserId) : (currentUserEmail || 'anon');
+
     const { data: rawStudioPitches = [], isLoading: isStudioLoading } = useQuery({
-        queryKey: ['studio-pitches'],
-        queryFn: () => pitchesService.getMyStudioPitches().catch(() => [])
+        queryKey: ['studio-pitches', studioOwnerKey, searchQuery, selectedSector],
+        queryFn: () => pitchesService.getMyStudioPitches({ search: searchQuery, sector: selectedSector }).catch(() => []),
+        enabled: Boolean(currentUserId || currentUserEmail)
     });
-    const studioPitches = Array.isArray(rawStudioPitches) ? rawStudioPitches : (rawStudioPitches?.pitches || rawStudioPitches?.data || []);
+    const studioPitchesAll = (Array.isArray(rawStudioPitches) ? rawStudioPitches : (rawStudioPitches?.pitches || rawStudioPitches?.data || []))
+        .filter(pitch => {
+            const pitchOwnerId = pitch.user_id !== undefined && pitch.user_id !== null ? String(pitch.user_id).trim() : '';
+            const pitchEmail = (pitch.founder_email || '').trim().toLowerCase();
+            if (pitchOwnerId && currentUserId) return pitchOwnerId === String(currentUserId);
+            if (!pitchOwnerId && currentUserEmail && pitchEmail) return pitchEmail === currentUserEmail;
+            return false;
+        });
+    const studioPitches = studioPitchesAll.filter(matchesPitchFilters);
 
     const { data: rawAdminPitches = [], isLoading: isAdminLoading, isError: isAdminError } = useQuery({
         queryKey: ['admin-pitches'],
@@ -830,6 +842,24 @@ export default function BusinessPitches({ openAuthModal = null }) {
                     {isStudioLoading ? (
                         <div style={{ textAlign: 'center', padding: '4rem', color: '#64748b' }}>Loading founder studio pitches...</div>
                     ) : studioPitches.length === 0 ? (
+                        studioPitchesAll.length > 0 && (searchQuery.trim() || (selectedSector && selectedSector !== 'All Sectors' && selectedSector !== 'ALL')) ? (
+                            <div style={{ textAlign: 'center', padding: '4rem 2rem', background: 'white', borderRadius: '16px', border: '1px dashed #cbd5e1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                                <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem' }}>
+                                    <Search size={24} style={{ color: '#94a3b8' }} />
+                                </div>
+                                <h3 style={{ fontSize: '1.15rem', fontWeight: '800', color: '#1e293b', marginBottom: '0.5rem' }}>No Matching Founder Pitches</h3>
+                                <p style={{ color: '#64748b', fontSize: '0.875rem', maxWidth: '420px', margin: '0 auto 1.25rem' }}>
+                                    No personal pitches match your current filter{selectedSector && selectedSector !== 'All Sectors' && selectedSector !== 'ALL' ? ` in ${selectedSector}` : ''}{searchQuery.trim() ? ` for "${searchQuery.trim()}"` : ''}.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => { setSearchQuery(''); setSelectedSector('All Sectors'); }}
+                                    style={{ padding: '0.55rem 1.25rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.8rem', fontWeight: '700', color: '#334155', cursor: 'pointer' }}
+                                >
+                                    Reset Filters
+                                </button>
+                            </div>
+                        ) : (
                         <div style={{ textAlign: 'center', padding: '4rem', background: 'white', borderRadius: '16px', border: '1px dashed #cbd5e1' }}>
                             <Rocket size={44} style={{ margin: '0 auto 0.75rem', color: '#10b981' }} />
                             <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#334155' }}>No Pitches Submitted Yet</h3>
@@ -838,6 +868,7 @@ export default function BusinessPitches({ openAuthModal = null }) {
                                 + Submit Your Venture
                             </button>
                         </div>
+                        )
                     ) : (
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.25rem' }}>
                             {studioPitches.map(pitch => (

@@ -3,7 +3,7 @@ import { apiClient } from '../api/client';
 export const pitchesService = {
     getPitches: () => apiClient.get('/pitches').then(res => res.data.data || res.data),
     getMarketplacePitches: (params = {}) => apiClient.get('/pitches/marketplace', { params }).then(res => res.data.data || res.data),
-    getMyStudioPitches: () => apiClient.get('/pitches/my-studio').then(res => res.data.data || res.data),
+    getMyStudioPitches: (params = {}) => apiClient.get('/pitches/my-studio', { params }).then(res => res.data.data || res.data),
     createPitch: (data) => apiClient.post('/pitches', data).then(res => res.data.data || res.data),
     resubmitPitch: (id, data) => apiClient.put(`/pitches/${id}/resubmit`, data).then(res => res.data.data || res.data),
     unlockPitch: (id) => apiClient.post(`/pitches/${id}/unlock`).then(res => res.data),
