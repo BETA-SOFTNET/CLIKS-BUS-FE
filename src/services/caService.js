@@ -75,6 +75,7 @@ export const caService = {
     deleteFile: (id) => apiClient.delete(`/ca/documents/files/${id}`).then(res => res.data.data || res.data),
 
     // Teams & Team Requests System
+    getTeamPermissions: () => apiClient.get('/ca/team-permissions').then(res => res.data.data || res.data).catch(() => ({ canManageTeam: true, role: 'Main Auditor', isMainAuditor: true })),
     getTeamMembers: () => apiClient.get('/ca/team-members').then(res => res.data.data || res.data),
     removeTeamMember: (id) => apiClient.delete(`/ca/team-members/${id}`).then(res => res.data.data || res.data),
     getTeamRequests: () => apiClient.get('/ca/team-requests').then(res => res.data.data || res.data),

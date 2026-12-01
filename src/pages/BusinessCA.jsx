@@ -11,6 +11,7 @@ import {
     ShieldCheck, Award, MapPin, CheckCircle, Lock, Sparkles, Inbox
 } from 'lucide-react';
 import { accountingService, gstService, contactsService, caService, profileService } from '../services';
+import { getApiBaseUrl } from '../api/client';
 import { useCurrency, useAuth } from '../context';
 import FilterableTableHead from '../components/FilterableTableHead';
 import FinProPracticeSuite from '../components/FinProPracticeSuite';
@@ -239,6 +240,13 @@ export default function BusinessCA({ mode }) {
     const [timerTask, setTimerTask] = useState('');
 
     // --- Teams & Team Requests Queries & States ---
+    const { data: teamPermissions } = useQuery({
+        queryKey: ['teamPermissions'],
+        queryFn: () => caService.getTeamPermissions(),
+        retry: false
+    });
+    const canManageTeam = teamPermissions?.canManageTeam !== false;
+
     const { data: teamMembers = [], refetch: refetchTeamMembers } = useQuery({
         queryKey: ['teamMembers'],
         queryFn: () => caService.getTeamMembers(),
@@ -709,6 +717,36 @@ export default function BusinessCA({ mode }) {
     const [showVersionModal, setShowVersionModal] = useState(false);
 
     const [previewFile, setPreviewFile] = useState(null);
+    const [previewError, setPreviewError] = useState(false);
+
+    const resolveCaFileUrl = (rawPath) => {
+        if (!rawPath || typeof rawPath !== 'string') return '';
+        const apiBase = getApiBaseUrl();
+        let cleaned = rawPath.trim();
+        // Rewrite any accidental hardcoded localhost origin when running on deployed host
+        if (/^https?:\/\/localhost(:\d+)?\//i.test(cleaned) && typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+            cleaned = cleaned.replace(/^https?:\/\/localhost(:\d+)?/i, '');
+        }
+        if (cleaned.startsWith('/uploads/') || cleaned.startsWith('uploads/')) {
+            const subPath = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+            return `${apiBase}${subPath}`;
+        }
+        if (cleaned.startsWith('/api/v1/')) {
+            return `${apiBase}${cleaned.slice('/api/v1'.length)}`;
+        }
+        if (cleaned.startsWith('/cdn/') || cleaned.startsWith('/storage_root/')) {
+            return `${apiBase.replace(/\/api\/v1$/, '')}${cleaned}`;
+        }
+        return cleaned;
+    };
+
+    const readFileAsDataUrl = (file) => new Promise((resolve) => {
+        if (!file) return resolve(null);
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+    });
 
     // --- Phase Upload States ---
     const [showPhaseModal, setShowPhaseModal] = useState(false);
@@ -1115,6 +1153,24 @@ export default function BusinessCA({ mode }) {
         setCustomTeamRole('');
     };
 
+    const openAddRequestModal = () => {
+        if (allPracticeClients.length > 0) {
+            const existing = allPracticeClients.find(c => c.name === newRequestClient) || allPracticeClients[0];
+            setNewRequestClient(existing.name || '');
+            setNewRequestClientEmail(existing.email || '');
+        }
+        setShowAddRequestModal(true);
+    };
+
+    const openAddTaskModal = () => {
+        if (allPracticeClients.length > 0) {
+            const existing = allPracticeClients.find(c => c.name === newTaskClient) || allPracticeClients[0];
+            setNewTaskClient(existing.name || '');
+            setNewTaskBusinessOwnerEmail(existing.email || '');
+        }
+        setShowAddTaskModal(true);
+    };
+
     useEffect(() => {
         if (showAddRequestModal && allPracticeClients.length > 0) {
             const matched = allPracticeClients.find(c => c.name === newRequestClient);
@@ -1433,7 +1489,8 @@ export default function BusinessCA({ mode }) {
         mutationFn: (payload) => {
             const reqId = typeof payload === 'object' ? payload.id : payload;
             const fileName = typeof payload === 'object' ? payload.fileName : undefined;
-            return caService.uploadRequestDoc(reqId, fileName ? { fileName } : {});
+            const fileDataUrl = typeof payload === 'object' ? payload.fileDataUrl : undefined;
+            return caService.uploadRequestDoc(reqId, fileName ? { fileName, fileDataUrl } : {});
         },
         onSuccess: () => {
             refetchRequests();
@@ -1475,7 +1532,8 @@ export default function BusinessCA({ mode }) {
         mutationFn: (payload) => {
             const taskId = typeof payload === 'object' ? payload.id : payload;
             const fileName = typeof payload === 'object' ? payload.fileName : undefined;
-            return caService.uploadTaskDoc(taskId, fileName ? { fileName } : {});
+            const fileDataUrl = typeof payload === 'object' ? payload.fileDataUrl : undefined;
+            return caService.uploadTaskDoc(taskId, fileName ? { fileName, fileDataUrl } : {});
         },
         onSuccess: () => {
             refetchTasks();
@@ -2024,9 +2082,11 @@ export default function BusinessCA({ mode }) {
                                                                                             <input
                                                                                                 type="file"
                                                                                                 style={{ display: 'none' }}
-                                                                                                onChange={(e) => {
+                                                                                                onChange={async (e) => {
                                                                                                     if (e.target.files && e.target.files.length > 0) {
-                                                                                                        uploadTaskDocMutation.mutate({ id: task.id, fileName: e.target.files[0].name });
+                                                                                                        const file = e.target.files[0];
+                                                                                                        const fileDataUrl = await readFileAsDataUrl(file);
+                                                                                                        uploadTaskDocMutation.mutate({ id: task.id, fileName: file.name, fileDataUrl });
                                                                                                     }
                                                                                                 }}
                                                                                             />
@@ -2056,9 +2116,11 @@ export default function BusinessCA({ mode }) {
                                                                                                 <input
                                                                                                     type="file"
                                                                                                     style={{ display: 'none' }}
-                                                                                                    onChange={(e) => {
+                                                                                                    onChange={async (e) => {
                                                                                                         if (e.target.files && e.target.files.length > 0) {
-                                                                                                            uploadTaskDocMutation.mutate({ id: task.id, fileName: e.target.files[0].name });
+                                                                                                            const file = e.target.files[0];
+                                                                                                            const fileDataUrl = await readFileAsDataUrl(file);
+                                                                                                            uploadTaskDocMutation.mutate({ id: task.id, fileName: file.name, fileDataUrl });
                                                                                                         }
                                                                                                     }}
                                                                                                 />
@@ -2153,9 +2215,11 @@ export default function BusinessCA({ mode }) {
                                                                                 <input
                                                                                     type="file"
                                                                                     style={{ display: 'none' }}
-                                                                                    onChange={(e) => {
+                                                                                    onChange={async (e) => {
                                                                                         if (e.target.files && e.target.files.length > 0) {
-                                                                                            uploadRequestDocMutation.mutate({ id: reqItem.id, fileName: e.target.files[0].name });
+                                                                                            const file = e.target.files[0];
+                                                                                            const fileDataUrl = await readFileAsDataUrl(file);
+                                                                                            uploadRequestDocMutation.mutate({ id: reqItem.id, fileName: file.name, fileDataUrl });
                                                                                         }
                                                                                     }}
                                                                                 />
@@ -4005,7 +4069,7 @@ export default function BusinessCA({ mode }) {
                                                     // 3. Gather activities from timesheets
                                                     practiceTimesheets.forEach(ts => {
                                                         activities.push({
-                                                            text: `Time logged: ${ts.duration || '00:00'} for ${ts.client_name} - ${ts.task_name}`,
+                                                            text: `Time logged: ${ts.duration || '00:00'} for ${ts.clientName || ts.client_name || 'Client'} - ${ts.taskName || ts.task_name || 'Session'}`,
                                                             time: ts.date || 'Today',
                                                             color: '#0284C7',
                                                             timestamp: new Date(ts.date || '').getTime() || 0
@@ -4042,10 +4106,10 @@ export default function BusinessCA({ mode }) {
                                             <button onClick={() => setShowAddClientModal(true)} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                                 <PlusCircle size={16} /> Add New Practice Client
                                             </button>
-                                            <button onClick={() => setShowAddRequestModal(true)} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                            <button onClick={openAddRequestModal} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                                 <HelpCircle size={16} /> Request Client Document
                                             </button>
-                                            <button onClick={() => setShowAddTaskModal(true)} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                            <button onClick={openAddTaskModal} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                                 <CheckSquare size={16} /> Create Operations Task
                                             </button>
                                         </div>
@@ -4266,7 +4330,7 @@ export default function BusinessCA({ mode }) {
                                             </button>
                                             <h2 style={{ fontSize: '16px', fontWeight: '850', color: '#0F172A', margin: 0 }}>🤝 Outbound Document Requests Ledger</h2>
                                         </div>
-                                        <button onClick={() => setShowAddRequestModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <button onClick={openAddRequestModal} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <PlusCircle size={16} /> Create Document Requisition
                                         </button>
                                     </div>
@@ -4396,7 +4460,7 @@ export default function BusinessCA({ mode }) {
                                 <Motion.div key="tasks" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <h2 style={{ fontSize: '16px', fontWeight: '850', color: '#0F172A', margin: 0 }}>✅ Operational Compliance checklist</h2>
-                                        <button onClick={() => setShowAddTaskModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <button onClick={openAddTaskModal} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <Plus size={16} /> New Operations Task
                                         </button>
                                     </div>
@@ -4483,9 +4547,15 @@ export default function BusinessCA({ mode }) {
                                                     </span>
                                                 )}
                                             </button>
-                                            <button onClick={() => setShowAddTeamMemberModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <Plus size={16} /> Add Team Member
-                                            </button>
+                                            {canManageTeam ? (
+                                                <button onClick={() => setShowAddTeamMemberModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                    <Plus size={16} /> Add Team Member
+                                                </button>
+                                            ) : (
+                                                <span style={{ fontSize: '12px', fontWeight: '800', color: '#475569', background: '#F1F5F9', border: '1px solid #E2E8F0', padding: '7px 12px', borderRadius: '8px' }}>
+                                                    🔒 Main Auditor Controls Team ({teamPermissions?.role || 'Consultant'})
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
 
@@ -4544,32 +4614,36 @@ export default function BusinessCA({ mode }) {
                                                                 }}>{member.status}</span>
                                                             </td>
                                                             <td style={{ padding: '16px 20px', textAlign: 'right' }}>
-                                                                <button
-                                                                    onClick={async () => {
-                                                                        if (await window.confirm(`Are you sure you want to remove ${member.name} from the practice team?`)) {
-                                                                            removeTeamMemberMutation.mutate(member.id);
-                                                                        }
-                                                                    }}
-                                                                    style={{
-                                                                        padding: '6px 12px',
-                                                                        background: 'transparent',
-                                                                        border: '1.5px solid #FEE2E2',
-                                                                        borderRadius: '8px',
-                                                                        color: '#EF4444',
-                                                                        fontWeight: '700',
-                                                                        fontSize: '12px',
-                                                                        cursor: 'pointer',
-                                                                        transition: 'all 0.2s'
-                                                                    }}
-                                                                    onMouseEnter={e => {
-                                                                        e.currentTarget.style.background = '#FEF2F2';
-                                                                    }}
-                                                                    onMouseLeave={e => {
-                                                                        e.currentTarget.style.background = 'transparent';
-                                                                    }}
-                                                                >
-                                                                    Remove
-                                                                </button>
+                                                                {canManageTeam ? (
+                                                                    <button
+                                                                        onClick={async () => {
+                                                                            if (await window.confirm(`Are you sure you want to remove ${member.name} from the practice team?`)) {
+                                                                                removeTeamMemberMutation.mutate(member.id);
+                                                                            }
+                                                                        }}
+                                                                        style={{
+                                                                            padding: '6px 12px',
+                                                                            background: 'transparent',
+                                                                            border: '1.5px solid #FEE2E2',
+                                                                            borderRadius: '8px',
+                                                                            color: '#EF4444',
+                                                                            fontWeight: '700',
+                                                                            fontSize: '12px',
+                                                                            cursor: 'pointer',
+                                                                            transition: 'all 0.2s'
+                                                                        }}
+                                                                        onMouseEnter={e => {
+                                                                            e.currentTarget.style.background = '#FEF2F2';
+                                                                        }}
+                                                                        onMouseLeave={e => {
+                                                                            e.currentTarget.style.background = 'transparent';
+                                                                        }}
+                                                                    >
+                                                                        Remove
+                                                                    </button>
+                                                                ) : (
+                                                                    <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#94A3B8' }}>View Only</span>
+                                                                )}
                                                             </td>
                                                         </tr>
                                                     );
@@ -5668,7 +5742,7 @@ export default function BusinessCA({ mode }) {
                                                                     </tr>
                                                                 ) : (
                                                                     clientDocuments.map(doc => {
-                                                                        const fileUrl = doc.path.startsWith('/uploads/') ? `http://localhost:5173${doc.path}` : doc.path;
+                                                                        const fileUrl = resolveCaFileUrl(doc.path);
                                                                         return (
                                                                             <tr key={doc.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                                                 <td style={{ padding: '14px 16px', fontWeight: '750', color: '#0F172A' }}>{doc.name}</td>
@@ -5694,7 +5768,7 @@ export default function BusinessCA({ mode }) {
                                                                                 <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                                                                                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
                                                                                         <button
-                                                                                            onClick={() => setPreviewFile({ url: fileUrl, name: doc.name })}
+                                                                                            onClick={() => { setPreviewError(false); setPreviewFile({ url: fileUrl, name: doc.name }); }}
                                                                                             style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer' }}
                                                                                             title="View Document"
                                                                                         >
@@ -5839,7 +5913,7 @@ export default function BusinessCA({ mode }) {
                                                                         <td style={{ padding: '12px 8px' }}>
                                                                             <button
                                                                                 type="button"
-                                                                                onClick={() => window.open(`http://localhost:5000/api/v1/ca/invoices/${inv.id}/pdf`, '_blank')}
+                                                                                onClick={() => window.open(`${getApiBaseUrl()}/ca/invoices/${inv.id}/pdf`, '_blank')}
                                                                                 style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }}
                                                                             >
                                                                                 <Download size={14} /> PDF
@@ -6482,8 +6556,8 @@ export default function BusinessCA({ mode }) {
                                                     </div>
                                                 </div>
                                                 <div style={{ display: 'flex', gap: '8px' }}>
-                                                    <button onClick={() => setPreviewFile({ url: v.file_path, name: v.file_name })} style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', fontSize: '12px' }}>View</button>
-                                                    <a href={v.file_path} download={v.file_name} style={{ textDecoration: 'none', color: '#334155', fontWeight: '800', fontSize: '12px' }}>Download</a>
+                                                    <button onClick={() => { setPreviewError(false); setPreviewFile({ url: resolveCaFileUrl(v.file_path), name: v.file_name }); }} style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', fontSize: '12px' }}>View</button>
+                                                    <a href={resolveCaFileUrl(v.file_path)} download={v.file_name} style={{ textDecoration: 'none', color: '#334155', fontWeight: '800', fontSize: '12px' }}>Download</a>
                                                 </div>
                                             </div>
                                         ))
@@ -6497,15 +6571,28 @@ export default function BusinessCA({ mode }) {
                     {previewFile && (
                         <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '40px' }}>
                             <div style={{ background: '#FFFFFF', borderRadius: '16px', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                                <div style={{ padding: '16px 24px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div style={{ padding: '16px 24px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
                                     <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0 }}>Preview: {previewFile.name}</h3>
-                                    <button onClick={() => setPreviewFile(null)} style={{ border: 'none', background: 'transparent', color: '#64748B', cursor: 'pointer' }}><X size={24} /></button>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <a href={previewFile.url} target="_blank" rel="noopener noreferrer" download={previewFile.name} style={{ padding: '6px 12px', borderRadius: '8px', background: '#15803d', color: '#FFFFFF', fontSize: '12px', fontWeight: '800', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                            <Download size={14} /> Open / Download
+                                        </a>
+                                        <button onClick={() => { setPreviewFile(null); setPreviewError(false); }} style={{ border: 'none', background: 'transparent', color: '#64748B', cursor: 'pointer' }}><X size={24} /></button>
+                                    </div>
                                 </div>
-                                <div style={{ flex: 1, background: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    {previewFile.url.toLowerCase().endsWith('.pdf') ? (
-                                        <iframe src={previewFile.url} style={{ width: '100%', height: '100%', border: 'none' }} title="PDF Preview" />
+                                <div style={{ flex: 1, background: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+                                    {previewError ? (
+                                        <div style={{ background: '#FFFFFF', padding: '32px', borderRadius: '14px', textAlign: 'center', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+                                            <FileText size={36} style={{ color: '#64748B' }} />
+                                            <div style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A' }}>{previewFile.name}</div>
+                                            <div style={{ fontSize: '12.5px', color: '#64748B', lineHeight: '1.5' }}>
+                                                Inline preview could not load for this file (legacy or non-stored attachment). Use Open / Download above or re-upload the document.
+                                            </div>
+                                        </div>
+                                    ) : previewFile.url.toLowerCase().includes('.pdf') ? (
+                                        <iframe src={previewFile.url} style={{ width: '100%', height: '100%', border: 'none', background: '#FFFFFF', borderRadius: '8px' }} title="PDF Preview" />
                                     ) : (
-                                        <img src={previewFile.url} alt="Preview" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                                        <img src={previewFile.url} alt={previewFile.name || 'Preview'} onError={() => setPreviewError(true)} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }} />
                                     )}
                                 </div>
                             </div>
