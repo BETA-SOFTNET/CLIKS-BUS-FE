@@ -896,6 +896,7 @@ const BusinessSplitCollect = () => {
             setTimeout(() => setInviteSuccessToast(''), 4000);
         } catch (err) {
             console.error('Failed to update member role:', err);
+            alert(err?.response?.data?.message || 'Failed to update member role.');
         }
     };
 
@@ -1136,6 +1137,12 @@ const BusinessSplitCollect = () => {
             return alert("You have View-Only access to this split. Only the Split Admin or members with Edit Access can record expenses.");
         }
         if (!expenseForm.title.trim()) return alert('Please enter expense title.');
+        if (expenseForm.date) {
+            const yr = parseInt(String(expenseForm.date).split('-')[0], 10);
+            if (!isNaN(yr) && (yr < 1900 || yr > 2100)) {
+                return alert('Please choose a valid expense date between year 1900 and 2100.');
+            }
+        }
         const amount = parseFloat(expenseForm.amount);
         if (isNaN(amount) || amount <= 0) return alert('Please enter a valid amount.');
 
@@ -2813,7 +2820,7 @@ const BusinessSplitCollect = () => {
                                                 </span>
                                                 {isSplitAdmin ? (
                                                     <span style={{ fontSize: '0.62rem', color: '#7C3AED', fontWeight: '850', textTransform: 'uppercase', background: '#F5F3FF', padding: '2px 8px', borderRadius: '6px', border: '1px solid #DDD6FE', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                        <Crown size={11} strokeWidth={2.5} /> Admin / Creator
+                                                        <Crown size={11} strokeWidth={2.5} /> {(activeSplit.user_id && user?.id && String(activeSplit.user_id) === String(user.id)) || (activeSplit.creator_email && currentUserEmail === activeSplit.creator_email.toLowerCase()) ? 'Creator & Admin' : 'Admin'}
                                                     </span>
                                                 ) : currentUserRole === 'editor' ? (
                                                     <span style={{ fontSize: '0.62rem', color: '#2563EB', fontWeight: '850', textTransform: 'uppercase', background: '#EFF6FF', padding: '2px 8px', borderRadius: '6px', border: '1px solid #BFDBFE', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -3697,7 +3704,13 @@ const BusinessSplitCollect = () => {
                                                             const mRole = getParticipantRole(m);
                                                             const mStatus = getParticipantStatus(m);
                                                             const mIsAdmin = isParticipantAdmin(m);
-                                                            const isCreatorMember = mIdx === 0 || (activeSplit?.user_id && user?.id && String(activeSplit.user_id) === String(user.id) && isMe(m)) || isParticipantAdmin(m);
+                                                            const splitCreatorEmail = (activeSplit?.creator_email || '').trim().toLowerCase();
+                                                            const splitCreatorName = (activeSplit?.creator_name || '').trim().toLowerCase();
+                                                            const isCreatorMember = splitCreatorEmail
+                                                                ? (mEmail ? mEmail.toLowerCase() === splitCreatorEmail : (mIdx === 0 && !!splitCreatorName && mName.toLowerCase() === splitCreatorName))
+                                                                : (activeSplit?.user_id && user?.id
+                                                                    ? (String(activeSplit.user_id) === String(user.id) ? isMe(m) : mIdx === 0)
+                                                                    : mIdx === 0);
 
                                                             const primaryExpenses = allExpenses.filter(item => isPrimaryExpense(item));
                                                             const hasRecordedExpenses = primaryExpenses.length > 0;
@@ -3780,49 +3793,75 @@ const BusinessSplitCollect = () => {
                                                                                     <Crown size={11} strokeWidth={2.5} /> Creator & Admin
                                                                                 </span>
                                                                             ) : mIsAdmin ? (
-                                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                                                                     {isSplitAdmin ? (
-                                                                                        <div style={{
-                                                                                            display: 'inline-flex',
-                                                                                            alignItems: 'center',
-                                                                                            gap: '4px',
-                                                                                            fontSize: '0.72rem',
-                                                                                            fontWeight: '800',
-                                                                                            borderRadius: '6px',
-                                                                                            padding: '2px 6px',
-                                                                                            border: '1px solid #A7F3D0',
-                                                                                            background: '#ECFDF5',
-                                                                                            color: '#047857'
-                                                                                        }}>
-                                                                                            <Crown size={11} strokeWidth={2.5} style={{ color: '#047857' }} />
-                                                                                            <select
-                                                                                                value="admin"
-                                                                                                onChange={(e) => {
-                                                                                                    const val = e.target.value;
-                                                                                                    if (val === 'admin') {
-                                                                                                        handleUpdateMemberRole(mEmail, 'admin', true);
-                                                                                                    } else {
-                                                                                                        handleUpdateMemberRole(mEmail, val, false);
-                                                                                                    }
+                                                                                        <>
+                                                                                            <div style={{
+                                                                                                display: 'inline-flex',
+                                                                                                alignItems: 'center',
+                                                                                                gap: '4px',
+                                                                                                fontSize: '0.72rem',
+                                                                                                fontWeight: '800',
+                                                                                                borderRadius: '6px',
+                                                                                                padding: '2px 6px',
+                                                                                                border: '1px solid #A7F3D0',
+                                                                                                background: '#ECFDF5',
+                                                                                                color: '#047857'
+                                                                                            }}>
+                                                                                                <Crown size={11} strokeWidth={2.5} style={{ color: '#047857' }} />
+                                                                                                <select
+                                                                                                    value="admin"
+                                                                                                    onChange={(e) => {
+                                                                                                        const val = e.target.value;
+                                                                                                        if (val === 'admin') {
+                                                                                                            handleUpdateMemberRole(mEmail, 'admin', true);
+                                                                                                        } else {
+                                                                                                            handleUpdateMemberRole(mEmail, val, false);
+                                                                                                        }
+                                                                                                    }}
+                                                                                                    onClick={(e) => e.stopPropagation()}
+                                                                                                    style={{
+                                                                                                        fontSize: '0.72rem',
+                                                                                                        fontWeight: '800',
+                                                                                                        border: 'none',
+                                                                                                        background: 'transparent',
+                                                                                                        color: '#047857',
+                                                                                                        outline: 'none',
+                                                                                                        cursor: 'pointer',
+                                                                                                        padding: 0
+                                                                                                    }}
+                                                                                                    title="Change Member Access Role"
+                                                                                                >
+                                                                                                    <option value="admin">👑 Admin</option>
+                                                                                                    <option value="editor">✏️ Edit Access</option>
+                                                                                                    <option value="viewer">👁️ View Only</option>
+                                                                                                </select>
+                                                                                            </div>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={(e) => {
+                                                                                                    e.stopPropagation();
+                                                                                                    handleUpdateMemberRole(mEmail, 'editor', false);
                                                                                                 }}
-                                                                                                onClick={(e) => e.stopPropagation()}
+                                                                                                title={`Remove ${mName} from Admin position`}
                                                                                                 style={{
-                                                                                                    fontSize: '0.72rem',
+                                                                                                    display: 'inline-flex',
+                                                                                                    alignItems: 'center',
+                                                                                                    gap: '3px',
+                                                                                                    fontSize: '0.68rem',
                                                                                                     fontWeight: '800',
-                                                                                                    border: 'none',
-                                                                                                    background: 'transparent',
-                                                                                                    color: '#047857',
-                                                                                                    outline: 'none',
-                                                                                                    cursor: 'pointer',
-                                                                                                    padding: 0
+                                                                                                    background: '#FEF2F2',
+                                                                                                    color: '#DC2626',
+                                                                                                    border: '1px solid #FECACA',
+                                                                                                    padding: '2px 7px',
+                                                                                                    borderRadius: '6px',
+                                                                                                    cursor: 'pointer'
                                                                                                 }}
-                                                                                                title="Change Member Access Role"
                                                                                             >
-                                                                                                <option value="admin">👑 Admin</option>
-                                                                                                <option value="editor">✏️ Edit Access</option>
-                                                                                                <option value="viewer">👁️ View Only</option>
-                                                                                            </select>
-                                                                                        </div>
+                                                                                                <X size={10} strokeWidth={2.5} />
+                                                                                                <span>Remove Admin</span>
+                                                                                            </button>
+                                                                                        </>
                                                                                     ) : (
                                                                                         <span style={{ background: '#047857', color: 'white', fontSize: '0.65rem', fontWeight: '850', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                                                                             <Crown size={11} strokeWidth={2.5} /> Admin
@@ -4838,11 +4877,15 @@ const BusinessSplitCollect = () => {
                                         >
                                             {activeSplit.participants.map((p, idx) => {
                                                 const pName = getParticipantName(p);
+                                                const cleanName = pName && pName.includes('@') ? pName.split('@')[0] : pName;
                                                 const pEmail = getParticipantEmail(p);
                                                 const isParticipantMe = isMe(p);
+                                                const optionLabel = isParticipantMe
+                                                    ? (cleanName && cleanName.toLowerCase() !== 'you' ? `You (${cleanName})` : 'You')
+                                                    : cleanName;
                                                 return (
                                                     <option key={pEmail || pName || idx} value={pName}>
-                                                        {isParticipantMe ? `You (${pName})` : pName} {pEmail ? `(${pEmail})` : ''}
+                                                        {optionLabel}
                                                     </option>
                                                 );
                                             })}
@@ -4855,7 +4898,16 @@ const BusinessSplitCollect = () => {
                                             min="1900-01-01"
                                             max="2100-12-31"
                                             value={expenseForm.date}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                if (val) {
+                                                    const yr = parseInt(val.split('-')[0], 10);
+                                                    if (!isNaN(yr) && val.split('-')[0].length === 4 && (yr < 1900 || yr > 2100)) {
+                                                        return;
+                                                    }
+                                                }
+                                                setExpenseForm({ ...expenseForm, date: val });
+                                            }}
                                             style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', boxSizing: 'border-box', fontWeight: '600' }}
                                         />
                                     </div>
