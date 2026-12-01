@@ -51,6 +51,7 @@ export const caService = {
     // Notifications API
     getNotifications: () => apiClient.get('/notifications').then(res => res.data.data || res.data).catch(() => []),
     addNotification: (notif) => apiClient.post('/notifications', notif).then(res => res.data.data || res.data),
+    sendConsultNotification: (notif) => apiClient.post('/ca/notifications', notif).then(res => res.data.data || res.data),
     markNotificationRead: (id) => apiClient.put(`/notifications/${id}/read`).then(res => res.data.data || res.data),
     markAllNotificationsRead: () => apiClient.put('/notifications/read-all').then(res => res.data.data || res.data),
 

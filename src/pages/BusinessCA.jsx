@@ -18,6 +18,7 @@ import FinProPracticeSuite from '../components/FinProPracticeSuite';
 import TaxAuditSuite from '../components/TaxAuditSuite';
 import StatutoryFinancialAuditSuite from '../components/ca/StatutoryFinancialAuditSuite';
 import TaxAuditForm3CDHub from '../components/ca/TaxAuditForm3CDHub';
+import { SmartVouchingWorkspace, FixedAssetWorkspace, BankBrsWorkspace } from '../components/ca/AuditEngineTabs';
 import { applyTableFilters } from '../utils/filterUtils';
 
 export const COMING_SOON_ROLES = {
@@ -1018,6 +1019,13 @@ export default function BusinessCA({ mode }) {
     });
     const [isGeneratingReport, setIsGeneratingReport] = useState(false);
     const [showReportSuccess, setShowReportSuccess] = useState(false);
+
+    // --- Senior CA Consultation & Escalation States ---
+    const [consultTargetEmail, setConsultTargetEmail] = useState('');
+    const [consultClientName, setConsultClientName] = useState('');
+    const [consultSubject, setConsultSubject] = useState('');
+    const [consultNotes, setConsultNotes] = useState('');
+    const [consultHistory, setConsultHistory] = useState([]);
 
     const getAuditorShortLabel = (cat) => {
         if (!cat) return "Dynamic Auditor Tab";
@@ -6003,20 +6011,54 @@ export default function BusinessCA({ mode }) {
                             )}
 
                             {/* 9. REPORTS TAB */}
-                            {activeSubTab === 'report' && (
+                            {(personalTab === 'reports' || activeSubTab === 'reports' || activeSubTab === 'report') && (
                                 <Motion.div key="reports" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TOTAL CLIENTS AUDITED</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#0F172A', marginTop: '4px' }}>{allPracticeClients.length}</div>
+                                        </div>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TASKS COMPLETED</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#15803d', marginTop: '4px' }}>
+                                                {practiceTasks.filter(t => t.status === 'Completed' || t.status === 'Approved' || t.status === 'Verified').length} / {practiceTasks.length}
+                                            </div>
+                                        </div>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>PENDING DOC REQUESTS</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#D97706', marginTop: '4px' }}>
+                                                {practiceRequests.filter(r => r.status === 'Awaiting Client').length}
+                                            </div>
+                                        </div>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>BILLED CONSULTING REVENUE</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#0284C7', marginTop: '4px' }}>
+                                                {formatCurrency(proInvoices.reduce((sum, inv) => sum + (parseFloat(inv.total_amount) || 0), 0))}
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                                             <h3 style={{ fontSize: '14.5px', fontWeight: '850', color: '#0F172A', margin: 0 }}>📊 Filing Compliance &amp; Master Sheets</h3>
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setIsGeneratingReport(true);
                                                     setShowReportSuccess(false);
+                                                    const csvHeader = 'Client Taxpayer,Email,Regime,Est Income,Filing Status\n';
+                                                    const csvRows = allPracticeClients.map(c => `"${c.name || ''}","${c.email || ''}","${c.regime || 'New'}",${c.income || 0},"${c.status || 'Active'}"`).join('\n');
+                                                    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
+                                                    const url = URL.createObjectURL(blob);
+                                                    const link = document.createElement('a');
+                                                    link.href = url;
+                                                    link.download = `master_audit_compliance_${new Date().toISOString().split('T')[0]}.csv`;
+                                                    link.click();
+                                                    URL.revokeObjectURL(url);
                                                     setTimeout(() => {
                                                         setIsGeneratingReport(false);
                                                         setShowReportSuccess(true);
-                                                    }, 1500);
+                                                    }, 500);
                                                 }}
                                                 disabled={isGeneratingReport}
                                                 style={{
@@ -6126,10 +6168,18 @@ export default function BusinessCA({ mode }) {
                             )}
 
                             {/* 9. SENIOR CA TAB */}
-                            {(personalTab === 'senior_ca' || activeSubTab === 'senior_ca') && (
+                            {(personalTab === 'senior_ca' || activeSubTab === 'senior_ca' || activeSubTab === 'consult') && (() => {
+                                const seniorConsultants = teamMembers.filter(m => /senior|partner|lead|consultant|auditor/i.test(m.role || ''));
+                                const listedConsultants = seniorConsultants.length > 0 ? seniorConsultants : teamMembers;
+                                const openHighRiskCount = practiceTasks.filter(t => t.priority === 'High' && t.status !== 'Completed' && t.status !== 'Approved' && t.status !== 'Verified').length;
+                                const completedCount = practiceTasks.filter(t => t.status === 'Completed' || t.status === 'Approved' || t.status === 'Verified').length;
+                                const passPct = practiceTasks.length > 0 ? Math.round((completedCount / practiceTasks.length) * 100) : 100;
+                                const activeTargetEmail = consultTargetEmail || (listedConsultants[0]?.email || '');
+
+                                return (
                                 <Motion.div key="senior_ca" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                                     <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                                 <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                                     <UserCheck size={24} />
@@ -6139,36 +6189,228 @@ export default function BusinessCA({ mode }) {
                                                     <p style={{ fontSize: '12.5px', color: '#64748B', margin: '2px 0 0 0', fontWeight: '500' }}>Senior Audit Leadership, Quality Review &amp; Executive Compliance Sign-off</p>
                                                 </div>
                                             </div>
-                                            <span style={{ fontSize: '11px', background: '#F0FDF4', color: '#15803d', padding: '4px 12px', borderRadius: '20px', fontWeight: '800', border: '1px solid #BBF7D0', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <CheckCircle2 size={12} /> Senior CA Active Clearance
-                                            </span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                <span style={{ fontSize: '11px', background: '#F0FDF4', color: '#15803d', padding: '4px 12px', borderRadius: '20px', fontWeight: '800', border: '1px solid #BBF7D0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                    <CheckCircle2 size={12} /> {listedConsultants.length} Senior Advisors Listed
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveSubTab('teams')}
+                                                    style={{ padding: '6px 12px', background: '#FFFFFF', color: '#004aad', border: '1px solid #BFDBFE', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
+                                                >
+                                                    Manage in Teams →
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
                                             <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>High Risk Audits</span>
-                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#0F172A' }}>0 Active</span>
-                                                <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '600' }}>All clear &amp; verified</span>
+                                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>High Risk / Priority Tasks</span>
+                                                <span style={{ fontSize: '20px', fontWeight: '900', color: openHighRiskCount > 0 ? '#D97706' : '#0F172A' }}>{openHighRiskCount} Active</span>
+                                                <span style={{ fontSize: '11px', color: openHighRiskCount > 0 ? '#D97706' : '#15803d', fontWeight: '600' }}>
+                                                    {openHighRiskCount > 0 ? 'Pending senior review' : 'All clear & verified'}
+                                                </span>
                                             </div>
                                             <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                 <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Quality Sign-Offs</span>
-                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>100% Passed</span>
-                                                <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>Compliance standard met</span>
+                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>{passPct}% Completed</span>
+                                                <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>{completedCount} of {practiceTasks.length} compliance items signed</span>
                                             </div>
                                             <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                 <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Senior Consultant Desk</span>
-                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#004aad' }}>Ready</span>
-                                                <span style={{ fontSize: '11px', color: '#004aad', fontWeight: '600' }}>Live advisory session active</span>
+                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#004aad' }}>
+                                                    {listedConsultants.length > 0 ? `${listedConsultants.length} Available` : 'No Advisors Added'}
+                                                </span>
+                                                <span style={{ fontSize: '11px', color: '#004aad', fontWeight: '600' }}>
+                                                    {listedConsultants.length > 0 ? 'Synced directly from Teams roster' : 'Add a Senior Consultant in Teams'}
+                                                </span>
                                             </div>
                                         </div>
                                     </div>
+
+                                    {/* Senior CA / Consultants Directory & Consultation Escalation */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '24px', alignItems: 'start' }}>
+                                        {/* Left: Added Senior CAs Directory */}
+                                        <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <h4 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0 }}>👨‍⚖️ Added Senior CAs &amp; Practice Consultants</h4>
+                                                <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748B' }}>{listedConsultants.length} member(s)</span>
+                                            </div>
+
+                                            {listedConsultants.length === 0 ? (
+                                                <div style={{ padding: '28px', textAlign: 'center', border: '1.5px dashed #E2E8F0', borderRadius: '12px', color: '#64748B', fontSize: '13px' }}>
+                                                    No Senior CA or Consultants added yet. Add a Senior Tax Consultant from the <strong>Teams</strong> tab to consult here.
+                                                </div>
+                                            ) : (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                                    {listedConsultants.map(member => {
+                                                        const initials = (member.name || member.email || 'CA').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+                                                        const isSelected = activeTargetEmail && member.email?.toLowerCase() === activeTargetEmail.toLowerCase();
+                                                        return (
+                                                            <div
+                                                                key={member.id}
+                                                                style={{
+                                                                    padding: '14px 16px',
+                                                                    borderRadius: '12px',
+                                                                    border: '1.5px solid',
+                                                                    borderColor: isSelected ? '#15803d' : '#E2E8F0',
+                                                                    background: isSelected ? '#F0FDF4' : '#F8FAFC',
+                                                                    display: 'flex',
+                                                                    justifyContent: 'space-between',
+                                                                    alignItems: 'center',
+                                                                    gap: '12px',
+                                                                    flexWrap: 'wrap'
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                                    <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#DCFCE7', color: '#15803d', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '13px', flexShrink: 0 }}>
+                                                                        {initials}
+                                                                    </div>
+                                                                    <div>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                                            <span style={{ fontSize: '14px', fontWeight: '850', color: '#0F172A' }}>{member.name}</span>
+                                                                            <span style={{ fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8' }}>
+                                                                                {member.role || 'Senior Consultant'}
+                                                                            </span>
+                                                                            <span style={{ fontSize: '10.5px', fontWeight: '800', padding: '2px 7px', borderRadius: '10px', background: '#DCFCE7', color: '#15803d' }}>
+                                                                                {member.status || 'Active'}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace', marginTop: '2px' }}>{member.email}</div>
+                                                                    </div>
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setConsultTargetEmail(member.email)}
+                                                                    style={{ padding: '7px 14px', borderRadius: '8px', background: isSelected ? '#15803d' : '#FFFFFF', color: isSelected ? '#FFFFFF' : '#15803d', border: '1px solid #15803d', fontSize: '12px', fontWeight: '800', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                                                >
+                                                                    {isSelected ? 'Selected ✓' : 'Consult'}
+                                                                </button>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Right: Send Consultation / Quality Review Request */}
+                                        <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                                            <h4 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0 }}>💬 Escalate / Consult Senior CA</h4>
+                                            <form
+                                                onSubmit={async (e) => {
+                                                    e.preventDefault();
+                                                    if (!activeTargetEmail || !consultSubject.trim()) {
+                                                        alert('Select a Senior CA and enter a consultation subject.');
+                                                        return;
+                                                    }
+                                                    const advisor = listedConsultants.find(m => m.email?.toLowerCase() === activeTargetEmail.toLowerCase());
+                                                    const fullMsg = `${consultClientName ? `[Client: ${consultClientName}] ` : ''}${consultSubject.trim()}${consultNotes.trim() ? ` — ${consultNotes.trim()}` : ''}`;
+                                                    try {
+                                                        await caService.sendConsultNotification({
+                                                            receiverId: advisor?.user_id || null,
+                                                            receiverEmail: activeTargetEmail,
+                                                            type: 'Consultation',
+                                                            title: `Senior CA Consult: ${consultSubject.trim()}`,
+                                                            message: fullMsg
+                                                        });
+                                                    } catch (err) {
+                                                        console.error('Consult dispatch warning:', err);
+                                                    }
+                                                    setConsultHistory(prev => [
+                                                        {
+                                                            id: Date.now(),
+                                                            advisorName: advisor?.name || activeTargetEmail,
+                                                            advisorEmail: activeTargetEmail,
+                                                            client: consultClientName || 'General Practice',
+                                                            subject: consultSubject.trim(),
+                                                            notes: consultNotes.trim(),
+                                                            sentAt: new Date().toLocaleTimeString()
+                                                        },
+                                                        ...prev
+                                                    ]);
+                                                    setConsultSubject('');
+                                                    setConsultNotes('');
+                                                }}
+                                                style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+                                            >
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>SENIOR CA / CONSULTANT</label>
+                                                    <select value={activeTargetEmail} onChange={e => setConsultTargetEmail(e.target.value)} style={{ padding: '9px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '700' }}>
+                                                        {listedConsultants.length === 0 && <option value="">No advisors in roster</option>}
+                                                        {listedConsultants.map(m => (
+                                                            <option key={m.id} value={m.email}>{m.name} ({m.role})</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>CLIENT CONTEXT</label>
+                                                    <select value={consultClientName} onChange={e => setConsultClientName(e.target.value)} style={{ padding: '9px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '700' }}>
+                                                        <option value="">General Advisory</option>
+                                                        {allPracticeClients.map(c => (
+                                                            <option key={c.id} value={c.name}>{c.name} ({c.email})</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>REVIEW SUBJECT *</label>
+                                                    <input type="text" value={consultSubject} onChange={e => setConsultSubject(e.target.value)} required placeholder="e.g. Sign-off on Form 3CD Clause 44..." style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '600' }} />
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>ADVISORY QUERY / OBSERVATION</label>
+                                                    <textarea value={consultNotes} onChange={e => setConsultNotes(e.target.value)} placeholder="Describe audit query or variance requiring Senior CA sign-off..." style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '600', height: '75px', resize: 'none' }} />
+                                                </div>
+                                                <button
+                                                    type="submit"
+                                                    disabled={listedConsultants.length === 0}
+                                                    style={{ padding: '10px 16px', background: listedConsultants.length === 0 ? '#94A3B8' : '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: listedConsultants.length === 0 ? 'not-allowed' : 'pointer' }}
+                                                >
+                                                    Send Consultation Request
+                                                </button>
+                                            </form>
+
+                                            {consultHistory.length > 0 && (
+                                                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                    <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>RECENT CONSULTATION REQUESTS</div>
+                                                    {consultHistory.slice(0, 4).map(item => (
+                                                        <div key={item.id} style={{ padding: '10px 12px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', fontSize: '12px' }}>
+                                                            <div style={{ fontWeight: '800', color: '#14532D' }}>To: {item.advisorName} • {item.subject}</div>
+                                                            <div style={{ color: '#475569', marginTop: '2px' }}>{item.client} • Dispatched at {item.sentAt}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </Motion.div>
+                                );
+                            })()}
+
+                            {/* AUDIT ENGINE WORKFLOWS (Smart Vouching, Fixed Asset, Bank BRS) */}
+                            {personalTab === 'smart_vouching' && (
+                                <Motion.div key="smart_vouching" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                                    <SmartVouchingWorkspace
+                                        liveExpenses={liveExpenses}
+                                        scanResults={scanResults}
+                                        isScanning={isScanning}
+                                        onRunScan={() => scanMutation.mutate()}
+                                        formatCurrency={formatCurrency}
+                                    />
                                 </Motion.div>
                             )}
-
-                            {/* AUDIT ENGINE SHORTCUT SUB-TABS (Smart Vouching, Fixed Asset, Bank BRS) */}
-                            {(personalTab === 'smart_vouching' || personalTab === 'fixed_asset' || personalTab === 'bank_brs') && (
-                                <Motion.div key={personalTab} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                                    {selectedAuditorRole === 'tax' ? <TaxAuditForm3CDHub /> : <StatutoryFinancialAuditSuite />}
+                            {personalTab === 'fixed_asset' && (
+                                <Motion.div key="fixed_asset" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                                    <FixedAssetWorkspace
+                                        allPracticeClients={allPracticeClients}
+                                        formatCurrency={formatCurrency}
+                                    />
+                                </Motion.div>
+                            )}
+                            {personalTab === 'bank_brs' && (
+                                <Motion.div key="bank_brs" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                                    <BankBrsWorkspace
+                                        allPracticeClients={allPracticeClients}
+                                        formatCurrency={formatCurrency}
+                                    />
                                 </Motion.div>
                             )}
                         </AnimatePresence>
