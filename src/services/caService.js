@@ -37,7 +37,7 @@ export const caService = {
 
     getRequests: () => apiClient.get('/ca/requests').then(res => res.data.data || res.data),
     addRequest: (req) => apiClient.post('/ca/requests', req).then(res => res.data.data || res.data),
-    uploadRequestDoc: (id) => apiClient.post(`/ca/requests/${id}/upload`).then(res => res.data.data || res.data),
+    uploadRequestDoc: (id, data) => apiClient.post(`/ca/requests/${id}/upload`, data || {}).then(res => res.data.data || res.data),
     approveRequestDoc: (id) => apiClient.post(`/ca/requests/${id}/approve`).then(res => res.data.data || res.data),
 
     getTasks: () => apiClient.get('/ca/tasks').then(res => res.data.data || res.data),
