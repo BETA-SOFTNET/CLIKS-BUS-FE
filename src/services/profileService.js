@@ -16,6 +16,14 @@ export const profileService = {
         const res = await apiClient.post('/profile/change-password', data);
         return res.data;
     },
+    startTrial: async () => {
+        const res = await apiClient.post('/profile/start-trial');
+        return res.data;
+    },
+    getTrialConfig: async () => {
+        const res = await apiClient.get('/public/trial-config');
+        return res.data;
+    },
 };
 
 export default profileService;

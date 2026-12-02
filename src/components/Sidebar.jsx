@@ -333,8 +333,11 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
 };
 
 const sanitizeTierLabel = (rawTier) => {
-    if (!rawTier) return '';
+    if (!rawTier) return 'FREE PLAN';
     const val = String(rawTier).trim().toUpperCase();
+
+    if (val.includes('TRIAL')) return 'TRIAL PERIOD';
+    if (val.includes('FREE')) return 'FREE PLAN';
 
     // Normalize Elite Suite / Book Elite -> ELITE
     if (val.includes('ELITE')) return 'ELITE';
@@ -368,23 +371,28 @@ export const DynamicSubscriptionWidget = ({ activePlans, plans, user, selectedPl
             >
                 <div className="grid grid-cols-2 gap-2">
                     {list.slice(0, 2).map((plan, idx) => {
-                        const daysLeft = plan.days_left ?? plan.daysLeft ?? plan.daysRemaining ?? plan.days ?? 358;
+                        const rawTier = plan.tier || plan.plan || plan.tierTitle || (idx === 0 ? 'FREE PLAN' : 'SOLO');
+                        const upperTier = String(rawTier).toUpperCase();
+                        const isTrial = upperTier.includes('TRIAL');
+                        const isFree = upperTier.includes('FREE');
+                        const daysLeft = isFree ? 0 : (plan.days_left ?? plan.daysLeft ?? plan.daysRemaining ?? plan.days ?? 0);
                         const rawMod = String(plan.module || plan.name || plan.moduleTitle || (idx === 0 ? 'BOOK' : 'FIN-PRO')).toUpperCase();
                         const moduleName = rawMod.includes('FIN') ? 'FIN-PRO' : (rawMod.includes('BOOK') ? 'BOOK' : rawMod);
-                        const tierName = sanitizeTierLabel(plan.tier || plan.plan || plan.tierTitle || (idx === 0 ? 'ELITE' : 'SOLO'));
+                        const tierName = sanitizeTierLabel(rawTier);
 
                         return (
                             <div
                                 key={plan.id || idx}
+                                title={isTrial ? `${daysLeft} Trial Period Days Remaining` : undefined}
                                 className="flex items-center gap-1.5 bg-[#101b38] border border-black/60 rounded-xl px-2 py-1.5 min-w-0"
                             >
                                 {/* Circular Day Badge */}
-                                <div className="w-8 h-8 min-w-[32px] shrink-0 rounded-full bg-white border-2 border-[#f59e0b] flex flex-col items-center justify-center leading-none shadow-xs">
+                                <div className={`w-8 h-8 min-w-[32px] shrink-0 rounded-full bg-white border-2 ${isFree ? 'border-slate-400' : 'border-[#f59e0b]'} flex flex-col items-center justify-center leading-none shadow-xs`}>
                                     <span className="text-[10px] font-black text-[#0b1329] tracking-tight leading-none">
                                         {daysLeft}
                                     </span>
-                                    <span className="text-[6px] font-extrabold text-[#0b1329] tracking-tighter uppercase leading-none mt-0.5">
-                                        {t ? t('days', 'DAYS') : 'DAYS'}
+                                    <span className="text-[5px] font-extrabold text-[#0b1329] tracking-tighter uppercase leading-none mt-0.5">
+                                        {isTrial ? 'TRIAL' : (isFree ? 'FREE' : (t ? t('days', 'DAYS') : 'DAYS'))}
                                     </span>
                                 </div>
 
@@ -393,7 +401,7 @@ export const DynamicSubscriptionWidget = ({ activePlans, plans, user, selectedPl
                                     <span className="text-[11px] font-black text-white uppercase tracking-tight whitespace-nowrap leading-tight">
                                         {moduleName}
                                     </span>
-                                    <span className="text-[10px] font-black text-[#f59e0b] uppercase tracking-wide whitespace-nowrap leading-tight">
+                                    <span className={`text-[9px] font-black ${isFree ? 'text-slate-300' : 'text-[#f59e0b]'} uppercase tracking-wide whitespace-nowrap leading-tight truncate`}>
                                         {tierName}
                                     </span>
                                 </div>
@@ -456,17 +464,20 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
             const list = [];
             const subs = user.active_subscriptions;
             if (subs.business && (subs.business.active || subs.business.plan)) {
+                const businessPlan = subs.business.plan || user?.tier || 'Free Plan';
                 list.push({
                     module: 'BOOK',
-                    tier: subs.business.plan || user?.tier || 'STARTER',
-                    daysRemaining: subs.business.expiryDate ? calculateDaysRemaining(subs.business.expiryDate) : (user?.subscription_days_remaining ?? user?.days_remaining ?? 365)
+                    tier: businessPlan,
+                    daysRemaining: businessPlan === 'Free Plan'
+                        ? 0
+                        : (subs.business.expiryDate ? calculateDaysRemaining(subs.business.expiryDate) : (user?.subscription_days_remaining ?? user?.days_remaining ?? 0))
                 });
             }
             if (subs.fin_pro && subs.fin_pro.active === true && subs.fin_pro.plan) {
                 list.push({
                     module: 'FIN-PRO',
                     tier: subs.fin_pro.plan,
-                    daysRemaining: subs.fin_pro.expiryDate ? calculateDaysRemaining(subs.fin_pro.expiryDate) : (user?.subscription_days_remaining ?? 365)
+                    daysRemaining: subs.fin_pro.expiryDate ? calculateDaysRemaining(subs.fin_pro.expiryDate) : (user?.subscription_days_remaining ?? 0)
                 });
             }
             // PLD subscriptions (investor / poster) are removed/deactivated from active subscriptions
@@ -475,14 +486,14 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
 
         // If user has a singular plan structure on user or business:
         const activeModule = user?.active_module || 'BOOK';
-        const planTier = user?.subscription_tier || user?.plan_type || user?.tier || business?.plan || 'STARTER';
+        const planTier = user?.subscription_tier || user?.plan_type || user?.tier || business?.plan || 'Free Plan';
 
         // Return ONLY the actual plan the user owns:
         return [
             {
                 module: activeModule,
                 tier: planTier,
-                daysRemaining: user?.days_remaining ?? user?.days_left ?? user?.subscription_days_remaining ?? planDaysRemaining ?? 365
+                daysRemaining: planTier === 'Free Plan' ? 0 : (user?.days_remaining ?? user?.days_left ?? user?.subscription_days_remaining ?? planDaysRemaining ?? 0)
             }
         ];
     }, [user, business, planDaysRemaining]);

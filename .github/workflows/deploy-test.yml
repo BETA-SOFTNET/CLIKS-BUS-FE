@@ -80,7 +80,7 @@ jobs:
 
       # 5. Deploy to Test Server
       - name: Deploy to server (test)
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.0
         with:
           host: 151.185.32.189
           username: root

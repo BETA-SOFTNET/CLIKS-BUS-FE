@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
     CreditCard, 
     Check, 
@@ -51,7 +51,7 @@ import { apiClient } from '../api/client';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
 import { useCurrency, useAuth } from '../context';
-import { caService } from '../services';
+import { caService, profileService } from '../services';
 import { 
     FULL_SUBSCRIPTION_MATRIX, 
     CLIKS_OPTIONAL_ADDONS, 
@@ -61,12 +61,40 @@ import {
 const BusinessSubscription = () => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
-    const { user, selectedPlan: selectedTier, changePlan, planDaysRemaining } = useAuth();
+    const { user, selectedPlan: selectedTier, changePlan, startTrial, planDaysRemaining } = useAuth();
     const [activeCategory, setActiveCategory] = useState('business');
     const [betaSubCategory, setBetaSubCategory] = useState('investor'); 
     const [isProcessing, setIsProcessing] = useState(false);
+    const [trialStarting, setTrialStarting] = useState(false);
+    const [trialConfig, setTrialConfig] = useState({ default_trial_days: 15, trial_enabled: true });
     const [firmMembersCount, setFirmMembersCount] = useState(3);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
+
+    useEffect(() => {
+        profileService.getTrialConfig()
+            .then((res) => {
+                const cfg = res?.data || res;
+                if (cfg && (cfg.default_trial_days || cfg.trial_enabled !== undefined)) {
+                    setTrialConfig({
+                        default_trial_days: parseInt(cfg.default_trial_days || 15, 10),
+                        trial_enabled: cfg.trial_enabled !== false && cfg.trial_enabled !== 'false'
+                    });
+                }
+            })
+            .catch(() => {});
+    }, []);
+
+    const handleStartTrial = async () => {
+        try {
+            setTrialStarting(true);
+            await startTrial();
+            alert(`Trial Period activated! All features are unlocked for ${trialConfig.default_trial_days} days.`);
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Unable to activate Trial Period.');
+        } finally {
+            setTrialStarting(false);
+        }
+    };
 
     // Zoho Books-style Matrix States
     const [featureSearch, setFeatureSearch] = useState('');
@@ -427,6 +455,24 @@ const BusinessSubscription = () => {
             }
         }
         if (!foundTier) {
+            if (selectedTier === 'Trial Plan') {
+                return {
+                    price: 0,
+                    desc: 'Trial Period is active — all Business ERP features are unlocked. Automatically switches to Free Plan once the trial ends.',
+                    gradient: 'linear-gradient(135deg, #0F766E 0%, #0F172A 100%)',
+                    color: '#0F766E'
+                };
+            }
+            if (selectedTier === 'Free Plan') {
+                return {
+                    price: 0,
+                    desc: user?.trial_expired
+                        ? 'Your Trial Period has ended and your account transitioned to the Free Plan. Upgrade below to restore full features.'
+                        : 'You are currently on the Free Plan. Activate your Trial Period or upgrade to a paid plan below.',
+                    gradient: 'linear-gradient(135deg, #334155 0%, #0F172A 100%)',
+                    color: '#475569'
+                };
+            }
             return {
                 price: 6999,
                 desc: 'Your workspace is configured with high-performance ERP pipelines. All accounting, inventory, and HR modules are fully active.',
@@ -1260,9 +1306,15 @@ const BusinessSubscription = () => {
                     flexWrap: 'wrap'
                 }}>
                     <div style={{ textAlign: 'left' }}>
-                        <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Next Renewal</p>
+                        <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>
+                            {selectedTier === 'Trial Plan' ? 'Trial Period Remaining' : 'Next Renewal'}
+                        </p>
                         <h3 style={{ fontSize: '1.1rem', fontWeight: '900', margin: 0 }}>
-                            {selectedTier === 'Free Plan' ? '-' : (() => {
+                            {selectedTier === 'Free Plan' ? '-' : selectedTier === 'Trial Plan' ? `${planDaysRemaining || 0} Trial Days (${(() => {
+                                const d = new Date();
+                                d.setDate(d.getDate() + (planDaysRemaining || 0));
+                                return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                            })()})` : (() => {
                                 const d = new Date();
                                 d.setDate(d.getDate() + (planDaysRemaining || 0));
                                 return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -1271,8 +1323,18 @@ const BusinessSubscription = () => {
                     </div>
                     <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
                     <div style={{ textAlign: 'left' }}>
-                        <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>Renewal Amount</p>
-                        <p style={{ fontSize: '1.1rem', fontWeight: '900', margin: 0 }}>{formatCurrency(renewal.price)} <span style={{ fontSize: '0.75rem', fontWeight: '500', opacity: 0.8 }}>+ GST</span></p>
+                        <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>
+                            {selectedTier === 'Trial Plan' ? 'After Trial Ends' : 'Renewal Amount'}
+                        </p>
+                        <p style={{ fontSize: '1.1rem', fontWeight: '900', margin: 0 }}>
+                            {selectedTier === 'Trial Plan' ? (
+                                <>Free Plan <span style={{ fontSize: '0.75rem', fontWeight: '600', opacity: 0.85 }}>(Auto Switch)</span></>
+                            ) : selectedTier === 'Free Plan' ? (
+                                <>{formatCurrency(0)} <span style={{ fontSize: '0.75rem', fontWeight: '500', opacity: 0.8 }}>Free Tier</span></>
+                            ) : (
+                                <>{formatCurrency(renewal.price)} <span style={{ fontSize: '0.75rem', fontWeight: '500', opacity: 0.8 }}>+ GST</span></>
+                            )}
+                        </p>
                     </div>
                 </div>
             </div>
@@ -1376,6 +1438,143 @@ const BusinessSubscription = () => {
                 </div>
             )}
 
+            {/* Trial Period Option & Status Card (Controlled by Admin Settings) */}
+            {activeCategory === 'business' && (() => {
+                const isOnTrial = selectedTier === 'Trial Plan';
+                const isOnFree = selectedTier === 'Free Plan';
+                const canStartTrial = isOnFree && !user?.trial_used && trialConfig.trial_enabled;
+                const trialEnded = isOnFree && Boolean(user?.trial_used || user?.trial_expired);
+
+                return (
+                    <div
+                        style={{
+                            borderRadius: '20px',
+                            border: isOnTrial ? '2px solid #0F766E' : '1px solid #CBD5E1',
+                            background: isOnTrial
+                                ? 'linear-gradient(135deg, rgba(15, 118, 110, 0.08) 0%, rgba(16, 185, 129, 0.05) 100%)'
+                                : '#F8FAFC',
+                            padding: '1.25rem 1.75rem',
+                            marginBottom: '2rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: '1rem'
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: '1 1 320px' }}>
+                            <div style={{
+                                width: '46px',
+                                height: '46px',
+                                borderRadius: '14px',
+                                background: isOnTrial ? '#0F766E' : '#E2E8F0',
+                                color: isOnTrial ? '#FFFFFF' : '#334155',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0
+                            }}>
+                                <Sparkles size={22} />
+                            </div>
+                            <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '850', color: '#0F172A' }}>
+                                        Trial Period — All Features Unlocked
+                                    </h4>
+                                    <span style={{
+                                        fontSize: '0.72rem',
+                                        fontWeight: '800',
+                                        padding: '0.2rem 0.65rem',
+                                        borderRadius: '9999px',
+                                        background: isOnTrial ? '#CCFBF1' : '#E2E8F0',
+                                        color: isOnTrial ? '#0F766E' : '#475569',
+                                        textTransform: 'uppercase'
+                                    }}>
+                                        {trialConfig.default_trial_days} Days Duration
+                                    </span>
+                                </div>
+                                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: '#475569', fontWeight: '500' }}>
+                                    {isOnTrial
+                                        ? `${planDaysRemaining || 0} Trial Period day(s) remaining. Enjoy unlimited access to all Business modules before automatic transition to Free Plan.`
+                                        : trialEnded
+                                            ? 'Your Trial Period has ended and your account has been switched to the Free Plan. Upgrade to a paid tier below to unlock all features again.'
+                                            : trialConfig.trial_enabled
+                                                ? `Try every Business module & Elite feature free for ${trialConfig.default_trial_days} days. Automatically switches to Free Plan when ended.`
+                                                : 'Trial Period onboarding is currently paused by the platform administrator.'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            {isOnTrial ? (
+                                <span style={{
+                                    padding: '0.6rem 1.25rem',
+                                    borderRadius: '12px',
+                                    background: '#0F766E',
+                                    color: '#FFFFFF',
+                                    fontWeight: '800',
+                                    fontSize: '0.82rem'
+                                }}>
+                                    Active Trial ({planDaysRemaining || 0} Days Left)
+                                </span>
+                            ) : canStartTrial ? (
+                                <button
+                                    type="button"
+                                    onClick={handleStartTrial}
+                                    disabled={trialStarting}
+                                    style={{
+                                        padding: '0.7rem 1.4rem',
+                                        borderRadius: '12px',
+                                        border: 'none',
+                                        background: 'linear-gradient(135deg, #0F766E 0%, #059669 100%)',
+                                        color: '#FFFFFF',
+                                        fontWeight: '800',
+                                        fontSize: '0.85rem',
+                                        cursor: trialStarting ? 'wait' : 'pointer',
+                                        boxShadow: '0 6px 14px rgba(15, 118, 110, 0.25)'
+                                    }}
+                                >
+                                    {trialStarting ? 'Activating Trial...' : `Activate ${trialConfig.default_trial_days}-Day Trial Period`}
+                                </button>
+                            ) : trialEnded ? (
+                                <span style={{
+                                    padding: '0.6rem 1.1rem',
+                                    borderRadius: '12px',
+                                    background: '#E2E8F0',
+                                    color: '#334155',
+                                    fontWeight: '800',
+                                    fontSize: '0.8rem'
+                                }}>
+                                    Free Plan Active (Trial Ended)
+                                </span>
+                            ) : !trialConfig.trial_enabled && isOnFree ? (
+                                <span style={{
+                                    padding: '0.6rem 1.1rem',
+                                    borderRadius: '12px',
+                                    background: '#FEF3C7',
+                                    color: '#92400E',
+                                    fontWeight: '800',
+                                    fontSize: '0.8rem'
+                                }}>
+                                    Disabled by Admin
+                                </span>
+                            ) : (
+                                <span style={{
+                                    padding: '0.6rem 1.1rem',
+                                    borderRadius: '12px',
+                                    background: '#ECFDF5',
+                                    color: '#065F46',
+                                    fontWeight: '800',
+                                    fontSize: '0.8rem'
+                                }}>
+                                    {selectedTier} Active
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                );
+            })()}
+
             {/* Pricing Tiers Selection Grid */}
             <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', marginBottom: '1.25rem' }}>Upgrade Workspace Tier</h3>
             <div style={{ 
@@ -1393,7 +1592,7 @@ const BusinessSubscription = () => {
                     
                     const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
                     const activeModulePlan = 
-                        currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Starter Plan') :
+                        currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Free Plan') :
                         currentCategoryKey === 'ca' ? (user?.active_subscriptions?.fin_pro?.plan || user?.finpro_plan || null) :
                         currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
                         currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
@@ -1404,7 +1603,6 @@ const BusinessSubscription = () => {
                         <div 
                             key={idx} 
                             className={`plan-card ${isActive ? 'is-active' : ''}`}
-                            onClick={() => setSelectedTier(tier.name)}
                             style={{ 
                                 borderRadius: '24px', 
                                 border: isActive ? `3px solid #0f766e` : '1px solid #E2E8F0',
