@@ -1,0 +1,81 @@
+
+name: Build and Deploy CLIKS Business FE (TEST)
+
+on:
+  push:
+    branches:
+      - test
+
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: ghcr.io/betasoftnet-png/cliks-business-fe
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: test
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:test
+            ${{ env.IMAGE_NAME }}:test-${{ github.sha }}
+          build-args: |
+            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+            VITE_CALCULATOR_API_BASE_URL=${{ secrets.VITE_CALCULATOR_API_BASE_URL }}
+            VITE_CONTACT_API_BASE_URL=${{ secrets.VITE_CONTACT_API_BASE_URL }}
+            VITE_CALENDAR_API_BASE_URL=${{ secrets.VITE_CALENDAR_API_BASE_URL }}
+            VITE_NOTES_API_BASE_URL=${{ secrets.VITE_NOTES_API_BASE_URL }}
+            VITE_OPEN_METEO_API=${{ secrets.VITE_OPEN_METEO_API }}
+            VITE_BIGDATA_CLOUD_API=${{ secrets.VITE_BIGDATA_CLOUD_API }}
+            VITE_API_SUB_BASE_URL=${{ secrets.VITE_API_SUB_BASE_URL }}
+
+      - name: Deploy to server (test)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 151.185.32.189
+          username: root
+          key: ${{ secrets.SDC_SSH_PRIVATE_KEY }}
+          port: 22
+          timeout: 30s
+          command_timeout: 10m
+          script: |
+            set -e
+
+            mkdir -p /var/www/CLIKS-BUS-FE-TEST
+            cd /var/www/CLIKS-BUS-FE-TEST
+
+            echo "Logging in to GHCR..."
+            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u betasoftnet-png --password-stdin
+
+            echo "Pulling latest test image..."
+            docker compose pull
+
+            echo "Starting test container..."
+            docker compose up -d --force-recreate
+
+            docker image prune -f
+
+            echo "Checking container..."
+            docker ps --filter name=cliks-business-fe-test
+
+            echo "Test deployment completed successfully."
