@@ -2,7 +2,7 @@ name: Deploy to Test (Coolify)
 
 on:
   push:
-    branches: [test]
+    branches: [test]        # change to your test branch (e.g. develop)
   workflow_dispatch:
 
 concurrency:
@@ -30,20 +30,41 @@ jobs:
     steps:
       - name: Trigger Coolify deployment
         id: trigger
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
         run: |
-          RESPONSE=$(curl --fail-with-body -sS \
-            -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            "${{ secrets.COOLIFY_URL }}/api/v1/deploy?uuid=${{ secrets.COOLIFY_APP_UUID }}&force=false")
-          echo "$RESPONSE"
-          echo "deployment_uuid=$(echo "$RESPONSE" | jq -r '.deployments[0].deployment_uuid')" >> "$GITHUB_OUTPUT"
+          # strip accidental spaces/newlines and trailing slash
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]')
+          URL="${URL%/}"
+          UUID=$(printf '%s' "$COOLIFY_APP_UUID" | tr -d '[:space:]')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
+
+          # safe diagnostics (secrets themselves stay masked)
+          echo "URL starts with: ${URL:0:7} | URL length: ${#URL} | UUID length: ${#UUID}"
+
+          HTTP_CODE=$(curl -sS -o response.json -w "%{http_code}" \
+            -H "Authorization: Bearer $TOKEN" \
+            "$URL/api/v1/deploy?uuid=$UUID&force=false")
+          echo "HTTP $HTTP_CODE"
+          cat response.json; echo
+
+          if [ "$HTTP_CODE" -ne 200 ]; then exit 1; fi
+          echo "deployment_uuid=$(jq -r '.deployments[0].deployment_uuid' response.json)" >> "$GITHUB_OUTPUT"
 
       - name: Wait for deployment result
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]'); URL="${URL%/}"
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
           UUID="${{ steps.trigger.outputs.deployment_uuid }}"
           for i in $(seq 1 60); do
             STATUS=$(curl -sS \
-              -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-              "${{ secrets.COOLIFY_URL }}/api/v1/deployments/$UUID" | jq -r '.status')
+              -H "Authorization: Bearer $TOKEN" \
+              "$URL/api/v1/deployments/$UUID" | jq -r '.status')
             echo "Attempt $i: $STATUS"
             case "$STATUS" in
               finished) echo "Deployment succeeded"; exit 0 ;;
