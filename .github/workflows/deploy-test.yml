@@ -1,4 +1,3 @@
-
 name: Build and Deploy CLIKS Business FE (TEST)
 
 on:
@@ -21,9 +20,38 @@ jobs:
       packages: write
 
     steps:
+      # 1. Checkout repository
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 2. Validate SSH Private Key
+      - name: Validate SSH Private Key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SDC_SSH_PRIVATE_KEY }}
+        run: |
+          set -e
+
+          echo "Checking SSH private key..."
+
+          if [ -z "$SSH_PRIVATE_KEY" ]; then
+            echo "ERROR: SDC_SSH_PRIVATE_KEY is empty or unavailable."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          if ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "SUCCESS: SSH private key format is valid."
+          else
+            echo "ERROR: Invalid SSH private key."
+            exit 1
+          fi
+
+      # 3. Login to GitHub Container Registry
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -31,7 +59,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
+      # 4. Build and Push Docker Image
+      - name: Build and Push Docker Image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -49,6 +78,7 @@ jobs:
             VITE_BIGDATA_CLOUD_API=${{ secrets.VITE_BIGDATA_CLOUD_API }}
             VITE_API_SUB_BASE_URL=${{ secrets.VITE_API_SUB_BASE_URL }}
 
+      # 5. Deploy to Test Server
       - name: Deploy to server (test)
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -58,9 +88,11 @@ jobs:
           port: 22
           timeout: 30s
           command_timeout: 10m
+          script_stop: true
           script: |
             set -e
 
+            echo "Creating deployment directory..."
             mkdir -p /var/www/CLIKS-BUS-FE-TEST
             cd /var/www/CLIKS-BUS-FE-TEST
 
@@ -73,9 +105,10 @@ jobs:
             echo "Starting test container..."
             docker compose up -d --force-recreate
 
+            echo "Removing unused Docker images..."
             docker image prune -f
 
-            echo "Checking container..."
+            echo "Checking running container..."
             docker ps --filter name=cliks-business-fe-test
 
             echo "Test deployment completed successfully."
