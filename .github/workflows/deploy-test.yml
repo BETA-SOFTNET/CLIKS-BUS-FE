@@ -1,114 +1,54 @@
-name: Build and Deploy CLIKS Business FE (TEST)
+name: Deploy to Test (Coolify)
 
 on:
   push:
-    branches:
-      - test
-
+    branches: [test]
   workflow_dispatch:
 
-env:
-  IMAGE_NAME: ghcr.io/betasoftnet-png/cliks-business-fe
+concurrency:
+  group: deploy-test
+  cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment: test
-
-    permissions:
-      contents: read
-      packages: write
-
     steps:
-      # 1. Checkout repository
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      # 2. Validate SSH Private Key
-      - name: Validate SSH Private Key
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SDC_SSH_PRIVATE_KEY }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build --if-present
+      - run: npm test --if-present
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Coolify deployment
+        id: trigger
         run: |
-          set -e
+          RESPONSE=$(curl --fail-with-body -sS \
+            -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
+            "${{ secrets.COOLIFY_URL }}/api/v1/deploy?uuid=${{ secrets.COOLIFY_APP_UUID }}&force=false")
+          echo "$RESPONSE"
+          echo "deployment_uuid=$(echo "$RESPONSE" | jq -r '.deployments[0].deployment_uuid')" >> "$GITHUB_OUTPUT"
 
-          echo "Checking SSH private key..."
-
-          if [ -z "$SSH_PRIVATE_KEY" ]; then
-            echo "ERROR: SDC_SSH_PRIVATE_KEY is empty or unavailable."
-            exit 1
-          fi
-
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-
-          if ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
-            echo "SUCCESS: SSH private key format is valid."
-          else
-            echo "ERROR: Invalid SSH private key."
-            exit 1
-          fi
-
-      # 3. Login to GitHub Container Registry
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # 4. Build and Push Docker Image
-      - name: Build and Push Docker Image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.IMAGE_NAME }}:test
-            ${{ env.IMAGE_NAME }}:test-${{ github.sha }}
-          build-args: |
-            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
-            VITE_CALCULATOR_API_BASE_URL=${{ secrets.VITE_CALCULATOR_API_BASE_URL }}
-            VITE_CONTACT_API_BASE_URL=${{ secrets.VITE_CONTACT_API_BASE_URL }}
-            VITE_CALENDAR_API_BASE_URL=${{ secrets.VITE_CALENDAR_API_BASE_URL }}
-            VITE_NOTES_API_BASE_URL=${{ secrets.VITE_NOTES_API_BASE_URL }}
-            VITE_OPEN_METEO_API=${{ secrets.VITE_OPEN_METEO_API }}
-            VITE_BIGDATA_CLOUD_API=${{ secrets.VITE_BIGDATA_CLOUD_API }}
-            VITE_API_SUB_BASE_URL=${{ secrets.VITE_API_SUB_BASE_URL }}
-
-      # 5. Deploy to Test Server
-      - name: Deploy to server (test)
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: 151.185.32.189
-          username: root
-          key: ${{ secrets.SDC_SSH_PRIVATE_KEY }}
-          port: 22
-          timeout: 30s
-          command_timeout: 10m
-          script_stop: true
-          script: |
-            set -e
-
-            echo "Creating deployment directory..."
-            mkdir -p /var/www/CLIKS-BUS-FE-TEST
-            cd /var/www/CLIKS-BUS-FE-TEST
-
-            echo "Logging in to GHCR..."
-            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u betasoftnet-png --password-stdin
-
-            echo "Pulling latest test image..."
-            docker compose pull
-
-            echo "Starting test container..."
-            docker compose up -d --force-recreate
-
-            echo "Removing unused Docker images..."
-            docker image prune -f
-
-            echo "Checking running container..."
-            docker ps --filter name=cliks-business-fe-test
-
-            echo "Test deployment completed successfully."
+      - name: Wait for deployment result
+        run: |
+          UUID="${{ steps.trigger.outputs.deployment_uuid }}"
+          for i in $(seq 1 60); do
+            STATUS=$(curl -sS \
+              -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
+              "${{ secrets.COOLIFY_URL }}/api/v1/deployments/$UUID" | jq -r '.status')
+            echo "Attempt $i: $STATUS"
+            case "$STATUS" in
+              finished) echo "Deployment succeeded"; exit 0 ;;
+              failed|cancelled*) echo "Deployment failed"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Timed out waiting for deployment"; exit 1
