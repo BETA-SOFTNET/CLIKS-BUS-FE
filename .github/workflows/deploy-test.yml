@@ -12,25 +12,43 @@ jobs:
       - name: Trigger Coolify deployment
         env:
           COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
-          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           COOLIFY_UUID: ${{ secrets.COOLIFY_UUID }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
           set -e
-          response=$(curl -sS --fail -X POST \
-            "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_UUID&force=false" \
-            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+          : "${COOLIFY_URL:?COOLIFY_URL secret is empty}"
+          : "${COOLIFY_UUID:?COOLIFY_UUID secret is empty}"
+          : "${COOLIFY_TOKEN:?COOLIFY_TOKEN secret is empty}"
+
+          # Remove stray whitespace/newlines and any trailing slash
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          UUID=$(printf '%s' "$COOLIFY_UUID" | tr -d '[:space:]')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
+
+          http_code=$(curl -sS -o resp.json -w "%{http_code}" -X POST \
+            "$URL/api/v1/deploy?uuid=$UUID&force=false" \
+            -H "Authorization: Bearer $TOKEN" \
             -H "Accept: application/json")
-          echo "$response"
-          echo "DEPLOYMENT_UUID=$(echo "$response" | jq -r '.deployments[0].deployment_uuid')" >> $GITHUB_ENV
+
+          echo "HTTP $http_code"
+          cat resp.json; echo
+          [ "$http_code" = "200" ] || exit 1
+
+          dep=$(jq -r '.deployments[0].deployment_uuid' resp.json)
+          [ -n "$dep" ] && [ "$dep" != "null" ] || { echo "No deployment UUID returned"; exit 1; }
+          echo "DEPLOYMENT_UUID=$dep" >> "$GITHUB_ENV"
 
       - name: Wait for deployment to finish
         env:
           COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
+
           for i in $(seq 1 60); do
-            status=$(curl -sS "$COOLIFY_URL/api/v1/deployments/$DEPLOYMENT_UUID" \
-              -H "Authorization: Bearer $COOLIFY_TOKEN" | jq -r '.status')
+            status=$(curl -sS "$URL/api/v1/deployments/$DEPLOYMENT_UUID" \
+              -H "Authorization: Bearer $TOKEN" | jq -r '.status // .message')
             echo "Status: $status"
             case "$status" in
               finished) echo "Deployed successfully"; exit 0 ;;
@@ -38,4 +56,5 @@ jobs:
             esac
             sleep 10
           done
-          echo "Timed out waiting for deployment"; exit 1
+          echo "Timed out waiting for deployment"
+          exit 1
