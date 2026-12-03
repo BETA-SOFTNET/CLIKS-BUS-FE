@@ -654,7 +654,7 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
                         <img src={logoPng} alt="CLIKS Logo" style={{ width: '75%', height: '75%', objectFit: 'contain' }} />
                     </div>
                     <span style={{ color: '#FFFFFF', fontSize: '1.25rem', fontWeight: '800', letterSpacing: '0.5px' }}>
-                        Cliks<span className="logo-business-text"> Business</span>
+                        Cliks<span className="logo-business-text"> Business reloded</span>
                     </span>
                 </div>
 
