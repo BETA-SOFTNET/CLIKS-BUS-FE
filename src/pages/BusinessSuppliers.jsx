@@ -60,6 +60,7 @@ import { customConfirm } from '../utils/customConfirm';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { validatePhone, validateEmail, validateGstin, validatePan } from '../utils/validationRules';
 import { useCurrency } from '../context';
+import { downloadRecordsAsCsv, escapeCsvCell } from '../utils/csvHelper';
 
 const INDIAN_STATES = [
     'Maharashtra',
@@ -150,6 +151,7 @@ const BusinessSuppliers = () => {
     const [columnMap, setColumnMap] = useState({});
     const [parsedSuppliers, setParsedSuppliers] = useState([]);
     const [fileName, setFileName] = useState('');
+    const [isExporting, setIsExporting] = useState(false);
 
     const importMutation = useMutation({
         mutationFn: (data) => suppliersService.importSuppliers(data),
@@ -170,15 +172,67 @@ const BusinessSuppliers = () => {
         }
     });
 
+    const ALL_SUPPLIER_EXPORT_COLUMNS = [
+        'id', 'user_id', 'supplier_code', 'name', 'email', 'phone', 'alternate_phone',
+        'company', 'contact_person', 'website', 'supplier_type', 'gstin', 'pan_number',
+        'tax_type', 'place_of_supply', 'address', 'billing_address', 'shipping_address',
+        'city', 'state', 'pincode', 'country', 'opening_balance', 'outstanding_balance',
+        'total_purchased', 'credit_limit', 'payment_terms', 'bank_account_number',
+        'ifsc_code', 'upi_id', 'documents', 'reminder_schedule', 'status',
+        'created_at', 'updated_at'
+    ];
+
     const SYSTEM_FIELDS = [
         { key: 'name', label: 'Supplier Name *', required: true, synonyms: ['name', 'supplier name', 'supplier_name', 'vendor', 'vendor name', 'company', 'company_name'] },
-        { key: 'email', label: 'Email', required: false, synonyms: ['email', 'email address', 'email_address', 'mail'] },
-        { key: 'phone', label: 'Phone', required: false, synonyms: ['phone', 'phone number', 'phone_number', 'mobile', 'mobile number', 'contact'] },
-        { key: 'company', label: 'Company', required: false, synonyms: ['company', 'company name', 'company_name', 'organization', 'firm'] },
-        { key: 'gstin', label: 'GSTIN', required: false, synonyms: ['gstin', 'gst', 'gst number', 'tax identification number', 'tin'] },
-        { key: 'city', label: 'City', required: false, synonyms: ['city', 'town', 'location', 'district'] },
-        { key: 'outstanding_balance', label: 'Outstanding Balance', required: false, synonyms: ['outstanding balance', 'balance', 'outstanding_balance', 'opening balance', 'opening_balance', 'payable', 'amount due'] }
+        { key: 'email', label: 'Email', synonyms: ['email', 'email address', 'email_address', 'mail'] },
+        { key: 'phone', label: 'Phone', synonyms: ['phone', 'phone number', 'phone_number', 'mobile', 'mobile number', 'contact'] },
+        { key: 'company', label: 'Company', synonyms: ['company', 'company name', 'company_name', 'organization', 'firm'] },
+        { key: 'gstin', label: 'GSTIN', synonyms: ['gstin', 'gst', 'gst number', 'tax identification number', 'tin'] },
+        { key: 'city', label: 'City', synonyms: ['city', 'town', 'location', 'district'] },
+        { key: 'outstanding_balance', label: 'Outstanding Balance', type: 'number', synonyms: ['outstanding balance', 'balance', 'outstanding_balance', 'payable', 'amount due'] },
+        { key: 'supplier_code', label: 'Supplier Code', synonyms: ['supplier_code', 'supplier code', 'vendor code'] },
+        { key: 'contact_person', label: 'Contact Person', synonyms: ['contact_person', 'contact person'] },
+        { key: 'alternate_phone', label: 'Alternate Phone', synonyms: ['alternate_phone', 'alternate phone'] },
+        { key: 'website', label: 'Website', synonyms: ['website', 'url'] },
+        { key: 'supplier_type', label: 'Supplier Type', synonyms: ['supplier_type', 'supplier type'] },
+        { key: 'pan_number', label: 'PAN Number', synonyms: ['pan_number', 'pan'] },
+        { key: 'tax_type', label: 'Tax Type', synonyms: ['tax_type', 'tax type'] },
+        { key: 'place_of_supply', label: 'Place of Supply', synonyms: ['place_of_supply', 'place of supply'] },
+        { key: 'address', label: 'Address', synonyms: ['address'] },
+        { key: 'billing_address', label: 'Billing Address', synonyms: ['billing_address', 'billing address'] },
+        { key: 'shipping_address', label: 'Shipping Address', synonyms: ['shipping_address', 'shipping address'] },
+        { key: 'state', label: 'State', synonyms: ['state'] },
+        { key: 'pincode', label: 'Pincode', synonyms: ['pincode', 'pin', 'zip'] },
+        { key: 'country', label: 'Country', synonyms: ['country'] },
+        { key: 'opening_balance', label: 'Opening Balance', type: 'number', synonyms: ['opening_balance', 'opening balance'] },
+        { key: 'total_purchased', label: 'Total Purchased', type: 'number', synonyms: ['total_purchased', 'total purchased'] },
+        { key: 'credit_limit', label: 'Credit Limit', type: 'number', synonyms: ['credit_limit', 'credit limit'] },
+        { key: 'payment_terms', label: 'Payment Terms', synonyms: ['payment_terms', 'payment terms'] },
+        { key: 'bank_account_number', label: 'Bank Account Number', synonyms: ['bank_account_number', 'bank account'] },
+        { key: 'ifsc_code', label: 'IFSC Code', synonyms: ['ifsc_code', 'ifsc'] },
+        { key: 'upi_id', label: 'UPI ID', synonyms: ['upi_id', 'upi'] },
+        { key: 'documents', label: 'Documents (JSON)', synonyms: ['documents'] },
+        { key: 'reminder_schedule', label: 'Reminder Schedule (JSON)', synonyms: ['reminder_schedule', 'reminder schedule'] },
+        { key: 'status', label: 'Status', synonyms: ['status'] }
     ];
+
+    const handleDownloadSuppliers = async () => {
+        try {
+            setIsExporting(true);
+            const exported = await suppliersService.exportSuppliers();
+            const rows = Array.isArray(exported) ? exported : (Array.isArray(exported?.data) ? exported.data : []);
+            if (rows.length === 0) {
+                alert('No suppliers found in your database to download.');
+                return;
+            }
+            downloadRecordsAsCsv(rows, ALL_SUPPLIER_EXPORT_COLUMNS, 'cliks_suppliers_db');
+        } catch (err) {
+            console.error('Export failed:', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to download suppliers.');
+        } finally {
+            setIsExporting(false);
+        }
+    };
 
     const parseCSV = (text) => {
         const lines = [];
@@ -236,6 +290,11 @@ const BusinessSuppliers = () => {
 
             const initialMap = {};
             SYSTEM_FIELDS.forEach(field => {
+                const exactMatch = headers.find(h => h.toLowerCase() === field.key.toLowerCase());
+                if (exactMatch) {
+                    initialMap[field.key] = exactMatch;
+                    return;
+                }
                 const matched = headers.find(h => {
                     const clean = h.toLowerCase();
                     return field.synonyms.some(syn => clean === syn || clean.includes(syn));
@@ -268,8 +327,13 @@ const BusinessSuppliers = () => {
                     val = '';
                 }
 
-                if (f.key === 'outstanding_balance') {
-                    s[f.key] = parseFloat(val) || 0;
+                if (f.type === 'number') {
+                    if (val === '') {
+                        s[f.key] = f.key === 'outstanding_balance' ? 0 : '';
+                    } else {
+                        const parsed = parseFloat(val);
+                        s[f.key] = Number.isNaN(parsed) ? '' : parsed;
+                    }
                 } else {
                     s[f.key] = val;
                 }
@@ -294,8 +358,7 @@ const BusinessSuppliers = () => {
         const invalidEmailErrors = [];
         parsedSuppliers.forEach(s => {
             const cleanEmail = (s.email || '').trim();
-            const isValidBnxMail = cleanEmail.length > 0 && /^[^\s@]+@bnxmail\.com$/i.test(cleanEmail);
-            if (!isValidBnxMail) {
+            if (cleanEmail.length > 0 && !/^[^\s@]+@bnxmail\.com$/i.test(cleanEmail)) {
                 invalidEmailErrors.push(`Row ${s.rowNumber}: Supplier email must use a valid @bnxmail.com address.`);
             }
         });
@@ -309,10 +372,14 @@ const BusinessSuppliers = () => {
     };
 
     const generateSampleTemplate = () => {
-        const headers = SYSTEM_FIELDS.map(f => f.label.replace(' *', ''));
-        const row1 = ['Acme Industries Ltd', 'info@bnxmail.com', '+919876543210', 'Acme Corp', '27AAAAA1111A1Z1', 'Mumbai', '55000'];
-        const row2 = ['Globex Logistics', 'contact@bnxmail.com', '+919988776655', 'Globex LLC', '27BBBBB2222B2Z2', 'Pune', '0'];
-        const csvContent = [headers.join(','), row1.join(','), row2.join(',')].join('\n');
+        const headers = SYSTEM_FIELDS.map(f => f.key);
+        const s1 = { name: 'Acme Industries Ltd', email: 'info@bnxmail.com', phone: '+919876543210', company: 'Acme Corp', gstin: '27AAAAA1111A1Z1', city: 'Mumbai', outstanding_balance: 55000, payment_terms: 'Net 30', country: 'India' };
+        const s2 = { name: 'Globex Logistics', email: 'contact@bnxmail.com', phone: '+919988776655', company: 'Globex LLC', gstin: '27BBBBB2222B2Z2', city: 'Pune', outstanding_balance: 0, payment_terms: 'Net 15', country: 'India' };
+        const csvContent = [
+            headers.join(','),
+            headers.map(h => escapeCsvCell(s1[h] ?? '')).join(','),
+            headers.map(h => escapeCsvCell(s2[h] ?? '')).join(',')
+        ].join('\n');
         
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -322,6 +389,7 @@ const BusinessSuppliers = () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     };
     
     // Automatically open creation wizard via query setup
@@ -1320,7 +1388,23 @@ const BusinessSuppliers = () => {
                     </div>
                     <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Manage vendor demographics, credit limits, purchase ledgers, and outward payables aging summaries.</p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <button 
+                        onClick={handleDownloadSuppliers}
+                        disabled={isExporting}
+                        style={{ 
+                            display: 'flex', alignItems: 'center', gap: '0.5rem', 
+                            padding: '0.65rem 1.25rem', borderRadius: '10px', 
+                            background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', 
+                            fontWeight: '800', fontSize: '0.85rem', cursor: isExporting ? 'wait' : 'pointer',
+                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)'
+                        }}
+                        title="Download all suppliers with full database columns as CSV"
+                    >
+                        <Download size={18} />
+                        {isExporting ? 'Downloading...' : 'Download Suppliers (CSV)'}
+                    </button>
+
                     <button 
                         onClick={() => {
                             setIsImportModalOpen(true);
@@ -2659,10 +2743,10 @@ const BusinessSuppliers = () => {
                         {importStep === 'preview' && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                                 <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '1rem', borderRadius: '16px', color: '#065F46', fontSize: '0.82rem', fontWeight: '600' }}>
-                                    <strong>Ready to Import!</strong> Please review the matched supplier details below. Red rows indicate missing required fields and must be fixed or excluded from your CSV.
+                                    <strong>Ready to Import!</strong> {Object.values(columnMap).filter(Boolean).length} database columns mapped for your account. Red rows indicate missing required fields and must be fixed or excluded from your CSV.
                                 </div>
 
-                                <div style={{ border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', maxHeight: '42vh', overflowY: 'auto' }}>
+                                <div style={{ border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'auto', maxHeight: '42vh' }}>
                                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
                                         <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', position: 'sticky', top: 0, zIndex: 1 }}>
                                             <tr>

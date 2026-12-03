@@ -30,6 +30,10 @@ export const customerService = {
     importCustomers: async (data) => {
         const response = await api.post('/customers/import', data);
         return response.data;
+    },
+    exportCustomers: async () => {
+        const response = await api.get('/customers/export');
+        return response.data?.data ?? response.data;
     }
 };
 
