@@ -47,6 +47,8 @@ import { purchasesService, productsService, suppliersService, settingsService, r
 import '../App.css';
 import { useCurrency, useAuth } from '../context';
 import { getPlanLimit } from '../utils/subscriptionUtils';
+import { downloadRecordsAsCsv } from '../utils/csvHelper';
+import CsvBulkImportModal from '../components/common/CsvBulkImportModal';
 
 const BusinessPurchases = () => {
     const navigate = useNavigate();
@@ -78,6 +80,84 @@ const BusinessPurchases = () => {
     const [isNewProductModalOpen, setIsNewProductModalOpen] = useState(false);
     const [isReceiveModalOpen, setIsReceiveModalOpen] = useState(false);
     const [selectedDoc, setSelectedDoc] = useState(null);
+    const [isPurchaseImportOpen, setIsPurchaseImportOpen] = useState(false);
+    const [isPurchaseExporting, setIsPurchaseExporting] = useState(false);
+
+    const ALL_PURCHASE_EXPORT_COLUMNS = [
+        'id', 'user_id', 'purchase_number', 'purchase_type', 'purchase_date', 'due_date', 'doc_type',
+        'status', 'supplier_name', 'supplier_gstin', 'billing_address', 'contact_number', 'warehouse_id',
+        'purchase_by', 'payment_status', 'payment_mode', 'bank_account_id', 'paid_amount', 'advance_amount',
+        'shipping_charge', 'round_off', 'place_of_supply', 'return_reason', 'subtotal', 'total_discount',
+        'total_tax', 'grand_total', 'supplier_confirmation_status', 'confirmed_at', 'supplier_response_type',
+        'supplier_status_message', 'expected_available_date', 'supplier_response_items', 'branch_id',
+        'branch_name', 'items', 'created_at', 'updated_at'
+    ];
+
+    const PURCHASE_SYSTEM_FIELDS = [
+        { key: 'supplier_name', label: 'Supplier Name *', required: true, synonyms: ['supplier_name', 'supplier name', 'vendor', 'vendor name'] },
+        { key: 'purchase_number', label: 'Purchase Number', synonyms: ['purchase_number', 'purchase no', 'po number', 'bill number'] },
+        { key: 'purchase_date', label: 'Purchase Date', synonyms: ['purchase_date', 'purchase date', 'date'] },
+        { key: 'due_date', label: 'Due Date', synonyms: ['due_date', 'due date'] },
+        { key: 'doc_type', label: 'Doc Type (PO / BILL / RETURN)', synonyms: ['doc_type', 'doc type', 'type'] },
+        { key: 'purchase_type', label: 'Purchase Type (GST / Non-GST)', synonyms: ['purchase_type', 'purchase type'] },
+        { key: 'status', label: 'Status', synonyms: ['status'] },
+        { key: 'supplier_gstin', label: 'Supplier GSTIN', synonyms: ['supplier_gstin', 'gstin'] },
+        { key: 'billing_address', label: 'Billing Address', synonyms: ['billing_address', 'billing address', 'address'] },
+        { key: 'contact_number', label: 'Contact Number', synonyms: ['contact_number', 'phone', 'contact'] },
+        { key: 'warehouse_id', label: 'Warehouse ID', synonyms: ['warehouse_id', 'warehouse'] },
+        { key: 'purchase_by', label: 'Purchase By', synonyms: ['purchase_by', 'purchase by'] },
+        { key: 'payment_status', label: 'Payment Status', synonyms: ['payment_status', 'payment status'] },
+        { key: 'payment_mode', label: 'Payment Mode', synonyms: ['payment_mode', 'payment mode'] },
+        { key: 'bank_account_id', label: 'Bank Account ID', synonyms: ['bank_account_id', 'bank account'] },
+        { key: 'paid_amount', label: 'Paid Amount', type: 'number', defaultNum: 0, synonyms: ['paid_amount', 'paid amount'] },
+        { key: 'advance_amount', label: 'Advance Amount', type: 'number', defaultNum: 0, synonyms: ['advance_amount', 'advance amount'] },
+        { key: 'shipping_charge', label: 'Shipping Charge', type: 'number', defaultNum: 0, synonyms: ['shipping_charge', 'shipping'] },
+        { key: 'round_off', label: 'Round Off', type: 'number', defaultNum: 0, synonyms: ['round_off', 'round off'] },
+        { key: 'place_of_supply', label: 'Place of Supply', synonyms: ['place_of_supply', 'place of supply'] },
+        { key: 'return_reason', label: 'Return Reason', synonyms: ['return_reason', 'return reason'] },
+        { key: 'subtotal', label: 'Subtotal', type: 'number', defaultNum: 0, synonyms: ['subtotal', 'sub total'] },
+        { key: 'total_discount', label: 'Total Discount', type: 'number', defaultNum: 0, synonyms: ['total_discount', 'discount'] },
+        { key: 'total_tax', label: 'Total Tax', type: 'number', defaultNum: 0, synonyms: ['total_tax', 'tax'] },
+        { key: 'grand_total', label: 'Grand Total', type: 'number', defaultNum: 0, synonyms: ['grand_total', 'grand total', 'total'] },
+        { key: 'supplier_confirmation_status', label: 'Supplier Confirmation', synonyms: ['supplier_confirmation_status'] },
+        { key: 'confirmed_at', label: 'Confirmed At', synonyms: ['confirmed_at'] },
+        { key: 'supplier_response_type', label: 'Supplier Response Type', synonyms: ['supplier_response_type'] },
+        { key: 'supplier_status_message', label: 'Supplier Status Message', synonyms: ['supplier_status_message'] },
+        { key: 'expected_available_date', label: 'Expected Available Date', synonyms: ['expected_available_date'] },
+        { key: 'supplier_response_items', label: 'Supplier Response Items (JSON)', synonyms: ['supplier_response_items'] },
+        { key: 'branch_id', label: 'Branch ID', type: 'int', synonyms: ['branch_id'] },
+        { key: 'branch_name', label: 'Branch Name', synonyms: ['branch_name'] },
+        { key: 'items', label: 'Line Items (JSON)', synonyms: ['items', 'line items'] }
+    ];
+
+    const purchaseImportMutation = useMutation({
+        mutationFn: (data) => purchasesService.importPurchases(data),
+        onSuccess: (res) => {
+            queryClient.invalidateQueries({ queryKey: ['purchases'] });
+            alert(res?.message || 'Purchases imported successfully!');
+        },
+        onError: (err) => {
+            alert(err?.response?.data?.message || err?.message || 'Failed to import purchases.');
+        }
+    });
+
+    const handleDownloadPurchases = async () => {
+        try {
+            setIsPurchaseExporting(true);
+            const exported = await purchasesService.exportPurchases();
+            const rows = Array.isArray(exported) ? exported : (Array.isArray(exported?.data) ? exported.data : []);
+            if (rows.length === 0) {
+                alert('No purchase records found in your database to download.');
+                return;
+            }
+            downloadRecordsAsCsv(rows, ALL_PURCHASE_EXPORT_COLUMNS, 'cliks_purchases_db');
+        } catch (err) {
+            console.error('Purchase export failed:', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to download purchases.');
+        } finally {
+            setIsPurchaseExporting(false);
+        }
+    };
     const [pendingReceiveBill, setPendingReceiveBill] = useState(null);
     const [selectedReceiveWarehouse, setSelectedReceiveWarehouse] = useState('Main Godown');
     const [receiveQuantities, setReceiveQuantities] = useState({});
@@ -1149,6 +1229,20 @@ const BusinessPurchases = () => {
                         style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem', borderRadius: '10px', background: '#F0FDF4', color: '#047857', border: '1px solid #BBF7D0', fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer', transition: 'all 0.15s' }}
                     >
                         <ArrowRightLeft size={14} /> Request Stock
+                    </button>
+                    <button 
+                        onClick={handleDownloadPurchases}
+                        disabled={isPurchaseExporting}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', fontWeight: '750', fontSize: '0.82rem', cursor: isPurchaseExporting ? 'wait' : 'pointer', transition: 'all 0.15s' }}
+                        title="Download all purchases with full database columns as CSV"
+                    >
+                        <Download size={14} /> {isPurchaseExporting ? 'Downloading...' : 'Download Purchases (CSV)'}
+                    </button>
+                    <button 
+                        onClick={() => setIsPurchaseImportOpen(true)}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem', borderRadius: '10px', background: 'white', color: '#334155', border: '1px solid #CBD5E1', fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.04)', transition: 'all 0.15s' }}
+                    >
+                        <Download size={14} style={{ transform: 'rotate(180deg)' }} /> Bulk Import (CSV)
                     </button>
                     <button 
                         onClick={() => {
@@ -3472,6 +3566,33 @@ const BusinessPurchases = () => {
                     <span>{toastMessage}</span>
                 </div>
             )}
+            <CsvBulkImportModal
+                isOpen={isPurchaseImportOpen}
+                onClose={() => setIsPurchaseImportOpen(false)}
+                title="Purchases Bulk Import (CSV)"
+                subtitle="Upload purchases exported from Cliks or any spreadsheet matching the database columns."
+                accentColor="#059669"
+                accentGradient="linear-gradient(135deg, #059669 0%, #047857 100%)"
+                systemFields={PURCHASE_SYSTEM_FIELDS}
+                previewColumns={[
+                    { key: 'purchase_number', label: 'Purchase #', bold: true },
+                    { key: 'supplier_name', label: 'Supplier Name *', bold: true },
+                    { key: 'doc_type', label: 'Type' },
+                    { key: 'purchase_date', label: 'Date' },
+                    { key: 'subtotal', label: 'Subtotal', render: (v) => formatCurrency(v || 0) },
+                    { key: 'total_tax', label: 'Tax', render: (v) => formatCurrency(v || 0) },
+                    { key: 'grand_total', label: 'Grand Total', bold: true, render: (v) => formatCurrency(v || 0) },
+                    { key: 'payment_status', label: 'Payment Status' }
+                ]}
+                sampleRows={[
+                    { supplier_name: 'Zenith Distributors', purchase_number: 'PUR-1001', purchase_date: '2026-12-01', due_date: '2026-12-31', doc_type: 'BILL', purchase_type: 'GST', status: 'Approved', subtotal: 10000, total_tax: 1800, grand_total: 11800, payment_status: 'paid', payment_mode: 'Bank Transfer', warehouse_id: 'Main Godown' },
+                    { supplier_name: 'Acme Traders', purchase_number: 'PO-1002', purchase_date: '2026-12-02', due_date: '2026-12-17', doc_type: 'PO', purchase_type: 'GST', status: 'Pending', subtotal: 5000, total_tax: 900, grand_total: 5900, payment_status: 'pending', payment_mode: 'Cash', warehouse_id: 'Main Godown' }
+                ]}
+                templateFilename="cliks_purchases_template.csv"
+                entityPluralLabel="purchases"
+                isImporting={purchaseImportMutation.isPending}
+                onImport={(records) => purchaseImportMutation.mutateAsync({ purchases: records })}
+            />
         </div>
     );
 };

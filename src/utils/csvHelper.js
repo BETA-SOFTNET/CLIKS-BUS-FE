@@ -1,4 +1,42 @@
 /**
+ * Parses RFC 4180 CSV text into rows of trimmed-safe cells, handling quoted newlines and escaped quotes.
+ */
+export const parseCsvText = (text) => {
+    const lines = [];
+    let row = [''];
+    let inQuotes = false;
+
+    const cleanText = String(text || '').replace(/^\uFEFF/, '');
+    for (let i = 0; i < cleanText.length; i++) {
+        const char = cleanText[i];
+        const next = cleanText[i + 1];
+
+        if (char === '"') {
+            if (inQuotes && next === '"') {
+                row[row.length - 1] += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (char === ',' && !inQuotes) {
+            row.push('');
+        } else if ((char === '\r' || char === '\n') && !inQuotes) {
+            if (char === '\r' && next === '\n') {
+                i++;
+            }
+            lines.push(row);
+            row = [''];
+        } else {
+            row[row.length - 1] += char;
+        }
+    }
+    if (row.length > 1 || row[0] !== '') {
+        lines.push(row);
+    }
+    return lines.filter((r) => r.some((cell) => cell.trim() !== ''));
+};
+
+/**
  * Escapes a single cell value for safe RFC 4180 CSV export.
  */
 export const escapeCsvCell = (val) => {

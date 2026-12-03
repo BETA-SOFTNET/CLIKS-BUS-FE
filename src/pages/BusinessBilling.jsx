@@ -76,6 +76,8 @@ import { InvoiceTemplates } from '../components/InvoiceTemplates';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
 import FilterableTableHead from '../components/FilterableTableHead';
+import { downloadRecordsAsCsv } from '../utils/csvHelper';
+import CsvBulkImportModal from '../components/common/CsvBulkImportModal';
 
 // Helper function to sanitize and ensure all PDF URLs start with https://
 const getSafePdfUrl = (url) => {
@@ -168,6 +170,101 @@ const BusinessBilling = () => {
     const [colFilters, setColFilters] = React.useState({});
     const [statusFilter, setStatusFilter] = useState('All');
     const [dateFilter, setDateFilter] = useState('');
+    const [isSalesImportOpen, setIsSalesImportOpen] = useState(false);
+    const [isSalesExporting, setIsSalesExporting] = useState(false);
+
+    const ALL_SALES_EXPORT_COLUMNS = [
+        'id', 'user_id', 'invoice_number', 'client_name', 'client_email', 'amount', 'status',
+        'due_date', 'items', 'client_gstin', 'billing_address', 'shipping_address',
+        'tax_amount', 'total_amount', 'paid_amount', 'due_amount', 'bank_account_id',
+        'discount_amount', 'round_off', 'payment_mode', 'invoice_type', 'tax_type',
+        'sendToCustomerHistory', 'sendPurchaseHistoryToCustomer', 'customer_id',
+        'existing_loyalty_points', 'loyalty_points_earned', 'loyalty_points_redeemed',
+        'loyalty_discount_amount', 'remaining_loyalty_points', 'notes',
+        'supplier_confirmation_status', 'confirmed_at', 'supplier_response_type',
+        'supplier_status_message', 'expected_available_date', 'supplier_response_items',
+        'AckNo', 'AckDt', 'Irn', 'SignedQRCode', 'branch_id', 'branch_name',
+        'shop_name', 'shop_address', 'shop_phone', 'shop_email', 'shop_gstin',
+        'store_credit_redeemed', 'showroom_promo_id', 'showroom_promo_name', 'showroom_promo_discount',
+        'created_at', 'updated_at'
+    ];
+
+    const SALES_SYSTEM_FIELDS = [
+        { key: 'client_name', label: 'Client / Customer Name *', required: true, synonyms: ['client_name', 'customer_name', 'client name', 'customer name', 'client', 'customer'] },
+        { key: 'invoice_number', label: 'Invoice Number', synonyms: ['invoice_number', 'invoice no', 'invoice #', 'bill no'] },
+        { key: 'client_email', label: 'Client Email', synonyms: ['client_email', 'email', 'customer_email'] },
+        { key: 'client_gstin', label: 'Client GSTIN', synonyms: ['client_gstin', 'gstin', 'customer_gstin'] },
+        { key: 'status', label: 'Status', synonyms: ['status'] },
+        { key: 'due_date', label: 'Due Date', synonyms: ['due_date', 'due date'] },
+        { key: 'amount', label: 'Taxable Amount', type: 'number', defaultNum: 0, synonyms: ['amount', 'subtotal', 'taxable_amount'] },
+        { key: 'tax_amount', label: 'Tax Amount', type: 'number', defaultNum: 0, synonyms: ['tax_amount', 'tax', 'gst'] },
+        { key: 'discount_amount', label: 'Discount Amount', type: 'number', defaultNum: 0, synonyms: ['discount_amount', 'discount'] },
+        { key: 'round_off', label: 'Round Off', type: 'number', defaultNum: 0, synonyms: ['round_off', 'round off'] },
+        { key: 'total_amount', label: 'Total Amount', type: 'number', defaultNum: 0, synonyms: ['total_amount', 'grand_total', 'total'] },
+        { key: 'paid_amount', label: 'Paid Amount', type: 'number', defaultNum: 0, synonyms: ['paid_amount', 'paid'] },
+        { key: 'due_amount', label: 'Due Amount', type: 'number', defaultNum: 0, synonyms: ['due_amount', 'due', 'balance'] },
+        { key: 'payment_mode', label: 'Payment Mode', synonyms: ['payment_mode', 'payment mode'] },
+        { key: 'bank_account_id', label: 'Bank Account ID', synonyms: ['bank_account_id', 'bank account'] },
+        { key: 'invoice_type', label: 'Invoice Type', synonyms: ['invoice_type', 'invoice type'] },
+        { key: 'tax_type', label: 'Tax Type', synonyms: ['tax_type', 'tax type'] },
+        { key: 'billing_address', label: 'Billing Address', synonyms: ['billing_address', 'billing address'] },
+        { key: 'shipping_address', label: 'Shipping Address', synonyms: ['shipping_address', 'shipping address'] },
+        { key: 'customer_id', label: 'Customer ID', type: 'int', synonyms: ['customer_id'] },
+        { key: 'notes', label: 'Notes', synonyms: ['notes', 'note'] },
+        { key: 'items', label: 'Line Items (JSON)', synonyms: ['items', 'line items'] },
+        { key: 'sendToCustomerHistory', label: 'Send To Customer History', type: 'int', synonyms: ['sendtocustomerhistory'] },
+        { key: 'sendPurchaseHistoryToCustomer', label: 'Send Purchase History', type: 'int', synonyms: ['sendpurchasehistorytocustomer'] },
+        { key: 'existing_loyalty_points', label: 'Existing Loyalty Points', type: 'number', synonyms: ['existing_loyalty_points'] },
+        { key: 'loyalty_points_earned', label: 'Loyalty Points Earned', type: 'number', synonyms: ['loyalty_points_earned'] },
+        { key: 'loyalty_points_redeemed', label: 'Loyalty Points Redeemed', type: 'number', synonyms: ['loyalty_points_redeemed'] },
+        { key: 'loyalty_discount_amount', label: 'Loyalty Discount Amount', type: 'number', synonyms: ['loyalty_discount_amount'] },
+        { key: 'remaining_loyalty_points', label: 'Remaining Loyalty Points', type: 'number', synonyms: ['remaining_loyalty_points'] },
+        { key: 'store_credit_redeemed', label: 'Store Credit Redeemed', type: 'number', synonyms: ['store_credit_redeemed'] },
+        { key: 'branch_id', label: 'Branch ID', type: 'int', synonyms: ['branch_id'] },
+        { key: 'branch_name', label: 'Branch Name', synonyms: ['branch_name'] },
+        { key: 'shop_name', label: 'Shop Name', synonyms: ['shop_name'] },
+        { key: 'shop_address', label: 'Shop Address', synonyms: ['shop_address'] },
+        { key: 'shop_phone', label: 'Shop Phone', synonyms: ['shop_phone'] },
+        { key: 'shop_email', label: 'Shop Email', synonyms: ['shop_email'] },
+        { key: 'shop_gstin', label: 'Shop GSTIN', synonyms: ['shop_gstin'] },
+        { key: 'AckNo', label: 'Ack No', synonyms: ['ackno'] },
+        { key: 'AckDt', label: 'Ack Date', synonyms: ['ackdt'] },
+        { key: 'Irn', label: 'IRN', synonyms: ['irn'] },
+        { key: 'SignedQRCode', label: 'Signed QR Code', synonyms: ['signedqrcode'] },
+        { key: 'showroom_promo_id', label: 'Showroom Promo ID', type: 'int', synonyms: ['showroom_promo_id'] },
+        { key: 'showroom_promo_name', label: 'Showroom Promo Name', synonyms: ['showroom_promo_name'] },
+        { key: 'showroom_promo_discount', label: 'Showroom Promo Discount', type: 'number', synonyms: ['showroom_promo_discount'] }
+    ];
+
+    const salesImportMutation = useMutation({
+        mutationFn: (data) => billingService.importBilling(data),
+        onSuccess: (res) => {
+            queryClient.invalidateQueries({ queryKey: ['invoices'] });
+            queryClient.invalidateQueries({ queryKey: ['billing'] });
+            alert(res?.message || 'Sales invoices imported successfully!');
+        },
+        onError: (err) => {
+            alert(err?.response?.data?.message || err?.message || 'Failed to import sales invoices.');
+        }
+    });
+
+    const handleDownloadSales = async () => {
+        try {
+            setIsSalesExporting(true);
+            const exported = await billingService.exportBilling();
+            const rows = Array.isArray(exported) ? exported : (Array.isArray(exported?.data) ? exported.data : []);
+            if (rows.length === 0) {
+                alert('No sales invoices found in your database to download.');
+                return;
+            }
+            downloadRecordsAsCsv(rows, ALL_SALES_EXPORT_COLUMNS, 'cliks_sales_invoices_db');
+        } catch (err) {
+            console.error('Sales export failed:', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to download sales invoices.');
+        } finally {
+            setIsSalesExporting(false);
+        }
+    };
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingInvoice, setEditingInvoice] = useState(null);
     const [isPrinting, setIsPrinting] = useState(false);
@@ -3977,8 +4074,37 @@ const BusinessBilling = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
                     {!isInvoiceOnly && (
-                        <button 
-                            onClick={() => setIsTemplatesModalOpen(true)}
+                        <>
+                            <button
+                                onClick={handleDownloadSales}
+                                disabled={isSalesExporting}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                    padding: '0.65rem 1rem', borderRadius: '10px',
+                                    background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE',
+                                    fontWeight: '800', cursor: isSalesExporting ? 'wait' : 'pointer', fontSize: '0.85rem',
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.2s'
+                                }}
+                                title="Download all sales invoices with full database columns as CSV"
+                            >
+                                <Download size={15} />
+                                {isSalesExporting ? 'Downloading...' : 'Download Sales (CSV)'}
+                            </button>
+                            <button
+                                onClick={() => setIsSalesImportOpen(true)}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                    padding: '0.65rem 1rem', borderRadius: '10px',
+                                    background: '#FFF', color: '#334155', border: '1px solid #CBD5E1',
+                                    fontWeight: '800', cursor: 'pointer', fontSize: '0.85rem',
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.2s'
+                                }}
+                            >
+                                <Download size={15} style={{ transform: 'rotate(180deg)' }} />
+                                Bulk Import (CSV)
+                            </button>
+                            <button 
+                                onClick={() => setIsTemplatesModalOpen(true)}
                             style={{ 
                                 display: 'flex', alignItems: 'center', gap: '0.5rem', 
                                 padding: '0.65rem 1rem', borderRadius: '10px', 
@@ -3990,6 +4116,7 @@ const BusinessBilling = () => {
                             <LayoutTemplate size={15} />
                             Templates
                         </button>
+                        </>
                     )}
                     <button 
                         onClick={() => {
@@ -9289,6 +9416,33 @@ const BusinessBilling = () => {
                     </div>
                 </div>
             )}
+            <CsvBulkImportModal
+                isOpen={isSalesImportOpen}
+                onClose={() => setIsSalesImportOpen(false)}
+                title="Sales Invoices Bulk Import (CSV)"
+                subtitle="Upload sales invoices exported from Cliks or any spreadsheet matching the database columns."
+                accentColor="#EC4899"
+                accentGradient="linear-gradient(135deg, #EC4899 0%, #BE185D 100%)"
+                systemFields={SALES_SYSTEM_FIELDS}
+                previewColumns={[
+                    { key: 'invoice_number', label: 'Invoice #', bold: true },
+                    { key: 'client_name', label: 'Client Name *', bold: true },
+                    { key: 'status', label: 'Status' },
+                    { key: 'amount', label: 'Amount', render: (v) => formatCurrency(v || 0) },
+                    { key: 'tax_amount', label: 'Tax', render: (v) => formatCurrency(v || 0) },
+                    { key: 'total_amount', label: 'Total', bold: true, render: (v) => formatCurrency(v || 0) },
+                    { key: 'paid_amount', label: 'Paid', render: (v) => formatCurrency(v || 0) },
+                    { key: 'due_amount', label: 'Due', render: (v) => formatCurrency(v || 0) }
+                ]}
+                sampleRows={[
+                    { client_name: 'Alpha Retail Pvt Ltd', invoice_number: 'INV-1001', client_email: 'alpha@example.com', status: 'Paid', due_date: '2026-12-31', amount: 10000, tax_amount: 1800, total_amount: 11800, paid_amount: 11800, due_amount: 0, payment_mode: 'UPI', invoice_type: 'GST', tax_type: 'exclusive' },
+                    { client_name: 'Beta Enterprises', invoice_number: 'INV-1002', client_email: 'beta@example.com', status: 'Pending', due_date: '2026-12-20', amount: 5000, tax_amount: 900, total_amount: 5900, paid_amount: 0, due_amount: 5900, payment_mode: 'Bank Transfer', invoice_type: 'GST', tax_type: 'exclusive' }
+                ]}
+                templateFilename="cliks_sales_invoices_template.csv"
+                entityPluralLabel="sales invoices"
+                isImporting={salesImportMutation.isPending}
+                onImport={(records) => salesImportMutation.mutateAsync({ invoices: records })}
+            />
         </div>
     );
 };
