@@ -77,6 +77,10 @@ export const purchasesService = {
     getPaymentReport: () => apiClient.get('/purchases/reports/payment').then(res => res.data.data || res.data),
     getPendingReport: () => apiClient.get('/purchases/reports/pending').then(res => res.data.data || res.data),
 
+    // Import / Export
+    importPurchases: (data) => apiClient.post('/purchases/import', data).then(res => res.data.data || res.data),
+    exportPurchases: () => apiClient.get('/purchases/export').then(res => res.data.data || res.data),
+
     // Analytics
     getAnalytics: () => apiClient.get('/purchases/analytics').then(res => res.data.data || res.data),
     getDashboardSummary: () => apiClient.get('/purchases/dashboard-summary').then(res => res.data.data || res.data)
