@@ -654,7 +654,7 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
                         <img src={logoPng} alt="CLIKS Logo" style={{ width: '75%', height: '75%', objectFit: 'contain' }} />
                     </div>
                     <span style={{ color: '#FFFFFF', fontSize: '1.25rem', fontWeight: '800', letterSpacing: '0.5px' }}>
-                        Cliks<span className="logo-business-text"> Business reloded</span>
+                        Cliks<span className="logo-business-text"> Business</span>
                     </span>
                 </div>
 
@@ -985,7 +985,7 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
                         }}
                     >
                         <Briefcase size={16} color={location.pathname.startsWith('/ca') ? '#93C5FD' : '#FFFFFF'} style={{ flexShrink: 0 }} />
-                        <span className="topbar-finpro-text">FIN-PRO</span>
+                        <span className="topbar-finpro-text">FIN-PRO arunprasakam ji</span>
                     </button>
                 )}
 
