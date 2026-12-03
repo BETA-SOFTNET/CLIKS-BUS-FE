@@ -1,0 +1,60 @@
+name: Deploy to Coolify
+
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_UUID: ${{ secrets.COOLIFY_UUID }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -e
+          : "${COOLIFY_URL:?COOLIFY_URL secret is empty}"
+          : "${COOLIFY_UUID:?COOLIFY_UUID secret is empty}"
+          : "${COOLIFY_TOKEN:?COOLIFY_TOKEN secret is empty}"
+
+          # Remove stray whitespace/newlines and any trailing slash
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          UUID=$(printf '%s' "$COOLIFY_UUID" | tr -d '[:space:]')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
+
+          http_code=$(curl -sS -o resp.json -w "%{http_code}" -X POST \
+            "$URL/api/v1/deploy?uuid=$UUID&force=false" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/json")
+
+          echo "HTTP $http_code"
+          cat resp.json; echo
+          [ "$http_code" = "200" ] || exit 1
+
+          dep=$(jq -r '.deployments[0].deployment_uuid' resp.json)
+          [ -n "$dep" ] && [ "$dep" != "null" ] || { echo "No deployment UUID returned"; exit 1; }
+          echo "DEPLOYMENT_UUID=$dep" >> "$GITHUB_ENV"
+
+      - name: Wait for deployment to finish
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
+
+          for i in $(seq 1 60); do
+            status=$(curl -sS "$URL/api/v1/deployments/$DEPLOYMENT_UUID" \
+              -H "Authorization: Bearer $TOKEN" | jq -r '.status // .message')
+            echo "Status: $status"
+            case "$status" in
+              finished) echo "Deployed successfully"; exit 0 ;;
+              failed|cancelled*) echo "Deployment failed"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Timed out waiting for deployment"
+          exit 1

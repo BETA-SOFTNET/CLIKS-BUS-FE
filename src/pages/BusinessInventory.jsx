@@ -76,7 +76,7 @@ const BusinessInventory = () => {
     const navigate = useNavigate();
     const [stockStatusFilter, setStockStatusFilter] = useState('All'); // All, Low Stock, In Stock
 
-    // Product Bulk Import CSV states
+    // Product Bulk Import / Export CSV states
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [importStep, setImportStep] = useState('upload'); // 'upload', 'mapping', 'preview'
     const [csvHeaders, setCsvHeaders] = useState([]);
@@ -84,6 +84,7 @@ const BusinessInventory = () => {
     const [columnMap, setColumnMap] = useState({});
     const [parsedProducts, setParsedProducts] = useState([]);
     const [fileName, setFileName] = useState('');
+    const [isExporting, setIsExporting] = useState(false);
 
     const importMutation = useMutation({
         mutationFn: (data) => productsService.importProducts(data),
@@ -104,15 +105,121 @@ const BusinessInventory = () => {
         }
     });
 
+    const ALL_EXPORT_COLUMNS = [
+        'id', 'user_id', 'name', 'display_name', 'short_name', 'sku', 'category', 'brand', 'product_type',
+        'unit', 'primary_unit', 'secondary_unit', 'conversion_rate', 'status', 'stock_status',
+        'quantity', 'low_stock_threshold', 'min_stock', 'reorder_level', 'damaged_stock', 'expired_stock',
+        'purchase_price', 'selling_price', 'wholesale_price', 'dealer_price', 'mrp',
+        'discount_percentage', 'discount', 'barcode', 'serial_number', 'batch_number', 'expiry_date',
+        'tax_percentage', 'gst_percentage', 'tax_type', 'hsn_code', 'warehouse_id', 'warehouse',
+        'rack_number', 'rack_location', 'shelf_number', 'bin_number', 'zone',
+        'has_warranty', 'warranty_period', 'is_perishable', 'item_role', 'group_id', 'subgroup_id',
+        'is_group_product', 'is_weighted', 'raw_materials', 'image_url', 'created_at', 'updated_at'
+    ];
+
     const SYSTEM_FIELDS = [
         { key: 'name', label: 'Product Name *', required: true, synonyms: ['name', 'product', 'item', 'title', 'product name', 'item name', 'designation'] },
-        { key: 'sku', label: 'SKU / Code', required: false, synonyms: ['sku', 'code', 'product code', 'part number', 'model'] },
-        { key: 'category', label: 'Category', required: false, synonyms: ['category', 'group', 'type', 'class'] },
-        { key: 'quantity', label: 'Opening Stock', required: false, synonyms: ['quantity', 'qty', 'stock', 'opening stock', 'units', 'count', 'on hand'] },
-        { key: 'purchase_price', label: 'Purchase Price', required: false, synonyms: ['purchase price', 'cost', 'cost price', 'buy price', 'purchase_price', 'buying rate'] },
-        { key: 'selling_price', label: 'Selling Price', required: false, synonyms: ['selling price', 'rate', 'price', 'sell price', 'selling_price', 'mrp', 'sales price'] },
-        { key: 'barcode', label: 'Barcode', required: false, synonyms: ['barcode', 'upc', 'ean', 'bar code'] }
+        { key: 'sku', label: 'SKU / Code', synonyms: ['sku', 'code', 'product code', 'part number', 'model'] },
+        { key: 'category', label: 'Category', synonyms: ['category', 'group', 'type', 'class'] },
+        { key: 'quantity', label: 'Opening Stock (Quantity)', type: 'number', synonyms: ['quantity', 'qty', 'stock', 'opening stock', 'units', 'count', 'on hand'] },
+        { key: 'purchase_price', label: 'Purchase Price', type: 'number', synonyms: ['purchase price', 'cost', 'cost price', 'buy price', 'purchase_price', 'buying rate'] },
+        { key: 'selling_price', label: 'Selling Price', type: 'number', synonyms: ['selling price', 'rate', 'price', 'sell price', 'selling_price', 'sales price'] },
+        { key: 'barcode', label: 'Barcode', synonyms: ['barcode', 'upc', 'ean', 'bar code'] },
+        { key: 'display_name', label: 'Display Name', synonyms: ['display_name', 'display name'] },
+        { key: 'short_name', label: 'Short Name', synonyms: ['short_name', 'short name'] },
+        { key: 'brand', label: 'Brand', synonyms: ['brand', 'manufacturer'] },
+        { key: 'product_type', label: 'Product Type', synonyms: ['product_type', 'product type'] },
+        { key: 'unit', label: 'Unit', synonyms: ['unit', 'uom'] },
+        { key: 'primary_unit', label: 'Primary Unit', synonyms: ['primary_unit', 'primary unit'] },
+        { key: 'secondary_unit', label: 'Secondary Unit', synonyms: ['secondary_unit', 'secondary unit'] },
+        { key: 'conversion_rate', label: 'Conversion Rate', type: 'number', synonyms: ['conversion_rate', 'conversion rate'] },
+        { key: 'status', label: 'Status', synonyms: ['status'] },
+        { key: 'stock_status', label: 'Stock Status', synonyms: ['stock_status', 'stock status'] },
+        { key: 'low_stock_threshold', label: 'Low Stock Threshold', type: 'number', synonyms: ['low_stock_threshold', 'low stock threshold'] },
+        { key: 'min_stock', label: 'Min Stock', type: 'number', synonyms: ['min_stock', 'min stock'] },
+        { key: 'reorder_level', label: 'Reorder Level', type: 'number', synonyms: ['reorder_level', 'reorder level'] },
+        { key: 'damaged_stock', label: 'Damaged Stock', type: 'number', synonyms: ['damaged_stock', 'damaged stock'] },
+        { key: 'expired_stock', label: 'Expired Stock', type: 'number', synonyms: ['expired_stock', 'expired stock'] },
+        { key: 'wholesale_price', label: 'Wholesale Price', type: 'number', synonyms: ['wholesale_price', 'wholesale price'] },
+        { key: 'dealer_price', label: 'Dealer Price', type: 'number', synonyms: ['dealer_price', 'dealer price'] },
+        { key: 'mrp', label: 'MRP', type: 'number', synonyms: ['mrp'] },
+        { key: 'discount_percentage', label: 'Discount %', type: 'number', synonyms: ['discount_percentage', 'discount %'] },
+        { key: 'discount', label: 'Discount', type: 'number', synonyms: ['discount'] },
+        { key: 'serial_number', label: 'Serial Number', synonyms: ['serial_number', 'serial number'] },
+        { key: 'batch_number', label: 'Batch Number', synonyms: ['batch_number', 'batch number'] },
+        { key: 'expiry_date', label: 'Expiry Date', synonyms: ['expiry_date', 'expiry date'] },
+        { key: 'tax_percentage', label: 'Tax %', type: 'number', synonyms: ['tax_percentage', 'tax %', 'tax'] },
+        { key: 'gst_percentage', label: 'GST %', type: 'number', synonyms: ['gst_percentage', 'gst %', 'gst'] },
+        { key: 'tax_type', label: 'Tax Type', synonyms: ['tax_type', 'tax type'] },
+        { key: 'hsn_code', label: 'HSN / SAC Code', synonyms: ['hsn_code', 'hsn', 'hsn code'] },
+        { key: 'warehouse_id', label: 'Warehouse ID', synonyms: ['warehouse_id', 'warehouse id'] },
+        { key: 'warehouse', label: 'Warehouse Name', synonyms: ['warehouse', 'godown'] },
+        { key: 'rack_number', label: 'Rack Number', synonyms: ['rack_number', 'rack number'] },
+        { key: 'rack_location', label: 'Rack Location', synonyms: ['rack_location', 'rack location'] },
+        { key: 'shelf_number', label: 'Shelf Number', synonyms: ['shelf_number', 'shelf number'] },
+        { key: 'bin_number', label: 'Bin Number', synonyms: ['bin_number', 'bin number'] },
+        { key: 'zone', label: 'Zone', synonyms: ['zone'] },
+        { key: 'has_warranty', label: 'Has Warranty', synonyms: ['has_warranty', 'has warranty'] },
+        { key: 'warranty_period', label: 'Warranty Period', synonyms: ['warranty_period', 'warranty period'] },
+        { key: 'is_perishable', label: 'Is Perishable', type: 'number', synonyms: ['is_perishable', 'is perishable'] },
+        { key: 'item_role', label: 'Item Role', synonyms: ['item_role', 'item role'] },
+        { key: 'group_id', label: 'Group ID', type: 'number', synonyms: ['group_id', 'group id'] },
+        { key: 'subgroup_id', label: 'Subgroup ID', type: 'number', synonyms: ['subgroup_id', 'subgroup id'] },
+        { key: 'is_group_product', label: 'Is Group Product', type: 'number', synonyms: ['is_group_product', 'is group product'] },
+        { key: 'is_weighted', label: 'Is Weighted', type: 'number', synonyms: ['is_weighted', 'is weighted'] },
+        { key: 'raw_materials', label: 'Raw Materials (JSON)', synonyms: ['raw_materials', 'raw materials'] },
+        { key: 'image_url', label: 'Image URL', synonyms: ['image_url', 'image url'] }
     ];
+
+    const escapeCsvCell = (val) => {
+        if (val === undefined || val === null) return '';
+        const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    };
+
+    const handleDownloadProducts = async () => {
+        try {
+            setIsExporting(true);
+            const exported = await productsService.exportProducts();
+            const rows = Array.isArray(exported) ? exported : (Array.isArray(exported?.data) ? exported.data : []);
+            if (rows.length === 0) {
+                alert('No products found in your database to download.');
+                return;
+            }
+
+            const extraKeys = [];
+            rows.forEach((r) => {
+                Object.keys(r || {}).forEach((k) => {
+                    if (!ALL_EXPORT_COLUMNS.includes(k) && !extraKeys.includes(k)) {
+                        extraKeys.push(k);
+                    }
+                });
+            });
+            const columns = [...ALL_EXPORT_COLUMNS, ...extraKeys];
+            const csvLines = [
+                columns.map(escapeCsvCell).join(','),
+                ...rows.map((row) => columns.map((col) => escapeCsvCell(row?.[col])).join(','))
+            ];
+
+            const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', `cliks_products_db_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            console.error('Export failed:', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to download products.');
+        } finally {
+            setIsExporting(false);
+        }
+    };
 
     const parseCSV = (text) => {
         const lines = [];
@@ -170,6 +277,11 @@ const BusinessInventory = () => {
 
             const initialMap = {};
             SYSTEM_FIELDS.forEach(field => {
+                const exactMatch = headers.find(h => h.toLowerCase() === field.key.toLowerCase());
+                if (exactMatch) {
+                    initialMap[field.key] = exactMatch;
+                    return;
+                }
                 const matched = headers.find(h => {
                     const clean = h.toLowerCase();
                     return field.synonyms.some(syn => clean === syn || clean.includes(syn));
@@ -202,8 +314,17 @@ const BusinessInventory = () => {
                     val = '';
                 }
 
-                if (f.key === 'quantity' || f.key === 'purchase_price' || f.key === 'selling_price') {
-                    p[f.key] = parseFloat(val) || 0;
+                if (f.type === 'number') {
+                    if (val === '') {
+                        if (f.key === 'quantity' || f.key === 'purchase_price' || f.key === 'selling_price') {
+                            p[f.key] = 0;
+                        } else {
+                            p[f.key] = '';
+                        }
+                    } else {
+                        const parsed = parseFloat(val);
+                        p[f.key] = Number.isNaN(parsed) ? '' : parsed;
+                    }
                 } else {
                     p[f.key] = val;
                 }
@@ -228,10 +349,24 @@ const BusinessInventory = () => {
     };
 
     const generateSampleTemplate = () => {
-        const headers = SYSTEM_FIELDS.map(f => f.label.replace(' *', ''));
-        const row1 = ['iPhone 15 Pro', 'IPH15P', 'Electronics', '50', '85000', '99000', '1901985395'];
-        const row2 = ['Ergonomic Chair', 'CH-ERG', 'Furniture', '20', '4500', '6000', '582910385'];
-        const csvContent = [headers.join(','), row1.join(','), row2.join(',')].join('\n');
+        const headers = SYSTEM_FIELDS.map(f => f.key);
+        const sample1 = {
+            name: 'iPhone 15 Pro', sku: 'IPH15P', category: 'Electronics', quantity: 50,
+            purchase_price: 85000, selling_price: 99000, barcode: '1901985395',
+            brand: 'Apple', product_type: 'product', unit: 'PCS', primary_unit: 'pcs',
+            tax_percentage: 18, gst_percentage: 18, tax_type: 'inclusive', warehouse_id: 'Main Godown', warehouse: 'Main Godown'
+        };
+        const sample2 = {
+            name: 'Ergonomic Chair', sku: 'CH-ERG', category: 'Furniture', quantity: 20,
+            purchase_price: 4500, selling_price: 6000, barcode: '582910385',
+            brand: 'ErgoCo', product_type: 'product', unit: 'PCS', primary_unit: 'pcs',
+            tax_percentage: 18, gst_percentage: 18, tax_type: 'inclusive', warehouse_id: 'Main Godown', warehouse: 'Main Godown'
+        };
+        const csvContent = [
+            headers.join(','),
+            headers.map(h => escapeCsvCell(sample1[h] ?? '')).join(','),
+            headers.map(h => escapeCsvCell(sample2[h] ?? '')).join(',')
+        ].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -241,6 +376,7 @@ const BusinessInventory = () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     };
 
     // Auto-trigger product modal setup via search params or route state
@@ -979,6 +1115,22 @@ const BusinessInventory = () => {
                     >
                         <FolderTree size={15} />
                         Categories & Subcategories
+                    </button>
+                    <button
+                        onClick={handleDownloadProducts}
+                        disabled={isExporting}
+                        style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                            padding: '0.6rem 1rem', borderRadius: '10px',
+                            background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE',
+                            fontWeight: '750', fontSize: '0.82rem', cursor: isExporting ? 'wait' : 'pointer',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                            transition: 'all 0.15s'
+                        }}
+                        title="Download all products with full database columns as CSV"
+                    >
+                        <Download size={15} />
+                        {isExporting ? 'Downloading...' : 'Download Products (CSV)'}
                     </button>
                     <button
                         onClick={() => {
@@ -2861,10 +3013,10 @@ const BusinessInventory = () => {
                         {importStep === 'preview' && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                                 <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '1rem', borderRadius: '16px', color: '#065F46', fontSize: '0.82rem', fontWeight: '600' }}>
-                                    <strong>Ready to Import!</strong> Please review the matched product details below. Red rows indicate missing required fields and must be fixed or excluded from your CSV.
+                                    <strong>Ready to Import!</strong> {Object.values(columnMap).filter(Boolean).length} database columns mapped for your account. Red rows indicate missing required fields and must be fixed or excluded from your CSV.
                                 </div>
 
-                                <div style={{ border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', maxHeight: '42vh', overflowY: 'auto' }}>
+                                <div style={{ border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'auto', maxHeight: '42vh' }}>
                                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
                                         <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', position: 'sticky', top: 0, zIndex: 1 }}>
                                             <tr>
@@ -2872,9 +3024,14 @@ const BusinessInventory = () => {
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Product Name *</th>
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>SKU Code</th>
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Category</th>
+                                                <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Brand</th>
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Stock</th>
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Purchase Price</th>
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Selling Price</th>
+                                                <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>MRP</th>
+                                                <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>HSN</th>
+                                                <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>GST %</th>
+                                                <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Warehouse</th>
                                                 <th style={{ padding: '0.75rem', fontWeight: '800', color: '#64748B' }}>Barcode</th>
                                             </tr>
                                         </thead>
@@ -2885,10 +3042,15 @@ const BusinessInventory = () => {
                                                     <td style={{ padding: '0.75rem', fontWeight: '800', color: p.name ? '#1E293B' : '#EF4444' }}>{p.name || '(MISSING NAME)'}</td>
                                                     <td style={{ padding: '0.75rem', color: '#475569' }}>{p.sku || '—'}</td>
                                                     <td style={{ padding: '0.75rem', color: '#475569' }}>{p.category || '—'}</td>
+                                                    <td style={{ padding: '0.75rem', color: '#475569' }}>{p.brand || '—'}</td>
                                                     <td style={{ padding: '0.75rem', fontWeight: '700' }}>{p.quantity}</td>
                                                     <td style={{ padding: '0.75rem', color: '#047857', fontWeight: '600' }}>{formatCurrency(p.purchase_price)}</td>
                                                     <td style={{ padding: '0.75rem', color: '#064E3B', fontWeight: '700' }}>{formatCurrency(p.selling_price)}</td>
-                                                    <td style={{ padding: '0.75rem', color: '#64748B' }}>{p.barcode || '—'}</td>
+                                                    <td style={{ padding: '0.75rem', color: '#475569' }}>{p.mrp !== '' && p.mrp !== undefined ? formatCurrency(p.mrp) : '—'}</td>
+                                                    <td style={{ padding: '0.75rem', color: '#475569' }}>{p.hsn_code || '—'}</td>
+                                                    <td style={{ padding: '0.75rem', color: '#475569' }}>{p.tax_percentage !== '' && p.tax_percentage !== undefined ? `${p.tax_percentage}%` : '18%'}</td>
+                                                    <td style={{ padding: '0.75rem', color: '#475569' }}>{p.warehouse || p.warehouse_id || 'Main Godown'}</td>
+                                                    <td style={{ padding: '0.75rem', color: '#64748B' }}>{p.barcode || 'Auto'}</td>
                                                 </tr>
                                             ))}
                                         </tbody>

@@ -31,14 +31,11 @@ import { ApiError, normalizeError } from './errors';
 // ---------------------------------------------------------------------------
 
 /**
- * Build the full URL for an API request.
+ * Resolve active API base URL (including /api/v1) consistently for both browser and localhost.
  */
-function buildUrl(endpoint, params = null) {
+export function getApiBaseUrl() {
     let baseUrl = API_BASE_URL;
 
-    // Smart origin resolution:
-    // If running in browser on cliksbusiness.com, always use same-origin /api/v1
-    // to prevent cross-origin CORS preflight failures to foreign domains (e.g. cliks.beta-softnet.com or bnxmail.com)
     if (typeof window !== 'undefined') {
         const host = window.location.hostname;
         if (host === 'localhost' || host === '127.0.0.1') {
@@ -56,7 +53,14 @@ function buildUrl(endpoint, params = null) {
         baseUrl = baseUrl.endsWith('/') ? `${baseUrl}api/v1` : `${baseUrl}/api/v1`;
     }
 
-    baseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    return baseUrl.replace(/\/+$/, '');
+}
+
+/**
+ * Build the full URL for an API request.
+ */
+function buildUrl(endpoint, params = null) {
+    const baseUrl = `${getApiBaseUrl()}/`;
 
     const path = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
     const url = new URL(path, baseUrl);
@@ -106,6 +110,11 @@ function buildHeaders(customHeaders = {}) {
     const token = localStorage.getItem('books_auth_token') || localStorage.getItem('bnx_auth_token');
     if (token) {
         headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const bnxToken = localStorage.getItem('bnx_auth_token');
+    if (bnxToken) {
+        headers['x-bnx-token'] = bnxToken;
     }
 
     // Inject in-memory branch header for multi-branch scoping (no localStorage)

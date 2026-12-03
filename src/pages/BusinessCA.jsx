@@ -8,15 +8,17 @@ import {
     UserCheck, ChevronRight, Layers, FileCheck, HelpCircle, TrendingUp, Plus, Search, Building,
     User, Wallet, Percent, PiggyBank, FileUp, Home, Users, Folder, BarChart, Play, Square, Trash2, PlusCircle, CheckSquare, FileSpreadsheet, Edit2,
     Calculator, History, Info, Save, X, ChevronDown, Check, Download, ExternalLink, Eye, MessageSquare,
-    ShieldCheck, Award, MapPin, CheckCircle, Lock, Sparkles
+    ShieldCheck, Award, MapPin, CheckCircle, Lock, Sparkles, Inbox
 } from 'lucide-react';
 import { accountingService, gstService, contactsService, caService, profileService } from '../services';
+import { getApiBaseUrl } from '../api/client';
 import { useCurrency, useAuth } from '../context';
 import FilterableTableHead from '../components/FilterableTableHead';
 import FinProPracticeSuite from '../components/FinProPracticeSuite';
 import TaxAuditSuite from '../components/TaxAuditSuite';
 import StatutoryFinancialAuditSuite from '../components/ca/StatutoryFinancialAuditSuite';
 import TaxAuditForm3CDHub from '../components/ca/TaxAuditForm3CDHub';
+import { SmartVouchingWorkspace, FixedAssetWorkspace, BankBrsWorkspace } from '../components/ca/AuditEngineTabs';
 import { applyTableFilters } from '../utils/filterUtils';
 
 export const COMING_SOON_ROLES = {
@@ -239,6 +241,13 @@ export default function BusinessCA({ mode }) {
     const [timerTask, setTimerTask] = useState('');
 
     // --- Teams & Team Requests Queries & States ---
+    const { data: teamPermissions } = useQuery({
+        queryKey: ['teamPermissions'],
+        queryFn: () => caService.getTeamPermissions(),
+        retry: false
+    });
+    const canManageTeam = teamPermissions?.canManageTeam !== false;
+
     const { data: teamMembers = [], refetch: refetchTeamMembers } = useQuery({
         queryKey: ['teamMembers'],
         queryFn: () => caService.getTeamMembers(),
@@ -349,7 +358,6 @@ export default function BusinessCA({ mode }) {
 
     // --- Business to Personal CA Connection States ---
     const [inviteEmailInput, setInviteEmailInput] = useState('');
-    const [showRevokeId, setShowRevokeId] = useState(null);
 
     // --- Personal CA Zoho Practice Queries & States ---
     const { data: practiceClients = [], refetch: refetchClients } = useQuery({
@@ -362,6 +370,7 @@ export default function BusinessCA({ mode }) {
     const [showAddClientModal, setShowAddClientModal] = useState(false);
     const [newClientName, setNewClientName] = useState('');
     const [newClientEmail, setNewClientEmail] = useState('');
+    const [clientLookupMatch, setClientLookupMatch] = useState(null);
     const newClientStatus = 'Active';
     const [newClientRegime, setNewClientRegime] = useState('New');
     const [newClientIncome, setNewClientIncome] = useState('');
@@ -428,7 +437,8 @@ export default function BusinessCA({ mode }) {
         seenEmails.add(emailLower);
         return true;
     });
-    const [newRequestClient, setNewRequestClient] = useState('Priya Patel (SME)');
+    const [newRequestClient, setNewRequestClient] = useState('');
+    const [newRequestClientEmail, setNewRequestClientEmail] = useState('');
     const [newRequestTitle, setNewRequestTitle] = useState('');
     const [newRequestDesc, setNewRequestDesc] = useState('');
     const [newRequestDueDate, setNewRequestDueDate] = useState('');
@@ -446,7 +456,7 @@ export default function BusinessCA({ mode }) {
     });
 
     const [showAddTaskModal, setShowAddTaskModal] = useState(false);
-    const [newTaskClient, setNewTaskClient] = useState('Rohan Sharma');
+    const [newTaskClient, setNewTaskClient] = useState('');
     const [newTaskBusinessOwnerEmail, setNewTaskBusinessOwnerEmail] = useState('');
     const [newTaskTitle, setNewTaskTitle] = useState('');
     const [newTaskPriority, setNewTaskPriority] = useState('Medium');
@@ -708,6 +718,36 @@ export default function BusinessCA({ mode }) {
     const [showVersionModal, setShowVersionModal] = useState(false);
 
     const [previewFile, setPreviewFile] = useState(null);
+    const [previewError, setPreviewError] = useState(false);
+
+    const resolveCaFileUrl = (rawPath) => {
+        if (!rawPath || typeof rawPath !== 'string') return '';
+        const apiBase = getApiBaseUrl();
+        let cleaned = rawPath.trim();
+        // Rewrite any accidental hardcoded localhost origin when running on deployed host
+        if (/^https?:\/\/localhost(:\d+)?\//i.test(cleaned) && typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+            cleaned = cleaned.replace(/^https?:\/\/localhost(:\d+)?/i, '');
+        }
+        if (cleaned.startsWith('/uploads/') || cleaned.startsWith('uploads/')) {
+            const subPath = cleaned.startsWith('/') ? cleaned : `/${cleaned}`;
+            return `${apiBase}${subPath}`;
+        }
+        if (cleaned.startsWith('/api/v1/')) {
+            return `${apiBase}${cleaned.slice('/api/v1'.length)}`;
+        }
+        if (cleaned.startsWith('/cdn/') || cleaned.startsWith('/storage_root/')) {
+            return `${apiBase.replace(/\/api\/v1$/, '')}${cleaned}`;
+        }
+        return cleaned;
+    };
+
+    const readFileAsDataUrl = (file) => new Promise((resolve) => {
+        if (!file) return resolve(null);
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+    });
 
     // --- Phase Upload States ---
     const [showPhaseModal, setShowPhaseModal] = useState(false);
@@ -893,33 +933,43 @@ export default function BusinessCA({ mode }) {
                 }
                 return response;
             } catch (err) {
-                throw err?.message ? err : new Error('Unable to save GST credentials. Please try again.');
+                throw err?.message ? err : new Error('Unable to save portal credentials. Please try again.');
             }
         },
-        onSuccess: () => {
+        onSuccess: (res, variables) => {
             refetchOwnerGstCreds();
-            alert('GST Portal credentials saved and shared successfully!');
+            const portalObj = AUDIT_PORTALS.find(p => p.id === variables?.portalType);
+            alert(`${portalObj?.name || 'Portal'} credentials saved and shared successfully!`);
         },
         onError: (err) => alert(err?.response?.data?.message || err?.message || 'Failed to save credentials')
     });
 
     const revokeOwnerGstMutation = useMutation({
-        mutationFn: async () => {
+        mutationFn: async (portalType) => {
             try {
-                const response = await caService.revokeOwnerGstCredentials();
+                const response = await caService.revokeOwnerGstCredentials(portalType);
                 if (!response) {
                     throw new Error('Server returned an empty response.');
                 }
                 return response;
             } catch (err) {
-                throw err?.message ? err : new Error('Unable to revoke GST credentials. Please try again.');
+                throw err?.message ? err : new Error('Unable to revoke portal credentials. Please try again.');
             }
         },
-        onSuccess: () => {
+        onSuccess: (res, portalType) => {
             refetchOwnerGstCreds();
-            setOwnerGstUser('');
-            setOwnerGstPass('');
-            alert('GST Portal credentials access revoked successfully.');
+            if (portalType) {
+                setPortalsState(prev => ({
+                    ...prev,
+                    [portalType]: { username: '', password: '' }
+                }));
+            }
+            if (!portalType || portalType === 'gst') {
+                setOwnerGstUser('');
+                setOwnerGstPass('');
+            }
+            const portalObj = AUDIT_PORTALS.find(p => p.id === portalType);
+            alert(`${portalObj?.name || 'Portal'} credentials access revoked successfully.`);
         },
         onError: (err) => alert(err?.response?.data?.message || err?.message || 'Failed to revoke access')
     });
@@ -969,6 +1019,13 @@ export default function BusinessCA({ mode }) {
     });
     const [isGeneratingReport, setIsGeneratingReport] = useState(false);
     const [showReportSuccess, setShowReportSuccess] = useState(false);
+
+    // --- Senior CA Consultation & Escalation States ---
+    const [consultTargetEmail, setConsultTargetEmail] = useState('');
+    const [consultClientName, setConsultClientName] = useState('');
+    const [consultSubject, setConsultSubject] = useState('');
+    const [consultNotes, setConsultNotes] = useState('');
+    const [consultHistory, setConsultHistory] = useState([]);
 
     const getAuditorShortLabel = (cat) => {
         if (!cat) return "Dynamic Auditor Tab";
@@ -1041,15 +1098,135 @@ export default function BusinessCA({ mode }) {
         });
     };
 
+    // Lookup registered user by email when adding a client so real name is auto-fetched cleanly
+    useEffect(() => {
+        if (!showAddClientModal) return;
+        const emailTrim = (newClientEmail || '').trim().toLowerCase();
+        if (!emailTrim || !emailTrim.includes('@')) {
+            setClientLookupMatch(null);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            try {
+                const res = await caService.lookupUserByEmail(emailTrim);
+                if (res?.found && res?.name) {
+                    setClientLookupMatch(res);
+                    setNewClientName(res.name);
+                } else {
+                    setClientLookupMatch(null);
+                }
+            } catch {
+                setClientLookupMatch(null);
+            }
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [showAddClientModal, newClientEmail]);
+
+    const closeClientModal = () => {
+        setShowAddClientModal(false);
+        setNewClientName('');
+        setNewClientEmail('');
+        setNewClientRegime('New');
+        setNewClientIncome('');
+        setClientLookupMatch(null);
+    };
+
+    const closeRequestModal = () => {
+        setShowAddRequestModal(false);
+        setNewRequestClient('');
+        setNewRequestClientEmail('');
+        setNewRequestTitle('');
+        setNewRequestDesc('');
+        setNewRequestDueDate('');
+        setNewRequestPriority('Medium');
+        setNewRequestDocType('Form 16');
+        setIsCustomDocType(false);
+        setCustomDocTypeInput('');
+    };
+
+    const closeTaskModal = () => {
+        setShowAddTaskModal(false);
+        setNewTaskClient('');
+        setNewTaskBusinessOwnerEmail('');
+        setNewTaskTitle('');
+        setNewTaskPriority('Medium');
+        setNewTaskDueDate('');
+        setNewTaskAskForDocument(false);
+    };
+
+    const closeTeamModal = () => {
+        setShowAddTeamMemberModal(false);
+        setNewTeamEmail('');
+        setNewTeamRole('Senior Tax Consultant');
+        setCustomTeamRole('');
+    };
+
+    const openAddRequestModal = () => {
+        if (allPracticeClients.length > 0) {
+            const existing = allPracticeClients.find(c => c.name === newRequestClient) || allPracticeClients[0];
+            setNewRequestClient(existing.name || '');
+            setNewRequestClientEmail(existing.email || '');
+        }
+        setShowAddRequestModal(true);
+    };
+
+    const openAddTaskModal = () => {
+        if (allPracticeClients.length > 0) {
+            const existing = allPracticeClients.find(c => c.name === newTaskClient) || allPracticeClients[0];
+            setNewTaskClient(existing.name || '');
+            setNewTaskBusinessOwnerEmail(existing.email || '');
+        }
+        setShowAddTaskModal(true);
+    };
+
+    useEffect(() => {
+        if (showAddRequestModal && allPracticeClients.length > 0) {
+            const matched = allPracticeClients.find(c => c.name === newRequestClient);
+            if (!matched && newRequestClient !== '__custom__') {
+                setNewRequestClient(allPracticeClients[0].name || '');
+                setNewRequestClientEmail(allPracticeClients[0].email || '');
+            } else if (matched && matched.email && !newRequestClientEmail) {
+                setNewRequestClientEmail(matched.email);
+            }
+        }
+    }, [showAddRequestModal, allPracticeClients, newRequestClient, newRequestClientEmail]);
+
+    useEffect(() => {
+        if (showAddTaskModal && allPracticeClients.length > 0) {
+            const matched = allPracticeClients.find(c => c.name === newTaskClient);
+            if (!matched && newTaskClient !== '__custom__') {
+                setNewTaskClient(allPracticeClients[0].name || '');
+                setNewTaskBusinessOwnerEmail(allPracticeClients[0].email || '');
+            } else if (matched && matched.email && !newTaskBusinessOwnerEmail) {
+                setNewTaskBusinessOwnerEmail(matched.email);
+            }
+        }
+    }, [showAddTaskModal, allPracticeClients, newTaskClient, newTaskBusinessOwnerEmail]);
+
     const handleAddPracticeRequest = (e) => {
         e.preventDefault();
         if (!newRequestTitle.trim()) return;
+        const recipientEmail = newRequestClientEmail.trim();
+        if (!recipientEmail || !recipientEmail.includes('@')) {
+            alert('Please select a valid client or enter the intended recipient email.');
+            return;
+        }
+        const matchedClient = allPracticeClients.find(
+            c => (recipientEmail && c.email?.toLowerCase() === recipientEmail.toLowerCase()) || c.name === newRequestClient
+        );
+        const resolvedClientName = (newRequestClient && newRequestClient !== '__custom__')
+            ? newRequestClient
+            : (matchedClient?.name || recipientEmail.split('@')[0]);
+
         const finalDocType = (newRequestDocType === 'Custom' || isCustomDocType)
             ? (customDocTypeInput.trim() || 'Custom Document')
             : newRequestDocType;
 
         addRequestMutation.mutate({
-            clientName: newRequestClient,
+            clientName: resolvedClientName,
+            clientEmail: recipientEmail,
+            clientId: matchedClient?.realId || (typeof matchedClient?.id === 'number' ? matchedClient.id : null),
+            client_id: matchedClient?.realId || null,
             title: newRequestTitle.trim(),
             description: newRequestDesc.trim(),
             // eslint-disable-next-line react-hooks/purity
@@ -1124,10 +1301,6 @@ export default function BusinessCA({ mode }) {
 
     const approveUploadedDoc = (requestId) => {
         approveRequestDocMutation.mutate(requestId);
-    };
-
-    const toggleTaskStatus = (taskId) => {
-        toggleTaskStatusMutation.mutate(taskId);
     };
 
     const handleSaveTimerSession = () => {
@@ -1306,12 +1479,13 @@ export default function BusinessCA({ mode }) {
             setNewRequestTitle('');
             setNewRequestDesc('');
             setNewRequestDueDate('');
+            setNewRequestClientEmail('');
 
             // Rule 11(g) Log
             if (variables.client_id) {
                 caService.logRule11Activity({
                     action_type: 'REQUEST_DOCUMENT',
-                    message: `Requested document '${variables.title}' from client`,
+                    message: `Requested document '${variables.title}' from client (${variables.clientEmail || variables.clientName})`,
                     customer_id: variables.client_id
                 }).then(() => refetchRule11Logs()).catch(e => console.error(e));
             }
@@ -1320,7 +1494,12 @@ export default function BusinessCA({ mode }) {
     });
 
     const uploadRequestDocMutation = useMutation({
-        mutationFn: (id) => caService.uploadRequestDoc(id),
+        mutationFn: (payload) => {
+            const reqId = typeof payload === 'object' ? payload.id : payload;
+            const fileName = typeof payload === 'object' ? payload.fileName : undefined;
+            const fileDataUrl = typeof payload === 'object' ? payload.fileDataUrl : undefined;
+            return caService.uploadRequestDoc(reqId, fileName ? { fileName, fileDataUrl } : {});
+        },
         onSuccess: () => {
             refetchRequests();
             refetchClientDocuments();
@@ -1349,8 +1528,8 @@ export default function BusinessCA({ mode }) {
         onError: (err) => alert(err.response?.data?.message || err.message || 'Failed to add task')
     });
 
-    const toggleTaskStatusMutation = useMutation({
-        mutationFn: (id) => caService.toggleTaskStatus(id),
+    const updateTaskStatusMutation = useMutation({
+        mutationFn: ({ id, status }) => caService.updateTask(id, { status }),
         onSuccess: () => {
             refetchTasks();
         },
@@ -1358,7 +1537,12 @@ export default function BusinessCA({ mode }) {
     });
 
     const uploadTaskDocMutation = useMutation({
-        mutationFn: (id) => caService.uploadTaskDoc(id),
+        mutationFn: (payload) => {
+            const taskId = typeof payload === 'object' ? payload.id : payload;
+            const fileName = typeof payload === 'object' ? payload.fileName : undefined;
+            const fileDataUrl = typeof payload === 'object' ? payload.fileDataUrl : undefined;
+            return caService.uploadTaskDoc(taskId, fileName ? { fileName, fileDataUrl } : {});
+        },
         onSuccess: () => {
             refetchTasks();
             refetchClientDocuments();
@@ -1874,37 +2058,43 @@ export default function BusinessCA({ mode }) {
                                                                             }}>{task.priority}</span>
                                                                         </td>
                                                                         <td style={{ padding: '16px 20px' }}>
-                                                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => toggleTaskStatus(task.id)}
+                                                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'nowrap' }}>
+                                                                                <select
+                                                                                    value={['Pending', 'In Progress', 'Completed', 'Verified', 'Approved', 'Under Review', 'Needs Correction', 'Uploaded'].includes(task.status) ? task.status : 'Pending'}
+                                                                                    onChange={(e) => updateTaskStatusMutation.mutate({ id: task.id, status: e.target.value })}
+                                                                                    aria-label={`Filing status for ${task.title}`}
                                                                                     style={{
-                                                                                        display: 'inline-flex',
-                                                                                        alignItems: 'center',
-                                                                                        gap: '6px',
-                                                                                        padding: '6px 12px',
+                                                                                        padding: '6px 10px',
                                                                                         borderRadius: '8px',
                                                                                         border: '1.5px solid',
                                                                                         borderColor: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#BBF7D0' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review' || task.status === 'Needs Correction') ? '#BFDBFE' : '#CBD5E1'),
-                                                                                        background: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#F0FDF4' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review' || task.status === 'Needs Correction') ? '#EFF6FF' : 'transparent'),
+                                                                                        background: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#F0FDF4' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review' || task.status === 'Needs Correction') ? '#EFF6FF' : '#FFFFFF'),
                                                                                         color: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#15803d' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review' || task.status === 'Needs Correction') ? '#1D4ED8' : '#475569'),
                                                                                         fontWeight: '800',
                                                                                         fontSize: '12px',
                                                                                         cursor: 'pointer',
-                                                                                        transition: 'all 0.2s'
+                                                                                        outline: 'none',
+                                                                                        whiteSpace: 'nowrap'
                                                                                     }}
                                                                                 >
-                                                                                    {task.status === 'Completed' ? '✓ Completed' : (task.status === 'Approved' ? '✓ Approved' : (task.status === 'Verified' ? '✓ Verified' : (task.status === 'Uploaded' ? '📤 Uploaded' : (task.status === 'Under Review' ? '🔍 Under Review' : (task.status === 'Needs Correction' ? '⚠️ Needs Correction' : (task.status === 'In Progress' ? '⚡ In Progress' : '○ Pending'))))))}
-                                                                                </button>
+                                                                                    <option value="Pending">○ Pending</option>
+                                                                                    <option value="In Progress">⚡ In Progress</option>
+                                                                                    <option value="Completed">✓ Completed</option>
+                                                                                    {['Verified', 'Approved', 'Under Review', 'Needs Correction', 'Uploaded'].includes(task.status) && (
+                                                                                        <option value={task.status}>{task.status}</option>
+                                                                                    )}
+                                                                                </select>
                                                                                 {task.askForDocument && (
                                                                                     (task.status === 'Needs Correction' || task.status === 'Rejected') ? (
-                                                                                        <label style={{ cursor: 'pointer', display: 'inline-block' }}>
+                                                                                        <label style={{ cursor: 'pointer', display: 'inline-block', flexShrink: 0 }}>
                                                                                             <input
                                                                                                 type="file"
                                                                                                 style={{ display: 'none' }}
-                                                                                                onChange={(e) => {
+                                                                                                onChange={async (e) => {
                                                                                                     if (e.target.files && e.target.files.length > 0) {
-                                                                                                        uploadTaskDocMutation.mutate(task.id);
+                                                                                                        const file = e.target.files[0];
+                                                                                                        const fileDataUrl = await readFileAsDataUrl(file);
+                                                                                                        uploadTaskDocMutation.mutate({ id: task.id, fileName: file.name, fileDataUrl });
                                                                                                     }
                                                                                                 }}
                                                                                             />
@@ -1917,7 +2107,8 @@ export default function BusinessCA({ mode }) {
                                                                                                     border: 'none',
                                                                                                     fontWeight: '800',
                                                                                                     fontSize: '12px',
-                                                                                                    display: 'inline-block'
+                                                                                                    display: 'inline-block',
+                                                                                                    whiteSpace: 'nowrap'
                                                                                                 }}
                                                                                             >
                                                                                                 Upload Revised Document
@@ -1925,17 +2116,19 @@ export default function BusinessCA({ mode }) {
                                                                                         </label>
                                                                                     ) : (
                                                                                         task.attachedFile ? (
-                                                                                            <span style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                                                                <CheckCircle2 size={14} /> Uploaded
+                                                                                            <span style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                                                                                                <CheckCircle2 size={14} style={{ flexShrink: 0 }} /> Uploaded
                                                                                             </span>
                                                                                         ) : (
-                                                                                            <label style={{ cursor: 'pointer', display: 'inline-block' }}>
+                                                                                            <label style={{ cursor: 'pointer', display: 'inline-block', flexShrink: 0 }}>
                                                                                                 <input
                                                                                                     type="file"
                                                                                                     style={{ display: 'none' }}
-                                                                                                    onChange={(e) => {
+                                                                                                    onChange={async (e) => {
                                                                                                         if (e.target.files && e.target.files.length > 0) {
-                                                                                                            uploadTaskDocMutation.mutate(task.id);
+                                                                                                            const file = e.target.files[0];
+                                                                                                            const fileDataUrl = await readFileAsDataUrl(file);
+                                                                                                            uploadTaskDocMutation.mutate({ id: task.id, fileName: file.name, fileDataUrl });
                                                                                                         }
                                                                                                     }}
                                                                                                 />
@@ -1948,7 +2141,8 @@ export default function BusinessCA({ mode }) {
                                                                                                         border: 'none',
                                                                                                         fontWeight: '800',
                                                                                                         fontSize: '12px',
-                                                                                                        display: 'inline-block'
+                                                                                                        display: 'inline-block',
+                                                                                                        whiteSpace: 'nowrap'
                                                                                                     }}
                                                                                                 >
                                                                                                     Upload Document
@@ -1971,6 +2165,84 @@ export default function BusinessCA({ mode }) {
                                                     </div>
                                                 )}
                                             </div>
+
+                                            {/* 📄 Document Requests from Your FIN-PRO */}
+                                            {(() => {
+                                                const incomingDocRequests = practiceRequests.filter(r =>
+                                                    r.caUserId !== profile?.id && (
+                                                        (r.businessOwnerId && r.businessOwnerId === profile?.id) ||
+                                                        (r.clientEmail && myEmail && r.clientEmail.toLowerCase() === myEmail.toLowerCase())
+                                                    )
+                                                );
+                                                if (incomingDocRequests.length === 0) return null;
+                                                return (
+                                                    <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                                <FileUp size={20} style={{ color: '#15803d' }} />
+                                                                <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', margin: 0 }}>📄 Document Requests from Your FIN-PRO</h3>
+                                                            </div>
+                                                            <span style={{ fontSize: '11px', fontWeight: '800', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', padding: '4px 10px', borderRadius: '20px' }}>
+                                                                {incomingDocRequests.filter(r => r.status === 'Awaiting Client').length} Pending Upload
+                                                            </span>
+                                                        </div>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                                            {incomingDocRequests.map(reqItem => (
+                                                                <div key={reqItem.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#F8FAFC', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '220px' }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                                            <span style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A' }}>{reqItem.title}</span>
+                                                                            <span style={{ fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8' }}>{reqItem.docType || 'Document'}</span>
+                                                                        </div>
+                                                                        {reqItem.description && (
+                                                                            <div style={{ fontSize: '12px', color: '#475569', fontWeight: '500' }}>{reqItem.description}</div>
+                                                                        )}
+                                                                        <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
+                                                                            Requested by {reqItem.advisorEmail || 'Your FIN-PRO'} • Due: {reqItem.dueDate} • Priority: {reqItem.priority}
+                                                                        </div>
+                                                                    </div>
+                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                                                                        <span style={{
+                                                                            fontSize: '12px',
+                                                                            fontWeight: '800',
+                                                                            padding: '6px 12px',
+                                                                            borderRadius: '8px',
+                                                                            whiteSpace: 'nowrap',
+                                                                            backgroundColor: (reqItem.status === 'Completed' || reqItem.status === 'Approved') ? '#F0FDF4' : '#FEF3C7',
+                                                                            color: (reqItem.status === 'Completed' || reqItem.status === 'Approved') ? '#15803d' : '#B45309',
+                                                                            border: `1px solid ${(reqItem.status === 'Completed' || reqItem.status === 'Approved') ? '#BBF7D0' : '#FDE047'}`
+                                                                        }}>
+                                                                            {(reqItem.status === 'Completed' || reqItem.status === 'Approved') ? `✓ ${reqItem.status}` : reqItem.status}
+                                                                        </span>
+                                                                        {reqItem.attachedFile ? (
+                                                                            <span style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
+                                                                                <CheckCircle2 size={14} /> Uploaded
+                                                                            </span>
+                                                                        ) : (
+                                                                            <label style={{ cursor: 'pointer', display: 'inline-block' }}>
+                                                                                <input
+                                                                                    type="file"
+                                                                                    style={{ display: 'none' }}
+                                                                                    onChange={async (e) => {
+                                                                                        if (e.target.files && e.target.files.length > 0) {
+                                                                                            const file = e.target.files[0];
+                                                                                            const fileDataUrl = await readFileAsDataUrl(file);
+                                                                                            uploadRequestDocMutation.mutate({ id: reqItem.id, fileName: file.name, fileDataUrl });
+                                                                                        }
+                                                                                    }}
+                                                                                />
+                                                                                <span style={{ padding: '7px 14px', borderRadius: '8px', background: '#0F172A', color: '#FFFFFF', fontWeight: '800', fontSize: '12px', display: 'inline-block', whiteSpace: 'nowrap' }}>
+                                                                                    Upload Document
+                                                                                </span>
+                                                                            </label>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })()}
 
                                             {/* 💼 CA Professional Service Invoice Section (Only if unpaid invoice exists) */}
                                             {proInvoices.filter(i => i.status === 'Unpaid' && (i.business_owner_id === profile?.id || i.clientEmail === myEmail)).length > 0 && (
@@ -2073,7 +2345,9 @@ export default function BusinessCA({ mode }) {
 
                                                 {/* Tabs Selector for Portals */}
                                                 <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px', borderBottom: '1px solid #E2E8F0' }}>
-                                                    {AUDIT_PORTALS.map(portal => (
+                                                    {AUDIT_PORTALS.map(portal => {
+                                                        const portalShared = ownerGstCreds?.portals?.[portal.id]?.isShared || (portal.id === 'gst' && ownerGstCreds?.gstShareStatus === 'Shared');
+                                                        return (
                                                         <button
                                                             key={portal.id}
                                                             type="button"
@@ -2082,8 +2356,8 @@ export default function BusinessCA({ mode }) {
                                                                 padding: '8px 14px',
                                                                 borderRadius: '8px',
                                                                 border: '1.5px solid',
-                                                                borderColor: activePortalTab === portal.id ? '#004aad' : '#CBD5E1',
-                                                                background: activePortalTab === portal.id ? '#EFF6FF' : '#FFFFFF',
+                                                                borderColor: activePortalTab === portal.id ? '#004aad' : (portalShared ? '#BBF7D0' : '#CBD5E1'),
+                                                                background: activePortalTab === portal.id ? '#EFF6FF' : (portalShared ? '#F0FDF4' : '#FFFFFF'),
                                                                 color: activePortalTab === portal.id ? '#004aad' : '#475569',
                                                                 fontWeight: activePortalTab === portal.id ? '800' : '600',
                                                                 fontSize: '12.5px',
@@ -2097,8 +2371,12 @@ export default function BusinessCA({ mode }) {
                                                         >
                                                             <span>{portal.icon}</span>
                                                             <span>{portal.shortName}</span>
+                                                            {portalShared && (
+                                                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#16A34A', flexShrink: 0 }} title="Shared with CA" />
+                                                            )}
                                                         </button>
-                                                    ))}
+                                                        );
+                                                    })}
                                                 </div>
 
                                                 {(() => {
@@ -2208,7 +2486,7 @@ export default function BusinessCA({ mode }) {
                                                                         type="button"
                                                                         onClick={() => {
                                                                             if (confirm(`Are you sure you want to revoke ${curPortal.name} credentials access? Your CA will no longer be able to view them.`)) {
-                                                                                revokeOwnerGstMutation.mutate();
+                                                                                revokeOwnerGstMutation.mutate(activePortalTab);
                                                                             }
                                                                         }}
                                                                         style={{ padding: '10px 20px', background: '#FFF1F2', color: '#E11D48', border: '1px solid #FECDD3', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer' }}
@@ -2707,29 +2985,33 @@ export default function BusinessCA({ mode }) {
                                     ))
                                 ) : (
                                     // 3. CONNECTED STATE
-                                    outgoingInvitations.filter(inv => inv.status === 'Accepted').map(inv => (
+                                    [...outgoingInvitations, ...incomingInvitations]
+                                        .filter((inv, idx, arr) => inv.status === 'Accepted' && arr.findIndex(x => x.id === inv.id) === idx)
+                                        .map(inv => {
+                                            const partnerEmail = (inv.receiver_email && inv.receiver_email.toLowerCase() !== myEmail.toLowerCase())
+                                                ? inv.receiver_email
+                                                : (inv.sender_email || inv.receiver_email);
+                                            return (
                                         <div key={inv.id} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                                             <div
-                                                onClick={() => setShowRevokeId(showRevokeId === inv.id ? null : inv.id)}
-                                                style={{ padding: '16px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', position: 'relative' }}
+                                                style={{ padding: '16px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', position: 'relative' }}
                                             >
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#16A34A' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
+                                                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#16A34A', flexShrink: 0 }}>
                                                         <UserCheck size={20} />
                                                     </div>
-                                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                        <div style={{ fontSize: '14px', fontWeight: '850', color: '#14532D' }}>{inv.receiver_email}</div>
+                                                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                                                        <div style={{ fontSize: '14px', fontWeight: '850', color: '#14532D', wordBreak: 'break-all' }}>{partnerEmail}</div>
                                                         <div style={{ fontSize: '11px', color: '#16A34A', fontWeight: '600', marginTop: '2px' }}>Authorized Accountant Partner • Connected since {inv.created_at ? new Date(inv.created_at).toLocaleDateString() : 'Just now'}</div>
                                                     </div>
                                                 </div>
-                                                {showRevokeId === inv.id && (
-                                                    <button
-                                                        onClick={(e) => { e.stopPropagation(); handleRevokeCA(inv.id); }}
-                                                        style={{ padding: '8px 14px', background: '#FFF1F2', color: '#E11D48', border: '1px solid #FECDD3', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', transition: 'all 0.2s' }}
-                                                    >
-                                                        Revoke Access
-                                                    </button>
-                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => { e.stopPropagation(); handleRevokeCA(inv.id); }}
+                                                    style={{ padding: '8px 14px', background: '#FFF1F2', color: '#E11D48', border: '1px solid #FECDD3', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap', flexShrink: 0 }}
+                                                >
+                                                    Revoke Access
+                                                </button>
                                             </div>
 
                                             {/* Privileges/What CA can do */}
@@ -2753,7 +3035,8 @@ export default function BusinessCA({ mode }) {
                                                 </div>
                                             </div>
                                         </div>
-                                    ))
+                                        );
+                                    })
                                 )}
                             </div>
 
@@ -2918,6 +3201,22 @@ export default function BusinessCA({ mode }) {
                           >
                             <Users size={16} />
                             <span>Clients</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setActiveSubTab('requests')}
+                            className={`flex items-center gap-1.5 transition-colors ${
+                              activeSubTab === 'requests' ? 'text-gray-900 font-bold' : 'hover:text-gray-900'
+                            }`}
+                          >
+                            <Inbox size={16} />
+                            <span>Client Requests</span>
+                            {(incomingInvitations.filter(inv => inv.status === 'Pending').length + practiceRequests.filter(r => r.status === 'Awaiting Client').length) > 0 && (
+                              <span style={{ fontSize: '10px', fontWeight: '900', background: '#FEF2F2', color: '#EF4444', border: '1px solid #FEE2E2', padding: '1px 6px', borderRadius: '9999px' }}>
+                                {incomingInvitations.filter(inv => inv.status === 'Pending').length + practiceRequests.filter(r => r.status === 'Awaiting Client').length}
+                              </span>
+                            )}
                           </button>
 
                           <button
@@ -3649,17 +3948,64 @@ export default function BusinessCA({ mode }) {
                             {/* 1. HOME TAB */}
                             {personalTab === 'home' && (
                                 <Motion.div key="home" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                                    {/* Incoming Client Connection Requests Banner (Directly visible on Home) */}
+                                    {incomingInvitations.some(inv => inv.status === 'Pending') && (
+                                        <div style={{ background: '#F0FDF4', border: '1.5px solid #BBF7D0', padding: '20px 24px', borderRadius: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                    <Users size={18} style={{ color: '#16A34A' }} />
+                                                    <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#14532D', margin: 0 }}>
+                                                        📩 Incoming Client Connection Requests ({incomingInvitations.filter(inv => inv.status === 'Pending').length})
+                                                    </h3>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPersonalTab('requests')}
+                                                    style={{ padding: '6px 12px', background: '#FFFFFF', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
+                                                >
+                                                    Open Client Requests →
+                                                </button>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                                {incomingInvitations.filter(inv => inv.status === 'Pending').map(inv => (
+                                                    <div key={inv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FFFFFF', padding: '12px 16px', borderRadius: '12px', border: '1px solid #E2E8F0', gap: '12px', flexWrap: 'wrap' }}>
+                                                        <div>
+                                                            <div style={{ fontSize: '13.5px', fontWeight: '850', color: '#0F172A' }}>{inv.sender_name}</div>
+                                                            <div style={{ fontSize: '12px', color: '#64748B', fontWeight: '600' }}>Client: {inv.sender_email}</div>
+                                                        </div>
+                                                        <div style={{ display: 'flex', gap: '8px' }}>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleAcceptInvitation(inv.id)}
+                                                                style={{ padding: '7px 14px', background: '#16A34A', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                                                            >
+                                                                <UserCheck size={14} /> Accept Invitation
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleRevokeCA(inv.id)}
+                                                                style={{ padding: '7px 14px', background: '#F1F5F9', color: '#475569', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
+                                                            >
+                                                                Ignore
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Stats grid */}
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
-                                        <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div onClick={() => setActiveSubTab('clients')} style={{ background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
                                             <span style={{ fontSize: '12px', color: '#64748B', fontWeight: '750' }}>Total Practice Clients</span>
                                             <div style={{ fontSize: '26px', fontWeight: '900', color: '#0F172A' }}>{allPracticeClients.length}</div>
                                             <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '600' }}>Active Taxpayers Portal</span>
                                         </div>
-                                        <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div onClick={() => setActiveSubTab('requests')} style={{ background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
                                             <span style={{ fontSize: '12px', color: '#64748B', fontWeight: '750' }}>Awaiting Client Uploads</span>
                                             <div style={{ fontSize: '26px', fontWeight: '900', color: '#D97706' }}>{practiceRequests.filter(r => r.status === 'Awaiting Client').length}</div>
-                                            <span style={{ fontSize: '11px', color: '#D97706', fontWeight: '600' }}>Outbound requests pending</span>
+                                            <span style={{ fontSize: '11px', color: '#D97706', fontWeight: '600' }}>View in Client Requests →</span>
                                         </div>
                                         <div style={{ background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                             <span style={{ fontSize: '12px', color: '#64748B', fontWeight: '750' }}>Open Compliance Tasks</span>
@@ -3686,21 +4032,22 @@ export default function BusinessCA({ mode }) {
                                                     practiceRequests.forEach(req => {
                                                         let actionText = '';
                                                         let color = '#D97706'; // orange for awaiting
-                                                        if (req.status === 'Approved') {
-                                                            actionText = `${req.client_name || 'Client'} successfully verified document: ${req.title}`;
+                                                        const clientLabel = req.clientName || req.clientEmail || 'Client';
+                                                        if (req.status === 'Approved' || req.status === 'Completed') {
+                                                            actionText = `${clientLabel} uploaded & completed document: ${req.title}`;
                                                             color = '#15803d'; // green
                                                         } else if (req.status === 'Under Review') {
-                                                            actionText = `${req.client_name || 'Client'} uploaded document: ${req.title}`;
+                                                            actionText = `${clientLabel} uploaded document: ${req.title}`;
                                                             color = '#0284C7'; // blue
                                                         } else {
-                                                            actionText = `Request for ${req.title} issued to ${req.client_name || 'Client'}`;
+                                                            actionText = `Request for ${req.title} issued to ${clientLabel}`;
                                                             color = '#D97706';
                                                         }
                                                         activities.push({
                                                             text: actionText,
-                                                            time: req.due_date ? `Due by ${req.due_date}` : 'Recently',
+                                                            time: req.dueDate ? `Due by ${req.dueDate}` : 'Recently',
                                                             color,
-                                                            timestamp: new Date(req.due_date || '').getTime() || 0
+                                                            timestamp: new Date(req.dueDate || '').getTime() || 0
                                                         });
                                                     });
 
@@ -3708,28 +4055,29 @@ export default function BusinessCA({ mode }) {
                                                     practiceTasks.forEach(task => {
                                                         let actionText = '';
                                                         let color = '#64748B';
+                                                        const clientLabel = task.clientName || task.clientEmail || 'Client';
                                                         if (task.status === 'Completed') {
-                                                            actionText = `Task complete: "${task.title}" for ${task.client_name}`;
+                                                            actionText = `Task complete: "${task.title}" for ${clientLabel}`;
                                                             color = '#15803d';
                                                         } else if (task.status === 'In Progress') {
-                                                            actionText = `Working on: "${task.title}" for ${task.client_name}`;
+                                                            actionText = `Working on: "${task.title}" for ${clientLabel}`;
                                                             color = '#0284C7';
                                                         } else {
-                                                            actionText = `Operations task queued: "${task.title}" for ${task.client_name}`;
+                                                            actionText = `Operations task queued: "${task.title}" for ${clientLabel}`;
                                                             color = '#D97706';
                                                         }
                                                         activities.push({
                                                             text: actionText,
-                                                            time: task.due_date ? `Due ${task.due_date}` : 'Awaiting',
+                                                            time: task.dueDate ? `Due ${task.dueDate}` : 'Awaiting',
                                                             color,
-                                                            timestamp: new Date(task.due_date || '').getTime() || 0
+                                                            timestamp: new Date(task.dueDate || '').getTime() || 0
                                                         });
                                                     });
 
                                                     // 3. Gather activities from timesheets
                                                     practiceTimesheets.forEach(ts => {
                                                         activities.push({
-                                                            text: `Time logged: ${ts.duration || '00:00'} for ${ts.client_name} - ${ts.task_name}`,
+                                                            text: `Time logged: ${ts.duration || '00:00'} for ${ts.clientName || ts.client_name || 'Client'} - ${ts.taskName || ts.task_name || 'Session'}`,
                                                             time: ts.date || 'Today',
                                                             color: '#0284C7',
                                                             timestamp: new Date(ts.date || '').getTime() || 0
@@ -3766,10 +4114,10 @@ export default function BusinessCA({ mode }) {
                                             <button onClick={() => setShowAddClientModal(true)} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                                 <PlusCircle size={16} /> Add New Practice Client
                                             </button>
-                                            <button onClick={() => setShowAddRequestModal(true)} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                            <button onClick={openAddRequestModal} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                                 <HelpCircle size={16} /> Request Client Document
                                             </button>
-                                            <button onClick={() => setShowAddTaskModal(true)} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                            <button onClick={openAddTaskModal} style={{ width: '100%', padding: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', borderRadius: '10px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                                 <CheckSquare size={16} /> Create Operations Task
                                             </button>
                                         </div>
@@ -3990,7 +4338,7 @@ export default function BusinessCA({ mode }) {
                                             </button>
                                             <h2 style={{ fontSize: '16px', fontWeight: '850', color: '#0F172A', margin: 0 }}>🤝 Outbound Document Requests Ledger</h2>
                                         </div>
-                                        <button onClick={() => setShowAddRequestModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <button onClick={openAddRequestModal} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <PlusCircle size={16} /> Create Document Requisition
                                         </button>
                                     </div>
@@ -4016,16 +4364,19 @@ export default function BusinessCA({ mode }) {
                                                         gap: '10px'
                                                     }}
                                                 >
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                        <span style={{ fontSize: '12px', fontWeight: '800', color: '#64748B' }}>{req.clientName}</span>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                        <span style={{ fontSize: '12px', fontWeight: '800', color: '#64748B' }}>
+                                                            {req.clientName}{req.clientEmail ? ` (${req.clientEmail})` : ''}
+                                                        </span>
                                                         <span style={{
                                                             fontSize: '11px',
                                                             fontWeight: '800',
                                                             padding: '3px 8px',
                                                             borderRadius: '12px',
-                                                            backgroundColor: req.status === 'Approved' ? '#DCFCE7' : (req.status === 'Under Review' ? '#F3E8FF' : '#FEF3C7'),
-                                                            color: req.status === 'Approved' ? '#15803d' : (req.status === 'Under Review' ? '#6B21A8' : '#D97706'),
-                                                            border: `1px solid ${req.status === 'Approved' ? '#BBF7D0' : (req.status === 'Under Review' ? '#E9D5FF' : '#FDE047')}`
+                                                            whiteSpace: 'nowrap',
+                                                            backgroundColor: (req.status === 'Approved' || req.status === 'Completed') ? '#DCFCE7' : (req.status === 'Under Review' ? '#F3E8FF' : '#FEF3C7'),
+                                                            color: (req.status === 'Approved' || req.status === 'Completed') ? '#15803d' : (req.status === 'Under Review' ? '#6B21A8' : '#D97706'),
+                                                            border: `1px solid ${(req.status === 'Approved' || req.status === 'Completed') ? '#BBF7D0' : (req.status === 'Under Review' ? '#E9D5FF' : '#FDE047')}`
                                                         }}>{req.status}</span>
                                                     </div>
                                                     <h4 style={{ fontSize: '14px', fontWeight: '850', color: '#0F172A', margin: 0 }}>{req.title}</h4>
@@ -4053,7 +4404,7 @@ export default function BusinessCA({ mode }) {
 
                                                     {selectedRequestForReview.status === 'Awaiting Client' && (
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                                            <p style={{ fontSize: '12px', color: '#475569', lineHeight: '1.5', margin: 0 }}>This request has been sent to the taxpayer. You can simulate the taxpayer uploading the requested document.</p>
+                                                            <p style={{ fontSize: '12px', color: '#475569', lineHeight: '1.5', margin: 0 }}>This request has been sent to {selectedRequestForReview.clientEmail || selectedRequestForReview.clientName}. You can simulate the taxpayer uploading the requested document.</p>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => {
@@ -4061,8 +4412,8 @@ export default function BusinessCA({ mode }) {
                                                                     // Update local selection for visual sync
                                                                     setSelectedRequestForReview({
                                                                         ...selectedRequestForReview,
-                                                                        status: 'Under Review',
-                                                                        attachedFile: `simulated_upload_${selectedRequestForReview.docType.toLowerCase().replace(/\s+/g, '_')}_1234.pdf`
+                                                                        status: 'Completed',
+                                                                        attachedFile: `uploaded_${(selectedRequestForReview.docType || 'doc').toLowerCase().replace(/\s+/g, '_')}_1234.pdf`
                                                                     });
                                                                 }}
                                                                 style={{ padding: '10px 14px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '12.5px', fontWeight: '800', cursor: 'pointer' }}
@@ -4072,7 +4423,7 @@ export default function BusinessCA({ mode }) {
                                                         </div>
                                                     )}
 
-                                                    {selectedRequestForReview.status === 'Under Review' && (
+                                                    {(selectedRequestForReview.status === 'Under Review' || selectedRequestForReview.status === 'Completed') && (
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                                                             <div style={{ background: '#F3E8FF', border: '1px solid #E9D5FF', padding: '12px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                                 <span style={{ fontSize: '11px', color: '#6B21A8', fontWeight: '800' }}>SIMULATED ATTACHMENT</span>
@@ -4117,7 +4468,7 @@ export default function BusinessCA({ mode }) {
                                 <Motion.div key="tasks" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <h2 style={{ fontSize: '16px', fontWeight: '850', color: '#0F172A', margin: 0 }}>✅ Operational Compliance checklist</h2>
-                                        <button onClick={() => setShowAddTaskModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <button onClick={openAddTaskModal} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <Plus size={16} /> New Operations Task
                                         </button>
                                     </div>
@@ -4150,27 +4501,31 @@ export default function BusinessCA({ mode }) {
                                                             }}>{task.priority}</span>
                                                         </td>
                                                         <td style={{ padding: '16px 20px' }}>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => toggleTaskStatus(task.id)}
+                                                            <select
+                                                                value={['Pending', 'In Progress', 'Completed', 'Verified', 'Approved', 'Under Review', 'Uploaded'].includes(task.status) ? task.status : 'Pending'}
+                                                                onChange={(e) => updateTaskStatusMutation.mutate({ id: task.id, status: e.target.value })}
+                                                                aria-label={`Status for ${task.title}`}
                                                                 style={{
-                                                                    display: 'inline-flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '6px',
-                                                                    padding: '6px 12px',
+                                                                    padding: '6px 10px',
                                                                     borderRadius: '8px',
                                                                     border: '1.5px solid',
                                                                     borderColor: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#BBF7D0' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review') ? '#BFDBFE' : '#CBD5E1'),
-                                                                    background: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#F0FDF4' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review') ? '#EFF6FF' : 'transparent'),
+                                                                    background: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#F0FDF4' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review') ? '#EFF6FF' : '#FFFFFF'),
                                                                     color: (task.status === 'Completed' || task.status === 'Verified' || task.status === 'Approved') ? '#15803d' : ((task.status === 'In Progress' || task.status === 'Uploaded' || task.status === 'Under Review') ? '#1D4ED8' : '#475569'),
                                                                     fontWeight: '800',
                                                                     fontSize: '12px',
                                                                     cursor: 'pointer',
-                                                                    transition: 'all 0.2s'
+                                                                    outline: 'none',
+                                                                    whiteSpace: 'nowrap'
                                                                 }}
                                                             >
-                                                                {task.status === 'Completed' ? '✓ Completed' : (task.status === 'Approved' ? '✓ Approved' : (task.status === 'Verified' ? '✓ Verified' : (task.status === 'Uploaded' ? '📤 Uploaded' : (task.status === 'Under Review' ? '🔍 Under Review' : (task.status === 'In Progress' ? '⚡ In Progress' : '○ Pending')))))}
-                                                            </button>
+                                                                <option value="Pending">○ Pending</option>
+                                                                <option value="In Progress">⚡ In Progress</option>
+                                                                <option value="Completed">✓ Completed</option>
+                                                                {['Verified', 'Approved', 'Under Review', 'Uploaded'].includes(task.status) && (
+                                                                    <option value={task.status}>{task.status}</option>
+                                                                )}
+                                                            </select>
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -4200,9 +4555,15 @@ export default function BusinessCA({ mode }) {
                                                     </span>
                                                 )}
                                             </button>
-                                            <button onClick={() => setShowAddTeamMemberModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <Plus size={16} /> Add Team Member
-                                            </button>
+                                            {canManageTeam ? (
+                                                <button onClick={() => setShowAddTeamMemberModal(true)} style={{ padding: '8px 16px', background: '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                    <Plus size={16} /> Add Team Member
+                                                </button>
+                                            ) : (
+                                                <span style={{ fontSize: '12px', fontWeight: '800', color: '#475569', background: '#F1F5F9', border: '1px solid #E2E8F0', padding: '7px 12px', borderRadius: '8px' }}>
+                                                    🔒 Main Auditor Controls Team ({teamPermissions?.role || 'Consultant'})
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
 
@@ -4261,32 +4622,36 @@ export default function BusinessCA({ mode }) {
                                                                 }}>{member.status}</span>
                                                             </td>
                                                             <td style={{ padding: '16px 20px', textAlign: 'right' }}>
-                                                                <button
-                                                                    onClick={async () => {
-                                                                        if (await window.confirm(`Are you sure you want to remove ${member.name} from the practice team?`)) {
-                                                                            removeTeamMemberMutation.mutate(member.id);
-                                                                        }
-                                                                    }}
-                                                                    style={{
-                                                                        padding: '6px 12px',
-                                                                        background: 'transparent',
-                                                                        border: '1.5px solid #FEE2E2',
-                                                                        borderRadius: '8px',
-                                                                        color: '#EF4444',
-                                                                        fontWeight: '700',
-                                                                        fontSize: '12px',
-                                                                        cursor: 'pointer',
-                                                                        transition: 'all 0.2s'
-                                                                    }}
-                                                                    onMouseEnter={e => {
-                                                                        e.currentTarget.style.background = '#FEF2F2';
-                                                                    }}
-                                                                    onMouseLeave={e => {
-                                                                        e.currentTarget.style.background = 'transparent';
-                                                                    }}
-                                                                >
-                                                                    Remove
-                                                                </button>
+                                                                {canManageTeam ? (
+                                                                    <button
+                                                                        onClick={async () => {
+                                                                            if (await window.confirm(`Are you sure you want to remove ${member.name} from the practice team?`)) {
+                                                                                removeTeamMemberMutation.mutate(member.id);
+                                                                            }
+                                                                        }}
+                                                                        style={{
+                                                                            padding: '6px 12px',
+                                                                            background: 'transparent',
+                                                                            border: '1.5px solid #FEE2E2',
+                                                                            borderRadius: '8px',
+                                                                            color: '#EF4444',
+                                                                            fontWeight: '700',
+                                                                            fontSize: '12px',
+                                                                            cursor: 'pointer',
+                                                                            transition: 'all 0.2s'
+                                                                        }}
+                                                                        onMouseEnter={e => {
+                                                                            e.currentTarget.style.background = '#FEF2F2';
+                                                                        }}
+                                                                        onMouseLeave={e => {
+                                                                            e.currentTarget.style.background = 'transparent';
+                                                                        }}
+                                                                    >
+                                                                        Remove
+                                                                    </button>
+                                                                ) : (
+                                                                    <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#94A3B8' }}>View Only</span>
+                                                                )}
                                                             </td>
                                                         </tr>
                                                     );
@@ -5038,17 +5403,17 @@ export default function BusinessCA({ mode }) {
                                                             {gstShareStatus === 'Not Shared' && (
                                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                                                     <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                        🔑 GST Portal Credentials
+                                                                        🔐 Government & Compliance Portal Credentials
                                                                     </h3>
                                                                     <p style={{ fontSize: '13px', color: '#64748B', margin: 0, lineHeight: '1.5', fontWeight: '600' }}>
-                                                                        GST Portal credentials have not been provided by the Business Owner.
+                                                                        Portal credentials (GST, Income Tax, TRACES, MCA, EPFO) have not been provided by the Business Owner.
                                                                     </p>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => requestGstCredentialsMutation.mutate(selectedWorkpaperClientId)}
                                                                         style={{ padding: '10px 16px', background: '#1E3A8A', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '4px' }}
                                                                     >
-                                                                        🔑 Request GST Portal Credentials
+                                                                        🔑 Request Portal Credentials
                                                                     </button>
                                                                 </div>
                                                             )}
@@ -5057,7 +5422,7 @@ export default function BusinessCA({ mode }) {
                                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                                         <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                            🔑 GST Portal Credentials
+                                                                            🔐 Government & Compliance Portal Credentials
                                                                         </h3>
                                                                         <span style={{ fontSize: '12px', fontWeight: '800', color: '#D97706', background: '#FEF3C7', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                                             <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#D97706' }}></span>
@@ -5083,7 +5448,7 @@ export default function BusinessCA({ mode }) {
                                                                         }}
                                                                     >
                                                                         <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                            🔐 GST Portal Credentials
+                                                                            🔐 Government & Compliance Portal Credentials
                                                                         </h3>
                                                                         <span
                                                                             style={{
@@ -5108,7 +5473,7 @@ export default function BusinessCA({ mode }) {
                                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
                                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                                                                             <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: '650' }}>
-                                                                                Business Owner has securely shared their GST Portal credentials.
+                                                                                Business Owner has securely shared portal credentials.
                                                                             </span>
                                                                             <span style={{ fontSize: '12px', fontWeight: '800', color: '#16A34A', background: '#DCFCE7', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                                                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#16A34A' }}></span>
@@ -5294,7 +5659,7 @@ export default function BusinessCA({ mode }) {
                                                             {gstShareStatus === 'Revoked' && (
                                                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                                                     <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                        🔐 GST Portal Credentials
+                                                                        🔐 Government & Compliance Portal Credentials
                                                                     </h3>
                                                                     <span style={{ fontSize: '12px', fontWeight: '800', color: '#DC2626', background: '#FEE2E2', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', width: 'fit-content' }}>
                                                                         <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#DC2626' }}></span>
@@ -5385,7 +5750,7 @@ export default function BusinessCA({ mode }) {
                                                                     </tr>
                                                                 ) : (
                                                                     clientDocuments.map(doc => {
-                                                                        const fileUrl = doc.path.startsWith('/uploads/') ? `http://localhost:5173${doc.path}` : doc.path;
+                                                                        const fileUrl = resolveCaFileUrl(doc.path);
                                                                         return (
                                                                             <tr key={doc.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                                                 <td style={{ padding: '14px 16px', fontWeight: '750', color: '#0F172A' }}>{doc.name}</td>
@@ -5411,7 +5776,7 @@ export default function BusinessCA({ mode }) {
                                                                                 <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                                                                                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center' }}>
                                                                                         <button
-                                                                                            onClick={() => setPreviewFile({ url: fileUrl, name: doc.name })}
+                                                                                            onClick={() => { setPreviewError(false); setPreviewFile({ url: fileUrl, name: doc.name }); }}
                                                                                             style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer' }}
                                                                                             title="View Document"
                                                                                         >
@@ -5556,7 +5921,7 @@ export default function BusinessCA({ mode }) {
                                                                         <td style={{ padding: '12px 8px' }}>
                                                                             <button
                                                                                 type="button"
-                                                                                onClick={() => window.open(`http://localhost:5000/api/v1/ca/invoices/${inv.id}/pdf`, '_blank')}
+                                                                                onClick={() => window.open(`${getApiBaseUrl()}/ca/invoices/${inv.id}/pdf`, '_blank')}
                                                                                 style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }}
                                                                             >
                                                                                 <Download size={14} /> PDF
@@ -5646,20 +6011,54 @@ export default function BusinessCA({ mode }) {
                             )}
 
                             {/* 9. REPORTS TAB */}
-                            {activeSubTab === 'report' && (
+                            {(personalTab === 'reports' || activeSubTab === 'reports' || activeSubTab === 'report') && (
                                 <Motion.div key="reports" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TOTAL CLIENTS AUDITED</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#0F172A', marginTop: '4px' }}>{allPracticeClients.length}</div>
+                                        </div>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TASKS COMPLETED</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#15803d', marginTop: '4px' }}>
+                                                {practiceTasks.filter(t => t.status === 'Completed' || t.status === 'Approved' || t.status === 'Verified').length} / {practiceTasks.length}
+                                            </div>
+                                        </div>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>PENDING DOC REQUESTS</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#D97706', marginTop: '4px' }}>
+                                                {practiceRequests.filter(r => r.status === 'Awaiting Client').length}
+                                            </div>
+                                        </div>
+                                        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '14px', border: '1px solid #E2E8F0' }}>
+                                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>BILLED CONSULTING REVENUE</span>
+                                            <div style={{ fontSize: '24px', fontWeight: '900', color: '#0284C7', marginTop: '4px' }}>
+                                                {formatCurrency(proInvoices.reduce((sum, inv) => sum + (parseFloat(inv.total_amount) || 0), 0))}
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                                             <h3 style={{ fontSize: '14.5px', fontWeight: '850', color: '#0F172A', margin: 0 }}>📊 Filing Compliance &amp; Master Sheets</h3>
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setIsGeneratingReport(true);
                                                     setShowReportSuccess(false);
+                                                    const csvHeader = 'Client Taxpayer,Email,Regime,Est Income,Filing Status\n';
+                                                    const csvRows = allPracticeClients.map(c => `"${c.name || ''}","${c.email || ''}","${c.regime || 'New'}",${c.income || 0},"${c.status || 'Active'}"`).join('\n');
+                                                    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
+                                                    const url = URL.createObjectURL(blob);
+                                                    const link = document.createElement('a');
+                                                    link.href = url;
+                                                    link.download = `master_audit_compliance_${new Date().toISOString().split('T')[0]}.csv`;
+                                                    link.click();
+                                                    URL.revokeObjectURL(url);
                                                     setTimeout(() => {
                                                         setIsGeneratingReport(false);
                                                         setShowReportSuccess(true);
-                                                    }, 1500);
+                                                    }, 500);
                                                 }}
                                                 disabled={isGeneratingReport}
                                                 style={{
@@ -5769,10 +6168,18 @@ export default function BusinessCA({ mode }) {
                             )}
 
                             {/* 9. SENIOR CA TAB */}
-                            {(personalTab === 'senior_ca' || activeSubTab === 'senior_ca') && (
+                            {(personalTab === 'senior_ca' || activeSubTab === 'senior_ca' || activeSubTab === 'consult') && (() => {
+                                const seniorConsultants = teamMembers.filter(m => /senior|partner|lead|consultant|auditor/i.test(m.role || ''));
+                                const listedConsultants = seniorConsultants.length > 0 ? seniorConsultants : teamMembers;
+                                const openHighRiskCount = practiceTasks.filter(t => t.priority === 'High' && t.status !== 'Completed' && t.status !== 'Approved' && t.status !== 'Verified').length;
+                                const completedCount = practiceTasks.filter(t => t.status === 'Completed' || t.status === 'Approved' || t.status === 'Verified').length;
+                                const passPct = practiceTasks.length > 0 ? Math.round((completedCount / practiceTasks.length) * 100) : 100;
+                                const activeTargetEmail = consultTargetEmail || (listedConsultants[0]?.email || '');
+
+                                return (
                                 <Motion.div key="senior_ca" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                                     <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                                 <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#F0FDF4', color: '#15803d', border: '1px solid #BBF7D0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                                     <UserCheck size={24} />
@@ -5782,29 +6189,228 @@ export default function BusinessCA({ mode }) {
                                                     <p style={{ fontSize: '12.5px', color: '#64748B', margin: '2px 0 0 0', fontWeight: '500' }}>Senior Audit Leadership, Quality Review &amp; Executive Compliance Sign-off</p>
                                                 </div>
                                             </div>
-                                            <span style={{ fontSize: '11px', background: '#F0FDF4', color: '#15803d', padding: '4px 12px', borderRadius: '20px', fontWeight: '800', border: '1px solid #BBF7D0', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <CheckCircle2 size={12} /> Senior CA Active Clearance
-                                            </span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                <span style={{ fontSize: '11px', background: '#F0FDF4', color: '#15803d', padding: '4px 12px', borderRadius: '20px', fontWeight: '800', border: '1px solid #BBF7D0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                    <CheckCircle2 size={12} /> {listedConsultants.length} Senior Advisors Listed
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveSubTab('teams')}
+                                                    style={{ padding: '6px 12px', background: '#FFFFFF', color: '#004aad', border: '1px solid #BFDBFE', borderRadius: '8px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' }}
+                                                >
+                                                    Manage in Teams →
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
                                             <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>High Risk Audits</span>
-                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#0F172A' }}>0 Active</span>
-                                                <span style={{ fontSize: '11px', color: '#15803d', fontWeight: '600' }}>All clear &amp; verified</span>
+                                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>High Risk / Priority Tasks</span>
+                                                <span style={{ fontSize: '20px', fontWeight: '900', color: openHighRiskCount > 0 ? '#D97706' : '#0F172A' }}>{openHighRiskCount} Active</span>
+                                                <span style={{ fontSize: '11px', color: openHighRiskCount > 0 ? '#D97706' : '#15803d', fontWeight: '600' }}>
+                                                    {openHighRiskCount > 0 ? 'Pending senior review' : 'All clear & verified'}
+                                                </span>
                                             </div>
                                             <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                 <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Quality Sign-Offs</span>
-                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>100% Passed</span>
-                                                <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>Compliance standard met</span>
+                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>{passPct}% Completed</span>
+                                                <span style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>{completedCount} of {practiceTasks.length} compliance items signed</span>
                                             </div>
                                             <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                 <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Senior Consultant Desk</span>
-                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#004aad' }}>Ready</span>
-                                                <span style={{ fontSize: '11px', color: '#004aad', fontWeight: '600' }}>Live advisory session active</span>
+                                                <span style={{ fontSize: '20px', fontWeight: '900', color: '#004aad' }}>
+                                                    {listedConsultants.length > 0 ? `${listedConsultants.length} Available` : 'No Advisors Added'}
+                                                </span>
+                                                <span style={{ fontSize: '11px', color: '#004aad', fontWeight: '600' }}>
+                                                    {listedConsultants.length > 0 ? 'Synced directly from Teams roster' : 'Add a Senior Consultant in Teams'}
+                                                </span>
                                             </div>
                                         </div>
                                     </div>
+
+                                    {/* Senior CA / Consultants Directory & Consultation Escalation */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '24px', alignItems: 'start' }}>
+                                        {/* Left: Added Senior CAs Directory */}
+                                        <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                <h4 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0 }}>👨‍⚖️ Added Senior CAs &amp; Practice Consultants</h4>
+                                                <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748B' }}>{listedConsultants.length} member(s)</span>
+                                            </div>
+
+                                            {listedConsultants.length === 0 ? (
+                                                <div style={{ padding: '28px', textAlign: 'center', border: '1.5px dashed #E2E8F0', borderRadius: '12px', color: '#64748B', fontSize: '13px' }}>
+                                                    No Senior CA or Consultants added yet. Add a Senior Tax Consultant from the <strong>Teams</strong> tab to consult here.
+                                                </div>
+                                            ) : (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                                    {listedConsultants.map(member => {
+                                                        const initials = (member.name || member.email || 'CA').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+                                                        const isSelected = activeTargetEmail && member.email?.toLowerCase() === activeTargetEmail.toLowerCase();
+                                                        return (
+                                                            <div
+                                                                key={member.id}
+                                                                style={{
+                                                                    padding: '14px 16px',
+                                                                    borderRadius: '12px',
+                                                                    border: '1.5px solid',
+                                                                    borderColor: isSelected ? '#15803d' : '#E2E8F0',
+                                                                    background: isSelected ? '#F0FDF4' : '#F8FAFC',
+                                                                    display: 'flex',
+                                                                    justifyContent: 'space-between',
+                                                                    alignItems: 'center',
+                                                                    gap: '12px',
+                                                                    flexWrap: 'wrap'
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                                    <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#DCFCE7', color: '#15803d', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '900', fontSize: '13px', flexShrink: 0 }}>
+                                                                        {initials}
+                                                                    </div>
+                                                                    <div>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                                            <span style={{ fontSize: '14px', fontWeight: '850', color: '#0F172A' }}>{member.name}</span>
+                                                                            <span style={{ fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8' }}>
+                                                                                {member.role || 'Senior Consultant'}
+                                                                            </span>
+                                                                            <span style={{ fontSize: '10.5px', fontWeight: '800', padding: '2px 7px', borderRadius: '10px', background: '#DCFCE7', color: '#15803d' }}>
+                                                                                {member.status || 'Active'}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace', marginTop: '2px' }}>{member.email}</div>
+                                                                    </div>
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setConsultTargetEmail(member.email)}
+                                                                    style={{ padding: '7px 14px', borderRadius: '8px', background: isSelected ? '#15803d' : '#FFFFFF', color: isSelected ? '#FFFFFF' : '#15803d', border: '1px solid #15803d', fontSize: '12px', fontWeight: '800', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                                                >
+                                                                    {isSelected ? 'Selected ✓' : 'Consult'}
+                                                                </button>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Right: Send Consultation / Quality Review Request */}
+                                        <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                                            <h4 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0 }}>💬 Escalate / Consult Senior CA</h4>
+                                            <form
+                                                onSubmit={async (e) => {
+                                                    e.preventDefault();
+                                                    if (!activeTargetEmail || !consultSubject.trim()) {
+                                                        alert('Select a Senior CA and enter a consultation subject.');
+                                                        return;
+                                                    }
+                                                    const advisor = listedConsultants.find(m => m.email?.toLowerCase() === activeTargetEmail.toLowerCase());
+                                                    const fullMsg = `${consultClientName ? `[Client: ${consultClientName}] ` : ''}${consultSubject.trim()}${consultNotes.trim() ? ` — ${consultNotes.trim()}` : ''}`;
+                                                    try {
+                                                        await caService.sendConsultNotification({
+                                                            receiverId: advisor?.user_id || null,
+                                                            receiverEmail: activeTargetEmail,
+                                                            type: 'Consultation',
+                                                            title: `Senior CA Consult: ${consultSubject.trim()}`,
+                                                            message: fullMsg
+                                                        });
+                                                    } catch (err) {
+                                                        console.error('Consult dispatch warning:', err);
+                                                    }
+                                                    setConsultHistory(prev => [
+                                                        {
+                                                            id: Date.now(),
+                                                            advisorName: advisor?.name || activeTargetEmail,
+                                                            advisorEmail: activeTargetEmail,
+                                                            client: consultClientName || 'General Practice',
+                                                            subject: consultSubject.trim(),
+                                                            notes: consultNotes.trim(),
+                                                            sentAt: new Date().toLocaleTimeString()
+                                                        },
+                                                        ...prev
+                                                    ]);
+                                                    setConsultSubject('');
+                                                    setConsultNotes('');
+                                                }}
+                                                style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+                                            >
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>SENIOR CA / CONSULTANT</label>
+                                                    <select value={activeTargetEmail} onChange={e => setConsultTargetEmail(e.target.value)} style={{ padding: '9px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '700' }}>
+                                                        {listedConsultants.length === 0 && <option value="">No advisors in roster</option>}
+                                                        {listedConsultants.map(m => (
+                                                            <option key={m.id} value={m.email}>{m.name} ({m.role})</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>CLIENT CONTEXT</label>
+                                                    <select value={consultClientName} onChange={e => setConsultClientName(e.target.value)} style={{ padding: '9px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '700' }}>
+                                                        <option value="">General Advisory</option>
+                                                        {allPracticeClients.map(c => (
+                                                            <option key={c.id} value={c.name}>{c.name} ({c.email})</option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>REVIEW SUBJECT *</label>
+                                                    <input type="text" value={consultSubject} onChange={e => setConsultSubject(e.target.value)} required placeholder="e.g. Sign-off on Form 3CD Clause 44..." style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '600' }} />
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                                                    <label style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>ADVISORY QUERY / OBSERVATION</label>
+                                                    <textarea value={consultNotes} onChange={e => setConsultNotes(e.target.value)} placeholder="Describe audit query or variance requiring Senior CA sign-off..." style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '12.5px', fontWeight: '600', height: '75px', resize: 'none' }} />
+                                                </div>
+                                                <button
+                                                    type="submit"
+                                                    disabled={listedConsultants.length === 0}
+                                                    style={{ padding: '10px 16px', background: listedConsultants.length === 0 ? '#94A3B8' : '#15803d', color: '#FFFFFF', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '800', cursor: listedConsultants.length === 0 ? 'not-allowed' : 'pointer' }}
+                                                >
+                                                    Send Consultation Request
+                                                </button>
+                                            </form>
+
+                                            {consultHistory.length > 0 && (
+                                                <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                    <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B' }}>RECENT CONSULTATION REQUESTS</div>
+                                                    {consultHistory.slice(0, 4).map(item => (
+                                                        <div key={item.id} style={{ padding: '10px 12px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '8px', fontSize: '12px' }}>
+                                                            <div style={{ fontWeight: '800', color: '#14532D' }}>To: {item.advisorName} • {item.subject}</div>
+                                                            <div style={{ color: '#475569', marginTop: '2px' }}>{item.client} • Dispatched at {item.sentAt}</div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </Motion.div>
+                                );
+                            })()}
+
+                            {/* AUDIT ENGINE WORKFLOWS (Smart Vouching, Fixed Asset, Bank BRS) */}
+                            {personalTab === 'smart_vouching' && (
+                                <Motion.div key="smart_vouching" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                                    <SmartVouchingWorkspace
+                                        liveExpenses={liveExpenses}
+                                        scanResults={scanResults}
+                                        isScanning={isScanning}
+                                        onRunScan={() => scanMutation.mutate()}
+                                        formatCurrency={formatCurrency}
+                                    />
+                                </Motion.div>
+                            )}
+                            {personalTab === 'fixed_asset' && (
+                                <Motion.div key="fixed_asset" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                                    <FixedAssetWorkspace
+                                        allPracticeClients={allPracticeClients}
+                                        formatCurrency={formatCurrency}
+                                    />
+                                </Motion.div>
+                            )}
+                            {personalTab === 'bank_brs' && (
+                                <Motion.div key="bank_brs" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+                                    <BankBrsWorkspace
+                                        allPracticeClients={allPracticeClients}
+                                        formatCurrency={formatCurrency}
+                                    />
                                 </Motion.div>
                             )}
                         </AnimatePresence>
@@ -5817,12 +6423,43 @@ export default function BusinessCA({ mode }) {
                                 <h3 style={{ fontSize: '16px', fontWeight: '900', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>👤 Register New Taxpayer Client</h3>
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TAXPAYER FULL NAME</label>
-                                    <input type="text" value={newClientName} onChange={e => setNewClientName(e.target.value)} required placeholder="Aditya Birla, Rohan Sharma..." style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }} />
+                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>EMAIL ADDRESS (Business Owner Mail) *</label>
+                                    <input
+                                        type="email"
+                                        value={newClientEmail}
+                                        onChange={e => setNewClientEmail(e.target.value)}
+                                        required
+                                        placeholder="client@business.com"
+                                        style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }}
+                                    />
+                                    {clientLookupMatch?.found && (
+                                        <span style={{ fontSize: '11.5px', fontWeight: '750', color: '#15803d', background: '#F0FDF4', padding: '4px 10px', borderRadius: '6px', border: '1px solid #BBF7D0' }}>
+                                            ✓ Fetched registered taxpayer: {clientLookupMatch.name}
+                                        </span>
+                                    )}
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>EMAIL ADDRESS</label>
-                                    <input type="email" value={newClientEmail} onChange={e => setNewClientEmail(e.target.value)} required placeholder="client@name.com" style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }} />
+                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>TAXPAYER FULL NAME</label>
+                                    <input
+                                        type="text"
+                                        value={newClientName}
+                                        onChange={e => {
+                                            if (!clientLookupMatch?.found) setNewClientName(e.target.value);
+                                        }}
+                                        readOnly={Boolean(clientLookupMatch?.found)}
+                                        required
+                                        placeholder="Auto-fetched from registered account or enter manually..."
+                                        style={{
+                                            padding: '10px 14px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #CBD5E1',
+                                            fontSize: '13px',
+                                            fontWeight: '600',
+                                            outline: 'none',
+                                            background: clientLookupMatch?.found ? '#F8FAFC' : '#FFFFFF',
+                                            color: clientLookupMatch?.found ? '#0F172A' : '#0F172A'
+                                        }}
+                                    />
                                 </div>
 
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -5840,7 +6477,7 @@ export default function BusinessCA({ mode }) {
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddClientModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeClientModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Register Client</button>
                                 </div>
                             </form>
@@ -5854,11 +6491,43 @@ export default function BusinessCA({ mode }) {
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                     <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>SELECT CLIENT</label>
-                                    <select value={newRequestClient} onChange={e => setNewRequestClient(e.target.value)} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#475569', outline: 'none' }}>
+                                    <select
+                                        value={newRequestClient}
+                                        onChange={e => {
+                                            const val = e.target.value;
+                                            setNewRequestClient(val);
+                                            const matched = allPracticeClients.find(c => c.name === val);
+                                            if (matched?.email) {
+                                                setNewRequestClientEmail(matched.email);
+                                            } else if (val === '__custom__') {
+                                                setNewRequestClientEmail('');
+                                            }
+                                        }}
+                                        style={{ padding: '10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#475569', outline: 'none' }}
+                                    >
                                         {allPracticeClients.map(c => (
-                                            <option key={c.id} value={c.name}>{c.name}</option>
+                                            <option key={c.id} value={c.name}>{c.name}{c.email ? ` (${c.email})` : ''}</option>
                                         ))}
+                                        <option value="__custom__">+ Enter Client Email Manually</option>
                                     </select>
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                        <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>CLIENT / TAXPAYER EMAIL (Auto-fetched recipient) *</label>
+                                        {allPracticeClients.some(c => c.email && c.email.toLowerCase() === (newRequestClientEmail || '').toLowerCase()) && (
+                                            <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#15803d', background: '#F0FDF4', padding: '2px 8px', borderRadius: '10px', border: '1px solid #BBF7D0' }}>
+                                                ✓ Auto-fetched
+                                            </span>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="email"
+                                        value={newRequestClientEmail}
+                                        onChange={e => setNewRequestClientEmail(e.target.value)}
+                                        required
+                                        placeholder="e.g. client@business.com"
+                                        style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '600', outline: 'none' }}
+                                    />
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                     <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>REQUEST TITLE</label>
@@ -5914,7 +6583,7 @@ export default function BusinessCA({ mode }) {
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddRequestModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeRequestModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Issue Request</button>
                                 </div>
                             </form>
@@ -5928,14 +6597,35 @@ export default function BusinessCA({ mode }) {
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                     <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>SELECT CLIENT</label>
-                                    <select value={newTaskClient} onChange={e => setNewTaskClient(e.target.value)} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#475569', outline: 'none' }}>
+                                    <select
+                                        value={newTaskClient}
+                                        onChange={e => {
+                                            const val = e.target.value;
+                                            setNewTaskClient(val);
+                                            if (val === '__custom__') {
+                                                setNewTaskBusinessOwnerEmail('');
+                                            } else {
+                                                const matched = allPracticeClients.find(c => c.name === val);
+                                                setNewTaskBusinessOwnerEmail(matched?.email || '');
+                                            }
+                                        }}
+                                        style={{ padding: '10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', fontWeight: '700', color: '#475569', outline: 'none' }}
+                                    >
                                         {allPracticeClients.map(c => (
-                                            <option key={c.id} value={c.name}>{c.name}</option>
+                                            <option key={c.id} value={c.name}>{c.name}{c.email ? ` (${c.email})` : ''}</option>
                                         ))}
+                                        <option value="__custom__">+ Enter Client Email Below</option>
                                     </select>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>BUSINESS OWNER EMAIL (For sync & notification) *</label>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                        <label style={{ fontSize: '11.5px', fontWeight: '800', color: '#64748B' }}>BUSINESS OWNER EMAIL (Auto-fetched for sync) *</label>
+                                        {allPracticeClients.some(c => c.email && c.email.toLowerCase() === (newTaskBusinessOwnerEmail || '').toLowerCase()) && (
+                                            <span style={{ fontSize: '10.5px', fontWeight: '800', color: '#15803d', background: '#F0FDF4', padding: '2px 8px', borderRadius: '10px', border: '1px solid #BBF7D0' }}>
+                                                ✓ Auto-fetched
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="email"
                                         value={newTaskBusinessOwnerEmail}
@@ -5971,7 +6661,7 @@ export default function BusinessCA({ mode }) {
                                 </div>
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddTaskModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeTaskModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Assign Task</button>
                                 </div>
                             </form>
@@ -6015,7 +6705,7 @@ export default function BusinessCA({ mode }) {
                                 )}
 
                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
-                                    <button type="button" onClick={() => setShowAddTeamMemberModal(false)} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
+                                    <button type="button" onClick={closeTeamModal} style={{ padding: '10px 16px', background: 'transparent', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '12.5px', fontWeight: '850', color: '#64748B', cursor: 'pointer' }}>Cancel</button>
                                     <button type="submit" style={{ padding: '10px 18px', background: '#15803d', border: 'none', borderRadius: '8px', color: '#FFFFFF', fontSize: '12.5px', fontWeight: '850', cursor: 'pointer' }}>Send Invitation</button>
                                 </div>
                             </form>
@@ -6108,8 +6798,8 @@ export default function BusinessCA({ mode }) {
                                                     </div>
                                                 </div>
                                                 <div style={{ display: 'flex', gap: '8px' }}>
-                                                    <button onClick={() => setPreviewFile({ url: v.file_path, name: v.file_name })} style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', fontSize: '12px' }}>View</button>
-                                                    <a href={v.file_path} download={v.file_name} style={{ textDecoration: 'none', color: '#334155', fontWeight: '800', fontSize: '12px' }}>Download</a>
+                                                    <button onClick={() => { setPreviewError(false); setPreviewFile({ url: resolveCaFileUrl(v.file_path), name: v.file_name }); }} style={{ border: 'none', background: 'transparent', color: '#15803d', cursor: 'pointer', fontWeight: '800', fontSize: '12px' }}>View</button>
+                                                    <a href={resolveCaFileUrl(v.file_path)} download={v.file_name} style={{ textDecoration: 'none', color: '#334155', fontWeight: '800', fontSize: '12px' }}>Download</a>
                                                 </div>
                                             </div>
                                         ))
@@ -6123,15 +6813,28 @@ export default function BusinessCA({ mode }) {
                     {previewFile && (
                         <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '40px' }}>
                             <div style={{ background: '#FFFFFF', borderRadius: '16px', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                                <div style={{ padding: '16px 24px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div style={{ padding: '16px 24px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
                                     <h3 style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A', margin: 0 }}>Preview: {previewFile.name}</h3>
-                                    <button onClick={() => setPreviewFile(null)} style={{ border: 'none', background: 'transparent', color: '#64748B', cursor: 'pointer' }}><X size={24} /></button>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <a href={previewFile.url} target="_blank" rel="noopener noreferrer" download={previewFile.name} style={{ padding: '6px 12px', borderRadius: '8px', background: '#15803d', color: '#FFFFFF', fontSize: '12px', fontWeight: '800', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                            <Download size={14} /> Open / Download
+                                        </a>
+                                        <button onClick={() => { setPreviewFile(null); setPreviewError(false); }} style={{ border: 'none', background: 'transparent', color: '#64748B', cursor: 'pointer' }}><X size={24} /></button>
+                                    </div>
                                 </div>
-                                <div style={{ flex: 1, background: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    {previewFile.url.toLowerCase().endsWith('.pdf') ? (
-                                        <iframe src={previewFile.url} style={{ width: '100%', height: '100%', border: 'none' }} title="PDF Preview" />
+                                <div style={{ flex: 1, background: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+                                    {previewError ? (
+                                        <div style={{ background: '#FFFFFF', padding: '32px', borderRadius: '14px', textAlign: 'center', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+                                            <FileText size={36} style={{ color: '#64748B' }} />
+                                            <div style={{ fontSize: '15px', fontWeight: '850', color: '#0F172A' }}>{previewFile.name}</div>
+                                            <div style={{ fontSize: '12.5px', color: '#64748B', lineHeight: '1.5' }}>
+                                                Inline preview could not load for this file (legacy or non-stored attachment). Use Open / Download above or re-upload the document.
+                                            </div>
+                                        </div>
+                                    ) : previewFile.url.toLowerCase().includes('.pdf') ? (
+                                        <iframe src={previewFile.url} style={{ width: '100%', height: '100%', border: 'none', background: '#FFFFFF', borderRadius: '8px' }} title="PDF Preview" />
                                     ) : (
-                                        <img src={previewFile.url} alt="Preview" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                                        <img src={previewFile.url} alt={previewFile.name || 'Preview'} onError={() => setPreviewError(true)} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }} />
                                     )}
                                 </div>
                             </div>

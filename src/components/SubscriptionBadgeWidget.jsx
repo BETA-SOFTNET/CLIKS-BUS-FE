@@ -55,10 +55,14 @@ const normalizePlan = (rawPlan, idx = 0, defaultDays = 346) => {
     }
 
     // Determine normalized tier name
-    let tierTitle = 'GROWTH';
+    let tierTitle = 'FREE PLAN';
     const tierUpper = String(rawTier).toUpperCase();
-    if (tierUpper.includes('TRIAL')) {
-        tierTitle = 'TRIAL';
+    const isTrial = tierUpper.includes('TRIAL');
+    const isFree = tierUpper.includes('FREE');
+    if (isTrial) {
+        tierTitle = 'TRIAL PERIOD';
+    } else if (isFree) {
+        tierTitle = 'FREE PLAN';
     } else if (tierUpper.includes('GROWTH')) {
         tierTitle = 'GROWTH';
     } else if (tierUpper.includes('STARTER')) {
@@ -80,7 +84,7 @@ const normalizePlan = (rawPlan, idx = 0, defaultDays = 346) => {
     } else if (rawTier) {
         tierTitle = rawTier;
     } else if (idx === 0) {
-        tierTitle = 'GROWTH';
+        tierTitle = 'FREE PLAN';
     } else if (idx === 1) {
         tierTitle = 'SOLO';
     } else if (idx === 2) {
@@ -105,7 +109,9 @@ const normalizePlan = (rawPlan, idx = 0, defaultDays = 346) => {
         id: rawPlan?.id || `${moduleTitle.toLowerCase()}-${idx}`,
         moduleTitle,
         tierTitle,
-        days: isNaN(days) ? defaultDays : days,
+        isTrial,
+        isFree,
+        days: isFree ? 0 : (isNaN(days) ? defaultDays : days),
         iconType
     };
 };
@@ -113,14 +119,14 @@ const normalizePlan = (rawPlan, idx = 0, defaultDays = 346) => {
 /**
  * Circular Days Badge Component
  */
-const DaysCircleBadge = ({ days, size = 44, borderWidth = 2.5, numFontSize = '0.85rem', labelFontSize = '0.42rem' }) => (
+const DaysCircleBadge = ({ days, size = 44, borderWidth = 2.5, numFontSize = '0.85rem', labelFontSize = '0.42rem', label = 'DAYS', borderColor = '#F59E0B' }) => (
     <div
         style={{
             width: `${size}px`,
             height: `${size}px`,
             borderRadius: '9999px',
             backgroundColor: '#FFFFFF',
-            border: `${borderWidth}px solid #F59E0B`,
+            border: `${borderWidth}px solid ${borderColor}`,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -144,12 +150,13 @@ const DaysCircleBadge = ({ days, size = 44, borderWidth = 2.5, numFontSize = '0.
                 fontSize: labelFontSize,
                 fontWeight: '800',
                 color: '#0F172A',
-                letterSpacing: '0.05em',
+                letterSpacing: '0.02em',
                 lineHeight: 1,
-                marginTop: '1.5px'
+                marginTop: '1.5px',
+                textAlign: 'center'
             }}
         >
-            DAYS
+            {label}
         </span>
     </div>
 );
@@ -220,32 +227,37 @@ export const SubscriptionBadgeWidget = ({
     if (Array.isArray(rawPlans) && rawPlans.length > 0) {
         activePlans = rawPlans
             .filter(p => !isPldPlan(p))
-            .map((p, idx) => normalizePlan(p, idx, planDaysRemaining || 346));
+            .map((p, idx) => normalizePlan(p, idx, planDaysRemaining ?? 0));
     } else {
         // Fallback safely to user active subscriptions state (strictly scoped to auth profile)
         const subs = user?.active_subscriptions || {};
         const isFinProActive = Boolean(subs.fin_pro?.active === true && subs.fin_pro?.plan);
 
         // Plan 1: Books / Business
-        const rawTier = subs.business?.plan || selectedPlan || user?.tier || 'Growth Plan';
-        let tier1 = 'GROWTH';
+        const rawTier = subs.business?.plan || selectedPlan || user?.tier || 'Free Plan';
+        let tier1 = 'FREE PLAN';
         const upTier = String(rawTier).toUpperCase();
-        if (upTier.includes('TRIAL')) tier1 = 'TRIAL';
+        const isTrial = upTier.includes('TRIAL');
+        const isFree = upTier.includes('FREE');
+        if (isTrial) tier1 = 'TRIAL PERIOD';
+        else if (isFree) tier1 = 'FREE PLAN';
         else if (upTier.includes('STARTER')) tier1 = 'STARTER';
         else if (upTier.includes('GROWTH')) tier1 = 'GROWTH';
         else if (upTier.includes('ELITE')) tier1 = 'ELITE';
-        else if (rawTier && rawTier !== 'Free Plan') tier1 = upTier;
+        else if (rawTier) tier1 = upTier;
 
         const businessSub = subs.business || {};
         const businessExp = businessSub.expiryDate || businessSub.valid_until || businessSub.expiry_date;
-        const days1 = businessExp 
-            ? calculateDaysRemaining(businessExp) 
-            : (planDaysRemaining || 346);
+        const days1 = isFree
+            ? 0
+            : (businessExp ? calculateDaysRemaining(businessExp) : (planDaysRemaining ?? 0));
 
         activePlans.push({
             id: 'books',
             moduleTitle: 'BOOK',
             tierTitle: tier1,
+            isTrial,
+            isFree,
             days: days1,
             iconType: 'shield'
         });
@@ -261,7 +273,7 @@ export const SubscriptionBadgeWidget = ({
 
             const finSub = subs.fin_pro || subs.ca || {};
             const finExp = finSub.expiryDate || finSub.valid_until || finSub.expiry_date;
-            const days2 = finExp ? calculateDaysRemaining(finExp) : 346;
+            const days2 = finExp ? calculateDaysRemaining(finExp) : 0;
 
             activePlans.push({
                 id: 'finpro',
@@ -284,8 +296,10 @@ export const SubscriptionBadgeWidget = ({
         displayPlans.push({
             id: 'books-default',
             moduleTitle: 'BOOK',
-            tierTitle: 'GROWTH',
-            days: planDaysRemaining || 346,
+            tierTitle: 'FREE PLAN',
+            isFree: true,
+            isTrial: false,
+            days: planDaysRemaining ?? 0,
             iconType: 'shield'
         });
     }
@@ -316,9 +330,12 @@ export const SubscriptionBadgeWidget = ({
             {/* CASE 1: Single Plan */}
             {planCount === 1 && (() => {
                 const plan = displayPlans[0];
+                const isTrial = Boolean(plan.isTrial || String(plan.tierTitle || '').toUpperCase().includes('TRIAL'));
+                const isFree = Boolean(plan.isFree || String(plan.tierTitle || '').toUpperCase().includes('FREE'));
                 return (
                     <div
                         className="sidebar-single-plan-card"
+                        title={isTrial ? `${plan.days} Trial Period Days Remaining` : undefined}
                         style={{
                             width: '100%',
                             backgroundColor: '#0F172A',
@@ -364,9 +381,9 @@ export const SubscriptionBadgeWidget = ({
                             <span
                                 className="sidebar-plan-tier-title"
                                 style={{
-                                    fontSize: '0.82rem',
+                                    fontSize: isTrial ? '0.72rem' : '0.82rem',
                                     fontWeight: '800',
-                                    color: '#F59E0B',
+                                    color: isFree ? '#94A3B8' : '#F59E0B',
                                     letterSpacing: '0.03em',
                                     lineHeight: 1.15,
                                     marginTop: '3px',
@@ -377,14 +394,16 @@ export const SubscriptionBadgeWidget = ({
                             </span>
                         </div>
 
-                        {/* Right: White circle with gold border containing bold remaining days and DAYS */}
+                        {/* Right: White circle displaying trial period days or subscription days */}
                         <div className="sidebar-days-circle-wrapper">
                             <DaysCircleBadge
-                                days={plan.days}
-                                size={44}
+                                days={isFree ? 0 : plan.days}
+                                size={isTrial ? 46 : 44}
                                 borderWidth={2.5}
+                                borderColor={isFree ? '#94A3B8' : '#F59E0B'}
                                 numFontSize="0.88rem"
-                                labelFontSize="0.42rem"
+                                labelFontSize={isTrial ? '0.35rem' : '0.42rem'}
+                                label={isTrial ? 'TRIAL DAYS' : (isFree ? 'FREE' : 'DAYS')}
                             />
                         </div>
                     </div>
@@ -396,12 +415,18 @@ export const SubscriptionBadgeWidget = ({
                 <div className="w-full bg-[#0b1329] border border-gray-800/80 rounded-2xl p-2.5 shadow-md">
                     <div className="grid grid-cols-2 gap-2">
                         {displayPlans.slice(0, 2).map((plan, idx) => {
-                            const daysLeft = plan.days_left ?? plan.daysLeft ?? plan.days ?? 358;
+                            const rawTier = plan.tierTitle || plan.tier || plan.plan || (idx === 0 ? 'FREE PLAN' : 'SOLO');
+                            const upperTier = String(rawTier).toUpperCase();
+                            const isTrial = Boolean(plan.isTrial || upperTier.includes('TRIAL'));
+                            const isFree = Boolean(plan.isFree || upperTier.includes('FREE'));
+                            const daysLeft = isFree ? 0 : (plan.days_left ?? plan.daysLeft ?? plan.days ?? 0);
                             const rawMod = String(plan.moduleTitle || plan.module || plan.name || (idx === 0 ? 'BOOK' : 'FIN-PRO')).toUpperCase();
                             const moduleName = rawMod.includes('FIN') ? 'FIN-PRO' : (rawMod.includes('BOOK') ? 'BOOK' : rawMod);
-                            const sanitizeTierLabel = (rawTier) => {
-                                if (!rawTier) return '';
-                                const val = String(rawTier).trim().toUpperCase();
+                            const sanitizeTierLabel = (valIn) => {
+                                if (!valIn) return 'FREE PLAN';
+                                const val = String(valIn).trim().toUpperCase();
+                                if (val.includes('TRIAL')) return 'TRIAL PERIOD';
+                                if (val.includes('FREE')) return 'FREE PLAN';
                                 if (val.includes('ELITE')) return 'ELITE';
                                 if (val.includes('SOLO')) return 'SOLO';
                                 if (val.includes('STARTER')) return 'STARTER';
@@ -410,20 +435,21 @@ export const SubscriptionBadgeWidget = ({
                                 if (val.includes('BASIC')) return 'BASIC';
                                 return val.replace(/^(FIN-PRO|BOOK|PLD)\s+/i, '').split(' ')[0];
                             };
-                            const tierName = sanitizeTierLabel(plan.tierTitle || plan.tier || plan.plan || (idx === 0 ? 'ELITE' : 'SOLO'));
+                            const tierName = sanitizeTierLabel(rawTier);
 
                             return (
                                 <div
                                     key={plan.id || idx}
+                                    title={isTrial ? `${daysLeft} Trial Period Days Remaining` : undefined}
                                     className="flex items-center gap-1.5 bg-[#101b38] border border-black/60 rounded-xl px-2 py-1.5 min-w-0"
                                 >
                                     {/* Circular Day Badge */}
-                                    <div className="w-8 h-8 min-w-[32px] shrink-0 rounded-full bg-white border-2 border-[#f59e0b] flex flex-col items-center justify-center leading-none shadow-xs">
+                                    <div className={`w-8 h-8 min-w-[32px] shrink-0 rounded-full bg-white border-2 ${isFree ? 'border-slate-400' : 'border-[#f59e0b]'} flex flex-col items-center justify-center leading-none shadow-xs`}>
                                         <span className="text-[10px] font-black text-[#0b1329] tracking-tight leading-none">
                                             {daysLeft}
                                         </span>
-                                        <span className="text-[6px] font-extrabold text-[#0b1329] tracking-tighter uppercase leading-none mt-0.5">
-                                            DAYS
+                                        <span className="text-[5px] font-extrabold text-[#0b1329] tracking-tighter uppercase leading-none mt-0.5">
+                                            {isTrial ? 'TRIAL' : (isFree ? 'FREE' : 'DAYS')}
                                         </span>
                                     </div>
 
@@ -432,7 +458,7 @@ export const SubscriptionBadgeWidget = ({
                                         <span className="text-[11px] font-black text-white uppercase tracking-tight whitespace-nowrap leading-tight">
                                             {moduleName}
                                         </span>
-                                        <span className="text-[10px] font-black text-[#f59e0b] uppercase tracking-wide whitespace-nowrap leading-tight">
+                                        <span className={`text-[9px] font-black ${isFree ? 'text-slate-300' : 'text-[#f59e0b]'} uppercase tracking-wide whitespace-nowrap leading-tight truncate`}>
                                             {tierName}
                                         </span>
                                     </div>

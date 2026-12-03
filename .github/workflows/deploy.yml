@@ -1,4 +1,4 @@
-name: Build and Deploy CLIKS Business FE
+name: Deploy to Production (Coolify)
 
 on:
   push:
@@ -7,70 +7,109 @@ on:
 
   workflow_dispatch:
 
-env:
-  IMAGE_NAME: ghcr.io/betasoftnet-png/cliks-business-fe
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  # 1. Optional Slack message telling approvers a deploy is waiting
+  notify-approvers:
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      packages: write
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Notify approvers
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SLACK_WEBHOOK_URL not set, skipping (GitHub still notifies the reviewers)"
+            exit 0
+          fi
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          curl -sS -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\"Production deploy awaiting approval\nRepo: ${GITHUB_REPOSITORY}\nCommit: ${GITHUB_SHA::7} by ${GITHUB_ACTOR}\nReview: ${RUN_URL}\"}" \
+            "$SLACK_WEBHOOK_URL"
 
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+  # 2. The 'production' environment pauses here until a required reviewer approves
+  deploy:
+    needs: notify-approvers
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://cliksbusiness.com
+    steps:
+      - name: Trigger Coolify deployment
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL_PROD }}
+          COOLIFY_UUID: ${{ secrets.COOLIFY_UUID_PROD }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN_PROD }}
+        run: |
+          set -e
+          : "${COOLIFY_URL:?COOLIFY_URL secret is empty}"
+          : "${COOLIFY_UUID:?COOLIFY_UUID secret is empty}"
+          : "${COOLIFY_TOKEN:?COOLIFY_TOKEN secret is empty}"
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.IMAGE_NAME }}:latest
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          build-args: |
-            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
-            VITE_CALCULATOR_API_BASE_URL=${{ secrets.VITE_CALCULATOR_API_BASE_URL }}
-            VITE_CONTACT_API_BASE_URL=${{ secrets.VITE_CONTACT_API_BASE_URL }}
-            VITE_CALENDAR_API_BASE_URL=${{ secrets.VITE_CALENDAR_API_BASE_URL }}
-            VITE_NOTES_API_BASE_URL=${{ secrets.VITE_NOTES_API_BASE_URL }}
-            VITE_OPEN_METEO_API=${{ secrets.VITE_OPEN_METEO_API }}
-            VITE_BIGDATA_CLOUD_API=${{ secrets.VITE_BIGDATA_CLOUD_API }}
-            VITE_API_SUB_BASE_URL=${{ secrets.VITE_API_SUB_BASE_URL }}
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          UUID=$(printf '%s' "$COOLIFY_UUID" | tr -d '[:space:]')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
 
-      - name: Deploy to server
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: 204.168.244.118
-          username: root
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: 22
-          timeout: 30s
-          command_timeout: 10m
-          script: |
-            set -e
+          # force=true rebuilds without cache so production never reuses old layers
+          http_code=$(curl -sS -o resp.json -w "%{http_code}" -X POST \
+            "$URL/api/v1/deploy?uuid=$UUID&force=true" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/json")
 
-            cd /var/www/CLIKS-BUS-FE
+          echo "HTTP $http_code"
+          cat resp.json; echo
+          [ "$http_code" = "200" ] || exit 1
 
-            echo "Logging in to GHCR..."
-            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u betasoftnet-png --password-stdin
+          dep=$(jq -r '.deployments[0].deployment_uuid' resp.json)
+          [ -n "$dep" ] && [ "$dep" != "null" ] || { echo "No deployment UUID returned"; exit 1; }
+          echo "DEPLOYMENT_UUID=$dep" >> "$GITHUB_ENV"
 
-            echo "Pulling latest Docker image..."
-            docker compose pull
+      - name: Wait for deployment to finish
+        env:
+          COOLIFY_URL: ${{ secrets.COOLIFY_URL_PROD }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN_PROD }}
+        run: |
+          URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
 
-            echo "Starting Docker container..."
-            docker compose up -d --force-recreate
+          for i in $(seq 1 90); do
+            status=$(curl -sS "$URL/api/v1/deployments/$DEPLOYMENT_UUID" \
+              -H "Authorization: Bearer $TOKEN" | jq -r '.status // .message')
+            echo "Status: $status"
+            case "$status" in
+              finished) echo "Deployed successfully"; exit 0 ;;
+              failed|cancelled*) echo "Deployment failed"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Timed out waiting for deployment"
+          exit 1
 
-            echo "Checking container..."
-            docker ps --filter name=cliks-business-fe
+      - name: Health check
+        run: |
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://cliksbusiness.com || true)
+            echo "HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "Health check failed"
+          exit 1
 
-            echo "Deployment completed successfully."
+  # 3. Tell the team how it ended
+  notify-result:
+    needs: deploy
+    if: always() && needs.deploy.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send result
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RESULT: ${{ needs.deploy.result }}
+        run: |
+          [ -z "$SLACK_WEBHOOK_URL" ] && exit 0
+          curl -sS -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\"Production deploy ${RESULT} for ${GITHUB_REPOSITORY} (${GITHUB_SHA::7})\"}" \
+            "$SLACK_WEBHOOK_URL"

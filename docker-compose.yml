@@ -1,7 +1,13 @@
+# services:
+#   cliks-business-fe:
+#     image: ghcr.io/betasoftnet-png/cliks-business-fe:latest
+#     container_name: cliks-business-fe
+#     restart: unless-stopped
+#     ports:
+#       - "127.0.0.1:3101:80"
+
 services:
   cliks-business-fe:
-    image: ghcr.io/betasoftnet-png/cliks-business-fe:latest
-    container_name: cliks-business-fe
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:3101:80"
+    build:
+      context: .
+      dockerfile: Dockerfile

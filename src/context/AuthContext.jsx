@@ -216,7 +216,7 @@ export const AuthProvider = ({ children }) => {
         return null;
     });
     const [loading, setLoading] = useState(!!token && !user);
-    const [planDaysRemaining, setPlanDaysRemaining] = useState(342);
+    const [planDaysRemaining, setPlanDaysRemaining] = useState(0);
     const queryClient = useQueryClient();
     const userRef = React.useRef(user);
     useEffect(() => {
@@ -699,26 +699,75 @@ export const AuthProvider = ({ children }) => {
     }, [logout, token]);
 
     useEffect(() => {
-        if (user) {
-            let remaining;
-            const businessSub = user.active_subscriptions?.business;
-            const businessExp = businessSub?.expiryDate || businessSub?.valid_until;
-            if (businessExp) {
-                remaining = calculateDaysRemaining(businessExp);
-            } else if (user.subscription_days_remaining !== undefined && user.subscription_days_remaining !== null) {
-                remaining = user.subscription_days_remaining;
-            } else if (user.created_at) {
-                const totalDays = getPlanDuration(user.tier || 'Elite Suite');
-                const start = new Date(user.created_at);
-                const now = new Date();
-                const diffTime = now.getTime() - start.getTime();
-                const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-                remaining = Math.max(0, totalDays - diffDays);
-            } else {
-                remaining = 15;
-            }
-            
-            setPlanDaysRemaining(remaining);
+        if (!user) {
+            setPlanDaysRemaining(0);
+            return;
+        }
+
+        let remaining;
+        const businessSub = user.active_subscriptions?.business;
+        const activePlan = businessSub?.plan || user.tier || 'Free Plan';
+        const isTrial = String(activePlan).toLowerCase().includes('trial');
+        const businessExp = businessSub?.expiryDate || businessSub?.valid_until;
+
+        if (activePlan === 'Free Plan') {
+            remaining = 0;
+        } else if (businessExp) {
+            remaining = calculateDaysRemaining(businessExp);
+        } else if (user.subscription_days_remaining !== undefined && user.subscription_days_remaining !== null) {
+            remaining = Math.max(0, Number(user.subscription_days_remaining) || 0);
+        } else if (user.created_at) {
+            const totalDays = getPlanDuration(activePlan);
+            const start = new Date(user.created_at);
+            const diffDays = Math.floor((Date.now() - start.getTime()) / (1000 * 60 * 60 * 24));
+            remaining = Math.max(0, totalDays - diffDays);
+        } else {
+            remaining = 0;
+        }
+
+        setPlanDaysRemaining(remaining);
+
+        // If an active trial hits 0 days remaining, immediately enforce Free Plan transition
+        if (isTrial && remaining <= 0) {
+            const downgradeLocal = () => {
+                setUser(prev => {
+                    if (!prev || !String(prev.tier || '').toLowerCase().includes('trial')) return prev;
+                    const prevSubs = prev.active_subscriptions || {};
+                    return {
+                        ...prev,
+                        tier: 'Free Plan',
+                        subscription_days_remaining: 0,
+                        days_remaining: 0,
+                        trial_used: true,
+                        trial_expired: true,
+                        active_subscriptions: {
+                            ...prevSubs,
+                            business: {
+                                ...(prevSubs.business || {}),
+                                active: true,
+                                plan: 'Free Plan',
+                                duration_days: 0,
+                                expiryDate: null,
+                                valid_until: null,
+                                trial_used: true,
+                                trial_expired: true
+                            }
+                        }
+                    };
+                });
+            };
+
+            profileService.getProfile()
+                .then((res) => {
+                    const freshUser = res?.data || res;
+                    if (freshUser && freshUser.tier) {
+                        setUser(prev => ({ ...prev, ...freshUser }));
+                        setPlanDaysRemaining(freshUser.days_remaining ?? freshUser.subscription_days_remaining ?? 0);
+                    } else {
+                        downgradeLocal();
+                    }
+                })
+                .catch(downgradeLocal);
         }
     }, [user]);
 
@@ -809,6 +858,17 @@ export const AuthProvider = ({ children }) => {
     const hasFeature = React.useCallback((featureId) => {
         return isFeatureAllowed(user?.tier || 'Free Plan', featureId);
     }, [user?.tier]);
+
+    const startTrial = async () => {
+        const res = await profileService.startTrial();
+        const updatedUser = res?.data || res;
+        if (updatedUser && updatedUser.tier) {
+            setUser(prev => ({ ...prev, ...updatedUser }));
+            const rem = updatedUser.days_remaining ?? updatedUser.subscription_days_remaining ?? 15;
+            setPlanDaysRemaining(rem);
+        }
+        return updatedUser;
+    };
 
     const ssoLogin = async (bnxToken, appType = null) => {
         let accessToken = bnxToken;
@@ -1030,9 +1090,10 @@ export const AuthProvider = ({ children }) => {
         mockLogin,
         logout,
         isAuthenticated: !!token,
-        selectedPlan: user?.tier || 'Elite Suite',
+        selectedPlan: user?.tier || 'Free Plan',
         planDaysRemaining,
         changePlan,
+        startTrial,
         hasFeature
     };
 

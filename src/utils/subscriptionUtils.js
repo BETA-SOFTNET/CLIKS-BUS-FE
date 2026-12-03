@@ -3,6 +3,47 @@
  * Defines the features unlocked by each subscription plan.
  */
 
+const ELITE_ALL_FEATURES = [
+    'accounting-basic',
+    'billing',
+    'pos-basic',
+    'escrow-basic',
+    'cloud-storage-1gb',
+    'custom-chart-of-accounts',
+    'accounting',
+    'gst-filings',
+    'payroll-attendance',
+    'email-support',
+    'delivery-challan',
+    'loyalty-points',
+    'audit-center',
+    'multi-branch',
+    'automated-payroll',
+    'automated-reminders',
+    'bank-reconciliation',
+    'balance-sheet',
+    'request-stock',
+    'price-lists',
+    'multi-warehouse',
+    'api-webhooks',
+    'fin-pro-export',
+    'priority-support',
+    'dashboard-customization',
+    'voucher-audit-history',
+    'late-fees',
+    'external-franchise',
+    'white-label-invoice',
+    'full-white-label',
+    'unlimited-white-label',
+    'vendor-portal',
+    'multi-currency-landed-cost',
+    'custom-kiosk-mode',
+    'weigh-scale-sync',
+    'mobile-barcode-scan',
+    'dedicated-manager',
+    'vip-phone-support'
+];
+
 export const PLAN_FEATURES = {
     // Business Category Tiers
     'Free Plan': [],
@@ -14,16 +55,7 @@ export const PLAN_FEATURES = {
         'cloud-storage-1gb',
         'custom-chart-of-accounts'
     ],
-    'Trial Plan': [
-        'accounting',
-        'gst-filings',
-        'payroll-attendance',
-        'email-support',
-        'multi-warehouse',
-        'api-webhooks',
-        'fin-pro-export',
-        'priority-support'
-    ],
+    'Trial Plan': ELITE_ALL_FEATURES,
     'Starter Plan': [
         'accounting',
         'gst-filings',
@@ -71,40 +103,7 @@ export const PLAN_FEATURES = {
         'external-franchise',
         'white-label-invoice'
     ],
-    'Elite Suite': [
-        'accounting',
-        'gst-filings',
-        'payroll-attendance',
-        'email-support',
-        'delivery-challan',
-        'loyalty-points',
-        'audit-center',
-        'multi-branch',
-        'automated-payroll',
-        'automated-reminders',
-        'bank-reconciliation',
-        'balance-sheet',
-        'request-stock',
-        'price-lists',
-        'multi-warehouse',
-        'api-webhooks',
-        'fin-pro-export',
-        'priority-support',
-        'dashboard-customization',
-        'voucher-audit-history',
-        'late-fees',
-        'external-franchise',
-        'white-label-invoice',
-        'full-white-label',
-        'unlimited-white-label',
-        'vendor-portal',
-        'multi-currency-landed-cost',
-        'custom-kiosk-mode',
-        'weigh-scale-sync',
-        'mobile-barcode-scan',
-        'dedicated-manager',
-        'vip-phone-support'
-    ],
+    'Elite Suite': ELITE_ALL_FEATURES,
 
     // FIN-PRO (CA) Category Tiers
     'Fin-Pro Solo': [
@@ -166,6 +165,50 @@ export const PLAN_FEATURES = {
 /**
  * Plan numeric limits & feature flags mapping
  */
+const ELITE_ALL_LIMITS = {
+    websiteUsers: 20, // Sub ID's Roles: 20 ID's
+    branches: 15, // Internal Showrooms / Godowns: 15 Branches
+    externalBranches: 10, // External Franchise / Partner Branches: Up to 10 External
+    warehouses: 10, // Godown / Warehouse Mapping: 10 Godowns
+    invoicesPerYear: 100000,
+    billsExpensesPerYear: 100000,
+    products: Infinity, // Active Stock SKUs: Unlimited
+    customers: 25000, // Customer CRM Directory: 25,000 Customers
+    vendors: Infinity,
+    staff: 100, // HR & Employees Database: Elite (100 Staff)
+    cloudStorageGB: 50,
+    autoBackup: 'Daily',
+    eInvoicingDaily: 30, // 900/month
+    eWayBillsDaily: 10, // 300/month
+    gstinValidationDaily: 5,
+    marketingPerDay: 40,
+    reportsSales: 8,
+    reportsPurchase: 6,
+    reportsStock: 6,
+    reportsCRM: 5,
+    reportsFinance: 17,
+    voucherScans: 200,
+    multiSeriesPrefixes: Infinity, // Unlimited Custom Series
+    voucherAuditDaily: 15, // 15 limit/day
+    posCounters: 15,
+    kioskMode: 'Customizable Kiosk Mode',
+    thermalLayouts: 'Custom Layouts + Logo',
+    segregationGoals: Infinity, // Unlimited
+    splitwiseSplits: Infinity, // Unlimited
+    automatedRemindersDaily: 40,
+    inventory: 'Full Batch/Expiry/Serial',
+    eInvoiceEWayBill: 'Up to 30 e-Inv / 10 E-Way per day',
+    apiWebhooks: true,
+    whiteLabelInvoices: true,
+    fullWhiteLabel: true,
+    lateFees: true,
+    vendorPortal: true,
+    multiCurrencyLandedCost: true,
+    dataExport: 'Full GSTR + JSON Export',
+    mobileApp: true,
+    support: 'Dedicated Manager & VIP 24/7 Phone Support'
+};
+
 export const PLAN_LIMITS = {
     'Free Plan': {
         websiteUsers: 1,
@@ -210,23 +253,7 @@ export const PLAN_LIMITS = {
         mobileApp: true,
         support: 'Standard Email Support'
     },
-    'Trial Plan': {
-        websiteUsers: 10,
-        warehouses: 5,
-        invoicesPerYear: 10000,
-        billsExpensesPerYear: 10000,
-        products: 10000,
-        customers: 5000,
-        vendors: 2000,
-        staff: 50,
-        inventory: 'Advanced',
-        eInvoiceEWayBill: 'Full',
-        apiWebhooks: true,
-        whiteLabelInvoices: true,
-        dataExport: 'Advanced',
-        mobileApp: true,
-        support: 'VIP 24/7 Email Chat'
-    },
+    'Trial Plan': ELITE_ALL_LIMITS,
     'Starter Plan': {
         websiteUsers: 2, // Sub ID's Roles: 2 ID's
         branches: 1,
@@ -336,49 +363,7 @@ export const PLAN_LIMITS = {
         mobileApp: true,
         support: 'Priority Email & 24/7 Chat Support'
     },
-    'Elite Suite': {
-        websiteUsers: 20, // Sub ID's Roles: 20 ID's
-        branches: 15, // Internal Showrooms / Godowns: 15 Branches
-        externalBranches: 10, // External Franchise / Partner Branches: Up to 10 External
-        warehouses: 10, // Godown / Warehouse Mapping: 10 Godowns
-        invoicesPerYear: 100000,
-        billsExpensesPerYear: 100000,
-        products: Infinity, // Active Stock SKUs: Unlimited
-        customers: 25000, // Customer CRM Directory: 25,000 Customers
-        vendors: Infinity,
-        staff: 100, // HR & Employees Database: Elite (100 Staff)
-        cloudStorageGB: 50,
-        autoBackup: 'Daily',
-        eInvoicingDaily: 30, // 900/month
-        eWayBillsDaily: 10, // 300/month
-        gstinValidationDaily: 5,
-        marketingPerDay: 40,
-        reportsSales: 8,
-        reportsPurchase: 6,
-        reportsStock: 6,
-        reportsCRM: 5,
-        reportsFinance: 17,
-        voucherScans: 200,
-        multiSeriesPrefixes: Infinity, // Unlimited Custom Series
-        voucherAuditDaily: 15, // 15 limit/day
-        posCounters: 15,
-        kioskMode: 'Customizable Kiosk Mode',
-        thermalLayouts: 'Custom Layouts + Logo',
-        segregationGoals: Infinity, // Unlimited
-        splitwiseSplits: Infinity, // Unlimited
-        automatedRemindersDaily: 40,
-        inventory: 'Full Batch/Expiry/Serial',
-        eInvoiceEWayBill: 'Up to 30 e-Inv / 10 E-Way per day',
-        apiWebhooks: true,
-        whiteLabelInvoices: true,
-        fullWhiteLabel: true,
-        lateFees: true,
-        vendorPortal: true,
-        multiCurrencyLandedCost: true,
-        dataExport: 'Full GSTR + JSON Export',
-        mobileApp: true,
-        support: 'Dedicated Manager & VIP 24/7 Phone Support'
-    }
+    'Elite Suite': ELITE_ALL_LIMITS
 };
 
 export const PLAN_RANKS = {
@@ -392,8 +377,9 @@ export const PLAN_RANKS = {
     'Standard Plan': 1.5,
     'Standard': 1.5,
     'Tier 3: Standard': 1.5,
-    'Trial Plan': 2,
-    'Trial': 2,
+    'Trial Plan': 3,
+    'Trial': 3,
+    'Trial Period': 3,
     'Growth Plan': 2,
     'Growth': 2,
     'Tier 4: Growth': 2,
@@ -471,7 +457,7 @@ export const getPlanRank = (planName) => {
     if (!planName) return 0;
     if (PLAN_RANKS[planName] !== undefined) return PLAN_RANKS[planName];
     const norm = String(planName).trim().toLowerCase();
-    if (norm.includes('elite') || norm.includes('founder')) return 3;
+    if (norm.includes('trial') || norm.includes('elite') || norm.includes('founder')) return 3;
     if (norm.includes('growth') || norm.includes('firm') || norm.includes('pro investor')) return 2;
     if (norm.includes('standard')) return 1.5;
     if (norm.includes('starter') || norm.includes('solo') || norm.includes('basic investor') || norm.includes('monthly innovator')) return 1;
@@ -535,9 +521,9 @@ export const calculateDaysRemaining = (expiryDate) => {
  * @param {string} planName 
  * @returns {number} duration in days
  */
-export const getPlanDuration = (planName) => {
-    if (!planName) return 15;
-    if (String(planName).toLowerCase().includes('trial')) return 15;
+export const getPlanDuration = (planName, trialDays = 15) => {
+    if (!planName || planName === 'Free Plan') return 0;
+    if (String(planName).toLowerCase().includes('trial')) return Number(trialDays) || 15;
     const annualPlans = ['Micro Plan', 'Starter Plan', 'Standard Plan', 'Growth Plan', 'Elite Suite', 'Yearly Founder'];
     const key = normalizePlanKey(planName);
     return annualPlans.includes(key) ? 365 : 30;

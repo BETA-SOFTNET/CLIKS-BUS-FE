@@ -896,6 +896,7 @@ const BusinessSplitCollect = () => {
             setTimeout(() => setInviteSuccessToast(''), 4000);
         } catch (err) {
             console.error('Failed to update member role:', err);
+            alert(err?.response?.data?.message || 'Failed to update member role.');
         }
     };
 
@@ -1136,6 +1137,12 @@ const BusinessSplitCollect = () => {
             return alert("You have View-Only access to this split. Only the Split Admin or members with Edit Access can record expenses.");
         }
         if (!expenseForm.title.trim()) return alert('Please enter expense title.');
+        if (expenseForm.date) {
+            const yr = parseInt(String(expenseForm.date).split('-')[0], 10);
+            if (!isNaN(yr) && (yr < 1900 || yr > 2100)) {
+                return alert('Please choose a valid expense date between year 1900 and 2100.');
+            }
+        }
         const amount = parseFloat(expenseForm.amount);
         if (isNaN(amount) || amount <= 0) return alert('Please enter a valid amount.');
 
@@ -1769,6 +1776,12 @@ const BusinessSplitCollect = () => {
     const handleDownloadPDF = () => {
         if (!activeSplit) return;
         const groupTotal = calculateGroupOutlay(activeSplit.expenses);
+        const escapeHtml = (str = '') => String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
 
         const memberBalancesHTML = activeSplit.participants.map(m => {
             const mName = getParticipantName(m);
@@ -1782,8 +1795,8 @@ const BusinessSplitCollect = () => {
             const formattedBal = Math.abs(bal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             return `
                 <tr>
-                    <td><strong>${displayName}</strong></td>
-                    <td class="${balClass}" style="text-align: right; font-weight: 700;">${sign}${activeSplit.currencySymbol}${formattedBal}</td>
+                    <td style="overflow-wrap: anywhere; word-break: break-word;"><strong>${escapeHtml(displayName)}</strong></td>
+                    <td class="${balClass}" style="text-align: right; font-weight: 700; white-space: nowrap;">${sign}${escapeHtml(activeSplit.currencySymbol)}${formattedBal}</td>
                 </tr>
             `;
         }).join('');
@@ -1795,8 +1808,8 @@ const BusinessSplitCollect = () => {
                 const toDisplay = formatDisplayName(d.to) || d.to;
                 return `
                 <tr>
-                    <td><strong>${fromDisplay}</strong> owes <strong>${toDisplay}</strong></td>
-                    <td style="text-align: right; color: #2563EB; font-weight: 800;">${activeSplit.currencySymbol}${(parseFloat(d.amount) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td style="overflow-wrap: anywhere; word-break: break-word;"><strong>${escapeHtml(fromDisplay)}</strong> owes <strong>${escapeHtml(toDisplay)}</strong></td>
+                    <td style="text-align: right; color: #2563EB; font-weight: 800; white-space: nowrap;">${escapeHtml(activeSplit.currencySymbol)}${(parseFloat(d.amount) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
             `;
             }).join('');
@@ -1805,11 +1818,11 @@ const BusinessSplitCollect = () => {
             ? `<tr><td colspan="5" style="text-align: center; padding: 20px; color: #64748B;">No expenses logged yet.</td></tr>`
             : activeSplit.expenses.map(e => `
                 <tr>
-                    <td>${e.date || ''}</td>
-                    <td><strong>${e.title || ''}</strong></td>
-                    <td>${formatDisplayName(e.paidBy) || e.paidBy}</td>
-                    <td><span class="badge">${e.splitType || 'EQUAL'}</span></td>
-                    <td style="text-align: right; font-weight: 700;">${activeSplit.currencySymbol}${(parseFloat(e.amount) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td style="white-space: nowrap;">${escapeHtml(e.date || '')}</td>
+                    <td style="overflow-wrap: anywhere; word-break: break-word;"><strong>${escapeHtml(e.title || '')}</strong></td>
+                    <td style="overflow-wrap: anywhere; word-break: break-word;">${escapeHtml(formatDisplayName(e.paidBy) || e.paidBy)}</td>
+                    <td><span class="badge">${escapeHtml(e.splitType || 'EQUAL')}</span></td>
+                    <td style="text-align: right; font-weight: 700; white-space: nowrap;">${escapeHtml(activeSplit.currencySymbol)}${(parseFloat(e.amount) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
             `).join('');
 
@@ -1818,43 +1831,45 @@ const BusinessSplitCollect = () => {
             <html>
             <head>
                 <meta charset="utf-8" />
-                <title>Split Statement - ${activeSplit.title}</title>
+                <title>Split Statement - ${escapeHtml(activeSplit.title)}</title>
                 <style>
-                    @page { size: portrait; margin: 15mm; }
-                    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 25px; color: #1E293B; background: white; margin: 0; }
-                    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #064E3B; padding-bottom: 20px; margin-bottom: 25px; }
+                    @page { size: A4 portrait; margin: 0; }
+                    * { box-sizing: border-box; }
+                    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 14mm; color: #1E293B; background: white; margin: 0; width: 100%; }
+                    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 3px solid #064E3B; padding-bottom: 18px; margin-bottom: 22px; width: 100%; }
+                    .header-left { flex: 1 1 auto; min-width: 0; }
                     .logo-area { display: flex; align-items: center; gap: 8px; }
-                    .logo { font-size: 26px; font-weight: 900; color: #064E3B; letter-spacing: -0.5px; }
+                    .logo { font-size: 24px; font-weight: 900; color: #064E3B; letter-spacing: -0.5px; }
                     .logo-sub { font-size: 11px; font-weight: 700; color: #16A34A; text-transform: uppercase; letter-spacing: 1px; }
-                    .title { font-size: 26px; font-weight: 900; color: #0F172A; margin: 0; }
-                    .subtitle { font-size: 13px; color: #64748B; margin-top: 5px; font-weight: 500; }
-                    .outlay-box { background: #ECFDF5; border: 1.5px solid #A7F3D0; border-radius: 14px; padding: 12px 18px; text-align: right; min-width: 180px; }
+                    .title { font-size: 22px; font-weight: 900; color: #0F172A; margin: 10px 0 0 0; overflow-wrap: anywhere; word-break: break-word; line-height: 1.25; }
+                    .subtitle { font-size: 13px; color: #64748B; margin-top: 5px; font-weight: 500; overflow-wrap: anywhere; word-break: break-word; }
+                    .outlay-box { background: #ECFDF5; border: 1.5px solid #A7F3D0; border-radius: 14px; padding: 12px 18px; text-align: right; min-width: 160px; flex-shrink: 0; }
                     .outlay-title { font-size: 11px; font-weight: 800; color: #047857; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px; }
-                    .outlay-amount { font-size: 24px; font-weight: 900; color: #065F46; }
-                    .section-title { font-size: 13px; font-weight: 900; color: #064E3B; text-transform: uppercase; border-bottom: 2px solid #E2E8F0; padding-bottom: 6px; margin-top: 25px; margin-bottom: 12px; letter-spacing: 0.5px; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                    .outlay-amount { font-size: 22px; font-weight: 900; color: #065F46; white-space: nowrap; }
+                    .section-title { font-size: 13px; font-weight: 900; color: #064E3B; text-transform: uppercase; border-bottom: 2px solid #E2E8F0; padding-bottom: 6px; margin-top: 22px; margin-bottom: 12px; letter-spacing: 0.5px; }
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; table-layout: fixed; }
                     th { background: #F8FAFC; text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 800; color: #475569; border-bottom: 1.5px solid #E2E8F0; text-transform: uppercase; }
-                    td { padding: 10px 12px; font-size: 12.5px; color: #334155; border-bottom: 1px solid #F1F5F9; }
+                    td { padding: 10px 12px; font-size: 12.5px; color: #334155; border-bottom: 1px solid #F1F5F9; overflow-wrap: anywhere; word-break: break-word; }
                     .badge { background: #EFF6FF; color: #1E40AF; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
                     .balance-positive { color: #16A34A; font-weight: 800; }
                     .balance-negative { color: #DC2626; font-weight: 800; }
-                    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-                    .footer { text-align: center; font-size: 11px; color: #94A3B8; margin-top: 40px; border-top: 1px solid #E2E8F0; padding-top: 15px; font-weight: 500; }
+                    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+                    .footer { text-align: center; font-size: 11px; color: #94A3B8; margin-top: 36px; border-top: 1px solid #E2E8F0; padding-top: 15px; font-weight: 500; }
                 </style>
             </head>
             <body>
                 <div class="header">
-                    <div>
+                    <div class="header-left">
                         <div class="logo-area">
                             <span class="logo">CliKs</span>
                             <span class="logo-sub">Business</span>
                         </div>
-                        <h1 class="title" style="margin-top: 12px;">${activeSplit.title}</h1>
-                        <p class="subtitle">${activeSplit.description || 'Split Ticket Statement'}</p>
+                        <h1 class="title">${escapeHtml(activeSplit.title)}</h1>
+                        <p class="subtitle">${escapeHtml(activeSplit.description || 'Split Ticket Statement')}</p>
                     </div>
                     <div class="outlay-box">
                         <div class="outlay-title">Total Outlay</div>
-                        <div class="outlay-amount">${activeSplit.currencySymbol}${groupTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        <div class="outlay-amount">${escapeHtml(activeSplit.currencySymbol)}${groupTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                     </div>
                 </div>
 
@@ -1986,7 +2001,7 @@ const BusinessSplitCollect = () => {
         <div style={{ padding: '1.25rem 2rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             
             {/* Header Dashboard Banner */}
-            <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+            <div className="no-print" style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
                 <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem' }}>
                         <div style={{ 
@@ -2133,12 +2148,17 @@ const BusinessSplitCollect = () => {
                                                     }}
                                                 >
                                                     {/* Card Header */}
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                                                        <div>
-                                                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                                {s.title}
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.75rem', minWidth: 0 }}>
+                                                        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                                                            <h3 
+                                                                style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850', color: '#0F172A', display: 'flex', alignItems: 'flex-start', gap: '6px', minWidth: 0 }}
+                                                                title={s.title}
+                                                            >
+                                                                <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', flex: 1, minWidth: 0 }}>
+                                                                    {s.title}
+                                                                </span>
                                                                 {isPinned && (
-                                                                    <Pin size={12} style={{ color: '#004aad', transform: 'rotate(45deg)' }} />
+                                                                    <Pin size={12} style={{ color: '#004aad', transform: 'rotate(45deg)', flexShrink: 0, marginTop: '4px' }} />
                                                                 )}
                                                             </h3>
                                                             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '5px' }}>
@@ -2312,12 +2332,12 @@ const BusinessSplitCollect = () => {
                                                         </div>
                                                     </div>
                                                     
-                                                    <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.8rem', color: '#64748B', lineHeight: '1.4', height: '36px', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                                                    <p style={{ margin: '0 0 0.85rem 0', fontSize: '0.8rem', color: '#64748B', lineHeight: '1.4', height: '36px', overflow: 'hidden', textOverflow: 'ellipsis', overflowWrap: 'anywhere', wordBreak: 'break-word', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                                         {s.description || 'No description provided.'}
                                                     </p>
 
                                                     {/* Participant Badges Preview */}
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginBottom: '0.85rem', minWidth: 0 }}>
                                                         {(s.participants || []).slice(0, 4).map((p, pIdx) => {
                                                             const pName = formatDisplayName(p, s);
                                                             const pRole = getParticipantRole(p);
@@ -2333,10 +2353,14 @@ const BusinessSplitCollect = () => {
                                                                     borderRadius: '6px',
                                                                     display: 'inline-flex',
                                                                     alignItems: 'center',
-                                                                    gap: '3px'
+                                                                    gap: '3px',
+                                                                    maxWidth: '100%',
+                                                                    overflow: 'hidden',
+                                                                    textOverflow: 'ellipsis',
+                                                                    whiteSpace: 'nowrap'
                                                                 }}>
-                                                                    {pIsAdmin ? <Crown size={9} style={{ color: '#047857' }} /> : pRole === 'editor' ? <Pencil size={9} style={{ color: '#2563EB' }} /> : <Eye size={9} style={{ color: '#D97706' }} />}
-                                                                    {pName}
+                                                                    {pIsAdmin ? <Crown size={9} style={{ color: '#047857', flexShrink: 0 }} /> : pRole === 'editor' ? <Pencil size={9} style={{ color: '#2563EB', flexShrink: 0 }} /> : <Eye size={9} style={{ color: '#D97706', flexShrink: 0 }} />}
+                                                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pName}</span>
                                                                 </span>
                                                             );
                                                         })}
@@ -2713,9 +2737,9 @@ const BusinessSplitCollect = () => {
                                     )}
                                 </div>
                             ) : (
-                                <>
+                                <div id="split-print-area">
                                     {/* Back and Action Panel */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                    <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
                                         <button 
                                             onClick={() => setSelectedSplitId(null)}
                                             style={{ display: 'flex', alignItems: 'center', gap: '6px', border: 'none', background: 'transparent', color: '#064E3B', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', padding: 0 }}
@@ -2788,15 +2812,15 @@ const BusinessSplitCollect = () => {
                                     )}
 
                                     {/* Split Banner Header */}
-                                    <div style={{ background: 'white', borderRadius: '24px', border: '1.5px solid #E2E8F0', padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div>
+                                    <div style={{ background: 'white', borderRadius: '24px', border: '1.5px solid #E2E8F0', padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap', overflow: 'hidden' }}>
+                                        <div style={{ flex: '1 1 280px', minWidth: 0 }}>
                                             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                                                 <span style={{ fontSize: '0.62rem', color: '#1B6B3A', fontWeight: '850', textTransform: 'uppercase', background: '#ECFDF5', padding: '2px 8px', borderRadius: '6px', border: '1px solid #D1FAE5' }}>
                                                     {activeSplit.currency} Group
                                                 </span>
                                                 {isSplitAdmin ? (
                                                     <span style={{ fontSize: '0.62rem', color: '#7C3AED', fontWeight: '850', textTransform: 'uppercase', background: '#F5F3FF', padding: '2px 8px', borderRadius: '6px', border: '1px solid #DDD6FE', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                        <Crown size={11} strokeWidth={2.5} /> Admin / Creator
+                                                        <Crown size={11} strokeWidth={2.5} /> {(activeSplit.user_id && user?.id && String(activeSplit.user_id) === String(user.id)) || (activeSplit.creator_email && currentUserEmail === activeSplit.creator_email.toLowerCase()) ? 'Creator & Admin' : 'Admin'}
                                                     </span>
                                                 ) : currentUserRole === 'editor' ? (
                                                     <span style={{ fontSize: '0.62rem', color: '#2563EB', fontWeight: '850', textTransform: 'uppercase', background: '#EFF6FF', padding: '2px 8px', borderRadius: '6px', border: '1px solid #BFDBFE', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -2813,13 +2837,13 @@ const BusinessSplitCollect = () => {
                                                     </span>
                                                 )}
                                             </div>
-                                            <h2 style={{ margin: '0.35rem 0 0.15rem 0', fontSize: '1.4rem', fontWeight: '900', color: '#0F172A' }}>{activeSplit.title}</h2>
-                                            <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748B', fontWeight: '500' }}>{activeSplit.description}</p>
+                                            <h2 style={{ margin: '0.35rem 0 0.15rem 0', fontSize: '1.4rem', fontWeight: '900', color: '#0F172A', overflowWrap: 'anywhere', wordBreak: 'break-word', lineHeight: 1.25 }}>{activeSplit.title}</h2>
+                                            <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748B', fontWeight: '500', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{activeSplit.description}</p>
                                         </div>
-                                        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                                        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexShrink: 0 }}>
                                             <div style={{ textAlign: 'right' }}>
                                                 <span style={{ display: 'block', fontSize: '0.6rem', color: '#64748B', fontWeight: '850', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Group Outlay</span>
-                                                <span style={{ fontSize: '1.5rem', fontWeight: '950', color: '#064E3B', letterSpacing: '-0.02em' }}>
+                                                <span style={{ fontSize: '1.5rem', fontWeight: '950', color: '#064E3B', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
                                                     {activeSplit.currencySymbol}{calculatedBalances.totalSpent.toLocaleString()}
                                                 </span>
                                             </div>
@@ -3067,7 +3091,9 @@ const BusinessSplitCollect = () => {
                                                                                 fontSize: '1rem', 
                                                                                 fontWeight: '800', 
                                                                                 color: '#0F172A',
-                                                                                letterSpacing: '-0.01em'
+                                                                                letterSpacing: '-0.01em',
+                                                                                overflowWrap: 'anywhere',
+                                                                                wordBreak: 'break-word'
                                                                             }}
                                                                         >
                                                                             {e.title}
@@ -3678,7 +3704,13 @@ const BusinessSplitCollect = () => {
                                                             const mRole = getParticipantRole(m);
                                                             const mStatus = getParticipantStatus(m);
                                                             const mIsAdmin = isParticipantAdmin(m);
-                                                            const isCreatorMember = mIdx === 0 || (activeSplit?.user_id && user?.id && String(activeSplit.user_id) === String(user.id) && isMe(m)) || isParticipantAdmin(m);
+                                                            const splitCreatorEmail = (activeSplit?.creator_email || '').trim().toLowerCase();
+                                                            const splitCreatorName = (activeSplit?.creator_name || '').trim().toLowerCase();
+                                                            const isCreatorMember = splitCreatorEmail
+                                                                ? (mEmail ? mEmail.toLowerCase() === splitCreatorEmail : (mIdx === 0 && !!splitCreatorName && mName.toLowerCase() === splitCreatorName))
+                                                                : (activeSplit?.user_id && user?.id
+                                                                    ? (String(activeSplit.user_id) === String(user.id) ? isMe(m) : mIdx === 0)
+                                                                    : mIdx === 0);
 
                                                             const primaryExpenses = allExpenses.filter(item => isPrimaryExpense(item));
                                                             const hasRecordedExpenses = primaryExpenses.length > 0;
@@ -3746,8 +3778,8 @@ const BusinessSplitCollect = () => {
                                                                     }}
                                                                 >
                                                                     <div style={{ flex: 1, minWidth: '180px' }}>
-                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                                                                            <span style={{ fontSize: '0.92rem', fontWeight: '850', color: '#1E293B' }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', minWidth: 0 }}>
+                                                                            <span style={{ fontSize: '0.92rem', fontWeight: '850', color: '#1E293B', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                                                                                 {formatDisplayName(m)}
                                                                             </span>
                                                                             {isMe(m) && (
@@ -3761,49 +3793,75 @@ const BusinessSplitCollect = () => {
                                                                                     <Crown size={11} strokeWidth={2.5} /> Creator & Admin
                                                                                 </span>
                                                                             ) : mIsAdmin ? (
-                                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                                                                     {isSplitAdmin ? (
-                                                                                        <div style={{
-                                                                                            display: 'inline-flex',
-                                                                                            alignItems: 'center',
-                                                                                            gap: '4px',
-                                                                                            fontSize: '0.72rem',
-                                                                                            fontWeight: '800',
-                                                                                            borderRadius: '6px',
-                                                                                            padding: '2px 6px',
-                                                                                            border: '1px solid #A7F3D0',
-                                                                                            background: '#ECFDF5',
-                                                                                            color: '#047857'
-                                                                                        }}>
-                                                                                            <Crown size={11} strokeWidth={2.5} style={{ color: '#047857' }} />
-                                                                                            <select
-                                                                                                value="admin"
-                                                                                                onChange={(e) => {
-                                                                                                    const val = e.target.value;
-                                                                                                    if (val === 'admin') {
-                                                                                                        handleUpdateMemberRole(mEmail, 'admin', true);
-                                                                                                    } else {
-                                                                                                        handleUpdateMemberRole(mEmail, val, false);
-                                                                                                    }
+                                                                                        <>
+                                                                                            <div style={{
+                                                                                                display: 'inline-flex',
+                                                                                                alignItems: 'center',
+                                                                                                gap: '4px',
+                                                                                                fontSize: '0.72rem',
+                                                                                                fontWeight: '800',
+                                                                                                borderRadius: '6px',
+                                                                                                padding: '2px 6px',
+                                                                                                border: '1px solid #A7F3D0',
+                                                                                                background: '#ECFDF5',
+                                                                                                color: '#047857'
+                                                                                            }}>
+                                                                                                <Crown size={11} strokeWidth={2.5} style={{ color: '#047857' }} />
+                                                                                                <select
+                                                                                                    value="admin"
+                                                                                                    onChange={(e) => {
+                                                                                                        const val = e.target.value;
+                                                                                                        if (val === 'admin') {
+                                                                                                            handleUpdateMemberRole(mEmail, 'admin', true);
+                                                                                                        } else {
+                                                                                                            handleUpdateMemberRole(mEmail, val, false);
+                                                                                                        }
+                                                                                                    }}
+                                                                                                    onClick={(e) => e.stopPropagation()}
+                                                                                                    style={{
+                                                                                                        fontSize: '0.72rem',
+                                                                                                        fontWeight: '800',
+                                                                                                        border: 'none',
+                                                                                                        background: 'transparent',
+                                                                                                        color: '#047857',
+                                                                                                        outline: 'none',
+                                                                                                        cursor: 'pointer',
+                                                                                                        padding: 0
+                                                                                                    }}
+                                                                                                    title="Change Member Access Role"
+                                                                                                >
+                                                                                                    <option value="admin">👑 Admin</option>
+                                                                                                    <option value="editor">✏️ Edit Access</option>
+                                                                                                    <option value="viewer">👁️ View Only</option>
+                                                                                                </select>
+                                                                                            </div>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={(e) => {
+                                                                                                    e.stopPropagation();
+                                                                                                    handleUpdateMemberRole(mEmail, 'editor', false);
                                                                                                 }}
-                                                                                                onClick={(e) => e.stopPropagation()}
+                                                                                                title={`Remove ${mName} from Admin position`}
                                                                                                 style={{
-                                                                                                    fontSize: '0.72rem',
+                                                                                                    display: 'inline-flex',
+                                                                                                    alignItems: 'center',
+                                                                                                    gap: '3px',
+                                                                                                    fontSize: '0.68rem',
                                                                                                     fontWeight: '800',
-                                                                                                    border: 'none',
-                                                                                                    background: 'transparent',
-                                                                                                    color: '#047857',
-                                                                                                    outline: 'none',
-                                                                                                    cursor: 'pointer',
-                                                                                                    padding: 0
+                                                                                                    background: '#FEF2F2',
+                                                                                                    color: '#DC2626',
+                                                                                                    border: '1px solid #FECACA',
+                                                                                                    padding: '2px 7px',
+                                                                                                    borderRadius: '6px',
+                                                                                                    cursor: 'pointer'
                                                                                                 }}
-                                                                                                title="Change Member Access Role"
                                                                                             >
-                                                                                                <option value="admin">👑 Admin</option>
-                                                                                                <option value="editor">✏️ Edit Access</option>
-                                                                                                <option value="viewer">👁️ View Only</option>
-                                                                                            </select>
-                                                                                        </div>
+                                                                                                <X size={10} strokeWidth={2.5} />
+                                                                                                <span>Remove Admin</span>
+                                                                                            </button>
+                                                                                        </>
                                                                                     ) : (
                                                                                         <span style={{ background: '#047857', color: 'white', fontSize: '0.65rem', fontWeight: '850', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                                                                             <Crown size={11} strokeWidth={2.5} /> Admin
@@ -4125,8 +4183,8 @@ const BusinessSplitCollect = () => {
                                                                     flexWrap: 'wrap'
                                                                 }}
                                                             >
-                                                                <div>
-                                                                    <div style={{ fontSize: '0.82rem', fontWeight: '750', color: '#F8FAFC' }}>
+                                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                                    <div style={{ fontSize: '0.82rem', fontWeight: '750', color: '#F8FAFC', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                                                                         {formatDisplayName(d.from)} {isMe(d.from) ? 'owe' : 'owes'} <strong style={{ color: '#FFFFFF' }}>{formatDisplayName(d.to)}</strong>
                                                                     </div>
                                                                     <div style={{ fontSize: '1.05rem', fontWeight: '950', color: '#38BDF8', marginTop: '2px' }}>
@@ -4333,7 +4391,7 @@ const BusinessSplitCollect = () => {
                                     </div>
                                 );
                             })()}
-                                </>
+                                </div>
                             )}
                         </Motion.div>
                     )}
@@ -4819,11 +4877,15 @@ const BusinessSplitCollect = () => {
                                         >
                                             {activeSplit.participants.map((p, idx) => {
                                                 const pName = getParticipantName(p);
+                                                const cleanName = pName && pName.includes('@') ? pName.split('@')[0] : pName;
                                                 const pEmail = getParticipantEmail(p);
                                                 const isParticipantMe = isMe(p);
+                                                const optionLabel = isParticipantMe
+                                                    ? (cleanName && cleanName.toLowerCase() !== 'you' ? `You (${cleanName})` : 'You')
+                                                    : cleanName;
                                                 return (
                                                     <option key={pEmail || pName || idx} value={pName}>
-                                                        {isParticipantMe ? `You (${pName})` : pName} {pEmail ? `(${pEmail})` : ''}
+                                                        {optionLabel}
                                                     </option>
                                                 );
                                             })}
@@ -4833,8 +4895,19 @@ const BusinessSplitCollect = () => {
                                         <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.35rem' }}>Date</label>
                                         <input 
                                             type="date"
+                                            min="1900-01-01"
+                                            max="2100-12-31"
                                             value={expenseForm.date}
-                                            onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                if (val) {
+                                                    const yr = parseInt(val.split('-')[0], 10);
+                                                    if (!isNaN(yr) && val.split('-')[0].length === 4 && (yr < 1900 || yr > 2100)) {
+                                                        return;
+                                                    }
+                                                }
+                                                setExpenseForm({ ...expenseForm, date: val });
+                                            }}
                                             style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', boxSizing: 'border-box', fontWeight: '600' }}
                                         />
                                     </div>
@@ -4937,7 +5010,23 @@ const BusinessSplitCollect = () => {
 
                                 {/* Dynamic Shares Breakdown */}
                                 <div style={{ background: '#F8FAFC', borderRadius: '16px', padding: '1rem', border: '1px solid #E2E8F0' }}>
-                                    <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.75rem', fontWeight: '900', color: '#475569', textTransform: 'uppercase' }}>Shares Allocations</h4>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                                        <h4 style={{ margin: 0, fontSize: '0.75rem', fontWeight: '900', color: '#475569', textTransform: 'uppercase' }}>Shares Allocations</h4>
+                                        {expenseForm.splitType === 'custom' && (() => {
+                                            const totalAmt = parseFloat(expenseForm.amount) || 0;
+                                            const sum = activeSplit.participants.reduce((s, part) => {
+                                                const pN = getParticipantName(part);
+                                                const pE = getParticipantEmail(part);
+                                                return s + (parseFloat(expenseForm.shares[pN] ?? (pE ? expenseForm.shares[pE] : 0)) || 0);
+                                            }, 0);
+                                            const remaining = Math.max(0, Math.round((totalAmt - sum) * 100) / 100);
+                                            return (
+                                                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: remaining === 0 && totalAmt > 0 ? '#059669' : '#0284C7' }}>
+                                                    Max Total: {activeSplit.currencySymbol}{totalAmt.toLocaleString('en-IN')} • Remaining: {activeSplit.currencySymbol}{remaining.toLocaleString('en-IN')}
+                                                </span>
+                                            );
+                                        })()}
+                                    </div>
                                     
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                                         {activeSplit.participants.map((p, idx) => {
@@ -4945,23 +5034,31 @@ const BusinessSplitCollect = () => {
                                             const pEmail = getParticipantEmail(p);
                                             const totalAmt = parseFloat(expenseForm.amount) || 0;
                                             const equalShare = totalAmt / activeSplit.participants.length;
+                                            const otherMembersSum = activeSplit.participants.reduce((s, otherP, oIdx) => {
+                                                if (oIdx === idx) return s;
+                                                const oName = getParticipantName(otherP);
+                                                const oEmail = getParticipantEmail(otherP);
+                                                return s + (parseFloat(expenseForm.shares[oName] ?? (oEmail ? expenseForm.shares[oEmail] : 0)) || 0);
+                                            }, 0);
+                                            const maxForMember = Math.max(0, Math.round((totalAmt - otherMembersSum) * 100) / 100);
                                             return (
-                                                <div key={pEmail || pName || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                    <span style={{ fontSize: '0.82rem', fontWeight: '750', color: '#1F2937' }}>
+                                                <div key={pEmail || pName || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                                                    <span style={{ fontSize: '0.82rem', fontWeight: '750', color: '#1F2937', minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word', flex: 1 }}>
                                                         {formatDisplayName(p)} {isMe(p) && pName !== 'You' ? <span style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 'normal' }}>({pName})</span> : pEmail ? <span style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 'normal' }}>({pEmail})</span> : null}
                                                     </span>
                                                     
                                                     {expenseForm.splitType === 'equal' ? (
-                                                        <span style={{ fontSize: '0.85rem', fontWeight: '900', color: '#1E293B' }}>
+                                                        <span style={{ fontSize: '0.85rem', fontWeight: '900', color: '#1E293B', flexShrink: 0 }}>
                                                             {activeSplit.currencySymbol}{Number.isFinite(equalShare) ? equalShare.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
                                                         </span>
                                                     ) : (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                                                             <span style={{ fontSize: '0.85rem', fontWeight: '850', color: '#64748B' }}>{activeSplit.currencySymbol}</span>
                                                             <input 
                                                                 required
                                                                 type="number"
                                                                 min="0"
+                                                                max={maxForMember}
                                                                 step="any"
                                                                 inputMode="decimal"
                                                                 placeholder="0.00"
@@ -4971,20 +5068,22 @@ const BusinessSplitCollect = () => {
                                                                     let val = e.target.value;
                                                                     if (Number(val) < 0) return;
                                                                     val = val.replace(/[^0-9.]/g, '');
-                                                                    if (Number(val) < 0) return;
                                                                     const parts = val.split('.');
                                                                     if (parts.length > 2) val = parts[0] + '.' + parts.slice(1).join('');
                                                                     let intPart = parts[0] || '';
                                                                     if (intPart.length > 12) intPart = intPart.slice(0, 12);
                                                                     let decPart = parts[1] !== undefined ? '.' + parts[1].slice(0, 2) : '';
-                                                                    const cleanVal = intPart + decPart;
-                                                                    if (Number(cleanVal) < 0) return;
+                                                                    let cleanVal = intPart + decPart;
+                                                                    if (cleanVal !== '' && Number(cleanVal) > maxForMember) {
+                                                                        cleanVal = String(maxForMember);
+                                                                    }
                                                                     const newShares = { ...expenseForm.shares };
                                                                     newShares[pName] = cleanVal;
                                                                     if (pEmail) newShares[pEmail] = cleanVal;
                                                                     setExpenseForm({ ...expenseForm, shares: newShares });
                                                                 }}
-                                                                style={{ width: '100px', padding: '0.35rem 0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', outline: 'none', fontWeight: '900', textAlign: 'right', fontSize: '0.82rem', color: '#1B6B3A' }}
+                                                                title={`Maximum allowed share: ${activeSplit.currencySymbol}${maxForMember}`}
+                                                                style={{ width: '105px', padding: '0.35rem 0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', outline: 'none', fontWeight: '900', textAlign: 'right', fontSize: '0.82rem', color: '#1B6B3A' }}
                                                             />
                                                         </div>
                                                     )}

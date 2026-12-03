@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import '../App.css';
 import { crmService } from '../services/crmService';
+import { customerService } from '../services/customerService';
 import { complianceService } from '../services/complianceService';
 import { settingsService } from '../services/settingsService';
 import { loyaltyService } from '../services/loyaltyService';
@@ -55,6 +56,7 @@ import { customConfirm } from '../utils/customConfirm';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { useCurrency } from '../context';
 import { getPlanLimit } from '../utils/subscriptionUtils';
+import { downloadRecordsAsCsv, escapeCsvCell } from '../utils/csvHelper';
 
 const COUNTRIES = [
     { code: 'IN', name: 'India', dialCode: '+91', flag: '🇮🇳', minDigits: 10, maxDigits: 10, digits: 10 },
@@ -608,15 +610,54 @@ const BusinessCRM = () => {
         }
     };
 
+    const ALL_CUSTOMER_EXPORT_COLUMNS = [
+        'id', 'user_id', 'customer_code', 'name', 'email', 'phone', 'phone_number', 'alternate_phone',
+        'company', 'business_name', 'contact_person', 'website', 'customer_type', 'gstin', 'tax_type',
+        'pan', 'pan_number', 'place_of_supply', 'address', 'billing_address', 'shipping_address',
+        'city', 'state', 'pincode', 'country', 'opening_balance', 'outstanding_balance', 'current_balance',
+        'total_spent', 'credit_limit', 'store_credit', 'loyalty_points', 'due_days',
+        'preferred_contact', 'reminder_enabled', 'branch_id', 'branch_name', 'status', 'notes',
+        'created_at', 'updated_at'
+    ];
+
     const SYSTEM_FIELDS = [
         { key: 'name', label: 'Customer Name *', required: true, synonyms: ['name', 'customer name', 'customer_name', 'client', 'client name', 'company', 'company_name'] },
-        { key: 'email', label: 'Email', required: false, synonyms: ['email', 'email address', 'email_address', 'mail'] },
-        { key: 'phone', label: 'Phone', required: false, synonyms: ['phone', 'phone number', 'phone_number', 'mobile', 'mobile number', 'contact'] },
-        { key: 'company', label: 'Company / Business', required: false, synonyms: ['company', 'company name', 'company_name', 'business', 'business name', 'business_name', 'organization'] },
-        { key: 'gstin', label: 'GSTIN', required: false, synonyms: ['gstin', 'gst', 'gst number', 'tax identification number', 'tin'] },
-        { key: 'city', label: 'City', required: false, synonyms: ['city', 'town', 'location', 'district'] },
-        { key: 'outstanding_balance', label: 'Outstanding Balance', required: false, synonyms: ['outstanding balance', 'balance', 'outstanding_balance', 'opening balance', 'opening_balance', 'receivable', 'amount due'] },
-        { key: 'loyalty_points', label: 'Loyalty Points', required: false, synonyms: ['loyalty points', 'loyalty_points', 'points', 'pts', 'rewards'] }
+        { key: 'email', label: 'Email', synonyms: ['email', 'email address', 'email_address', 'mail'] },
+        { key: 'phone', label: 'Phone', synonyms: ['phone', 'phone number', 'phone_number', 'mobile', 'mobile number', 'contact'] },
+        { key: 'company', label: 'Company / Business', synonyms: ['company', 'company name', 'company_name', 'business', 'business name', 'business_name', 'organization'] },
+        { key: 'gstin', label: 'GSTIN', synonyms: ['gstin', 'gst', 'gst number', 'tax identification number', 'tin'] },
+        { key: 'city', label: 'City', synonyms: ['city', 'town', 'location', 'district'] },
+        { key: 'outstanding_balance', label: 'Outstanding Balance', type: 'number', synonyms: ['outstanding balance', 'balance', 'outstanding_balance', 'receivable', 'amount due'] },
+        { key: 'loyalty_points', label: 'Loyalty Points', type: 'int', synonyms: ['loyalty points', 'loyalty_points', 'points', 'pts', 'rewards'] },
+        { key: 'customer_code', label: 'Customer Code', synonyms: ['customer_code', 'customer code'] },
+        { key: 'phone_number', label: 'Phone Number (Alt Field)', synonyms: ['phone_number'] },
+        { key: 'alternate_phone', label: 'Alternate Phone', synonyms: ['alternate_phone', 'alternate phone'] },
+        { key: 'business_name', label: 'Business Name', synonyms: ['business_name', 'business name'] },
+        { key: 'contact_person', label: 'Contact Person', synonyms: ['contact_person', 'contact person'] },
+        { key: 'website', label: 'Website', synonyms: ['website', 'url'] },
+        { key: 'customer_type', label: 'Customer Type', synonyms: ['customer_type', 'customer type'] },
+        { key: 'tax_type', label: 'Tax Type', synonyms: ['tax_type', 'tax type'] },
+        { key: 'pan', label: 'PAN', synonyms: ['pan', 'pan_number', 'pan number'] },
+        { key: 'pan_number', label: 'PAN Number', synonyms: ['pan_number'] },
+        { key: 'place_of_supply', label: 'Place of Supply', synonyms: ['place_of_supply', 'place of supply'] },
+        { key: 'address', label: 'Address', synonyms: ['address'] },
+        { key: 'billing_address', label: 'Billing Address', synonyms: ['billing_address', 'billing address'] },
+        { key: 'shipping_address', label: 'Shipping Address', synonyms: ['shipping_address', 'shipping address'] },
+        { key: 'state', label: 'State', synonyms: ['state'] },
+        { key: 'pincode', label: 'Pincode', synonyms: ['pincode', 'pin', 'zip'] },
+        { key: 'country', label: 'Country', synonyms: ['country'] },
+        { key: 'opening_balance', label: 'Opening Balance', type: 'number', synonyms: ['opening_balance', 'opening balance'] },
+        { key: 'current_balance', label: 'Current Balance', type: 'number', synonyms: ['current_balance', 'current balance'] },
+        { key: 'total_spent', label: 'Total Spent', type: 'number', synonyms: ['total_spent', 'total spent'] },
+        { key: 'credit_limit', label: 'Credit Limit', type: 'number', synonyms: ['credit_limit', 'credit limit'] },
+        { key: 'store_credit', label: 'Store Credit', type: 'number', synonyms: ['store_credit', 'store credit'] },
+        { key: 'due_days', label: 'Due Days', type: 'int', synonyms: ['due_days', 'due days'] },
+        { key: 'preferred_contact', label: 'Preferred Contact', synonyms: ['preferred_contact', 'preferred contact'] },
+        { key: 'reminder_enabled', label: 'Reminder Enabled', type: 'int', synonyms: ['reminder_enabled', 'reminder enabled'] },
+        { key: 'branch_id', label: 'Branch ID', type: 'int', synonyms: ['branch_id', 'branch id'] },
+        { key: 'branch_name', label: 'Branch Name', synonyms: ['branch_name', 'branch name'] },
+        { key: 'status', label: 'Status', synonyms: ['status'] },
+        { key: 'notes', label: 'Notes', synonyms: ['notes', 'note', 'remarks'] }
     ];
 
     const parseCSV = (text) => {
@@ -675,6 +716,11 @@ const BusinessCRM = () => {
 
             const initialMap = {};
             SYSTEM_FIELDS.forEach(field => {
+                const exactMatch = headers.find(h => h.toLowerCase() === field.key.toLowerCase());
+                if (exactMatch) {
+                    initialMap[field.key] = exactMatch;
+                    return;
+                }
                 const matched = headers.find(h => {
                     const clean = h.toLowerCase();
                     return field.synonyms.some(syn => clean === syn || clean.includes(syn));
@@ -707,10 +753,20 @@ const BusinessCRM = () => {
                     val = '';
                 }
 
-                if (f.key === 'outstanding_balance') {
-                    c[f.key] = parseFloat(val) || 0;
-                } else if (f.key === 'loyalty_points') {
-                    c[f.key] = parseInt(val) || 0;
+                if (f.type === 'number') {
+                    if (val === '') {
+                        c[f.key] = f.key === 'outstanding_balance' ? 0 : '';
+                    } else {
+                        const parsed = parseFloat(val);
+                        c[f.key] = Number.isNaN(parsed) ? '' : parsed;
+                    }
+                } else if (f.type === 'int') {
+                    if (val === '') {
+                        c[f.key] = f.key === 'loyalty_points' ? 0 : '';
+                    } else {
+                        const parsed = parseInt(val, 10);
+                        c[f.key] = Number.isNaN(parsed) ? '' : parsed;
+                    }
                 } else {
                     c[f.key] = val;
                 }
@@ -735,10 +791,14 @@ const BusinessCRM = () => {
     };
 
     const generateSampleTemplate = () => {
-        const headers = SYSTEM_FIELDS.map(f => f.label.replace(' *', ''));
-        const row1 = ['John Doe', 'john@gmail.com', '+919988776655', 'Doe Enterprises', '27DDDDD4444D4Z4', 'Delhi', '12500', '150'];
-        const row2 = ['Jane Smith', 'jane@yahoo.com', '+919876543210', 'Smith Retailers', '', 'Chennai', '0', '0'];
-        const csvContent = [headers.join(','), row1.join(','), row2.join(',')].join('\n');
+        const headers = SYSTEM_FIELDS.map(f => f.key);
+        const c1 = { name: 'John Doe', email: 'john@gmail.com', phone: '+919988776655', company: 'Doe Enterprises', gstin: '27DDDDD4444D4Z4', city: 'Delhi', outstanding_balance: 12500, loyalty_points: 150, customer_type: 'wholesale', country: 'India' };
+        const c2 = { name: 'Jane Smith', email: 'jane@yahoo.com', phone: '+919876543210', company: 'Smith Retailers', gstin: '', city: 'Chennai', outstanding_balance: 0, loyalty_points: 0, customer_type: 'retail', country: 'India' };
+        const csvContent = [
+            headers.join(','),
+            headers.map(h => escapeCsvCell(c1[h] ?? '')).join(','),
+            headers.map(h => escapeCsvCell(c2[h] ?? '')).join(',')
+        ].join('\n');
         
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -748,76 +808,24 @@ const BusinessCRM = () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     };
 
-    const handleExportCustomersCSV = () => {
-        const listToExport = sortedCustomers && sortedCustomers.length > 0 ? sortedCustomers : customers;
-        if (!listToExport || listToExport.length === 0) {
-            alert('No customer records to export.');
-            return;
-        }
-
-        const headers = [
-            'S.No',
-            'Customer Code',
-            'Customer Name',
-            'Company / Business',
-            'Phone Number',
-            'Email Address',
-            'GSTIN',
-            'Tax Type',
-            'City',
-            'Outstanding Balance (₹)',
-            'Credit Limit (₹)',
-            ...(loyaltyEnabled ? ['Loyalty Points'] : []),
-            'Status',
-            'Registered Date'
-        ];
-
-        const formatDateVal = (raw) => {
-            if (!raw) return '—';
-            try {
-                const d = new Date(raw);
-                if (isNaN(d.getTime())) return String(raw);
-                return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-            } catch {
-                return String(raw);
+    const handleExportCustomersCSV = async () => {
+        try {
+            const exported = await customerService.exportCustomers().catch(() => null);
+            const rows = Array.isArray(exported) && exported.length > 0
+                ? exported
+                : (sortedCustomers && sortedCustomers.length > 0 ? sortedCustomers : customers);
+            if (!rows || rows.length === 0) {
+                alert('No customer records to export.');
+                return;
             }
-        };
-
-        const rows = [headers.join(',')];
-
-        listToExport.forEach((c, idx) => {
-            const row = [
-                idx + 1, // Sequential S.No: 1, 2, 3...
-                `"${(c.customer_code || `CUST-${c.id || idx + 1}`).replace(/"/g, '""')}"`,
-                `"${(c.name || c.customer_name || '—').replace(/"/g, '""')}"`,
-                `"${(c.business_name || c.company || c.company_name || '—').replace(/"/g, '""')}"`,
-                `"${(c.phone_number || c.phone || '—').replace(/"/g, '""')}"`,
-                `"${(c.email || '—').replace(/"/g, '""')}"`,
-                `"${(c.gstin || '—').replace(/"/g, '""')}"`,
-                `"${(c.tax_type || 'Unregistered').replace(/"/g, '""')}"`,
-                `"${(c.city || '—').replace(/"/g, '""')}"`,
-                parseFloat(c.outstanding_balance || 0).toFixed(2),
-                parseFloat(c.credit_limit || 0).toFixed(2),
-                ...(loyaltyEnabled ? [parseInt(c.loyalty_points || 0, 10)] : []),
-                `"${(c.status || 'Active').replace(/"/g, '""')}"`,
-                `"${formatDateVal(c.created_at)}"`
-            ];
-            rows.push(row.join(','));
-        });
-
-        const csvContent = rows.join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        const fileName = `Customer_Statements_${new Date().toISOString().split('T')[0]}.csv`;
-        link.setAttribute('href', url);
-        link.setAttribute('download', fileName);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
+            downloadRecordsAsCsv(rows, ALL_CUSTOMER_EXPORT_COLUMNS, 'cliks_customers_db');
+        } catch (err) {
+            console.error('Customer export failed:', err);
+            alert('Failed to download customer database.');
+        }
     };
 
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -1505,10 +1513,10 @@ const BusinessCRM = () => {
                         }}
                         onMouseEnter={(e) => { e.currentTarget.style.background = '#F0FDF4'; }}
                         onMouseLeave={(e) => { e.currentTarget.style.background = 'white'; }}
-                        title="Download customer list with sequential numbering and balances"
+                        title="Download all customers with full database columns as CSV"
                     >
                         <Download size={18} />
-                        Export CSV
+                        Download Customers (CSV)
                     </button>
                     <button 
                         onClick={() => {
@@ -2918,10 +2926,10 @@ const BusinessCRM = () => {
                         {importStep === 'preview' && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                                 <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '1rem', borderRadius: '16px', color: '#065F46', fontSize: '0.82rem', fontWeight: '600' }}>
-                                    <strong>Ready to Import!</strong> Please review the matched customer details below. Red rows indicate missing required fields and must be fixed or excluded from your CSV.
+                                    <strong>Ready to Import!</strong> {Object.values(columnMap).filter(Boolean).length} database columns mapped for your account. Red rows indicate missing required fields and must be fixed or excluded from your CSV.
                                 </div>
 
-                                <div style={{ border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'hidden', maxHeight: '42vh', overflowY: 'auto' }}>
+                                <div style={{ border: '1px solid #E2E8F0', borderRadius: '16px', overflow: 'auto', maxHeight: '42vh' }}>
                                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
                                         <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', position: 'sticky', top: 0, zIndex: 1 }}>
                                             <tr>
