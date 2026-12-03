@@ -985,7 +985,7 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
                         }}
                     >
                         <Briefcase size={16} color={location.pathname.startsWith('/ca') ? '#93C5FD' : '#FFFFFF'} style={{ flexShrink: 0 }} />
-                        <span className="topbar-finpro-text">FIN-PRO</span>
+                        <span className="topbar-finpro-text">FIN-PRO sridharan sriram</span>
                     </button>
                 )}
 
