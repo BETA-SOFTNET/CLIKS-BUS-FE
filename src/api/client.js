@@ -30,30 +30,46 @@ import { ApiError, normalizeError } from './errors';
 // Request Builder
 // ---------------------------------------------------------------------------
 
+let hasLoggedApiBase = false;
+
 /**
  * Resolve active API base URL (including /api/v1) consistently for both browser and localhost.
  */
 export function getApiBaseUrl() {
-    let baseUrl = API_BASE_URL;
+    let baseUrl = API_BASE_URL ? String(API_BASE_URL).trim() : '';
+    let source = 'VITE_API_BASE_URL';
 
     if (typeof window !== 'undefined') {
-        const host = window.location.hostname;
+        const host = window.location.hostname.toLowerCase();
         if (host === 'localhost' || host === '127.0.0.1') {
-            baseUrl = (baseUrl && baseUrl.includes('localhost')) ? baseUrl : 'http://localhost:3000/api/v1';
-        } else if (host.includes('cliksbusiness.com')) {
+            if (baseUrl && baseUrl.includes('localhost')) {
+                source = 'VITE_API_BASE_URL (localhost)';
+            } else {
+                baseUrl = 'http://localhost:3000/api/v1';
+                source = 'localhost default';
+            }
+        } else if (baseUrl && !baseUrl.includes('beta-softnet.com') && !baseUrl.includes('bnxmail.com')) {
+            source = 'VITE_API_BASE_URL';
+        } else {
             baseUrl = `${window.location.origin}/api/v1`;
-        } else if (!baseUrl || baseUrl.includes('beta-softnet.com') || baseUrl.includes('bnxmail.com')) {
-            baseUrl = `${window.location.origin}/api/v1`;
+            source = 'window.location.origin fallback (VITE_API_BASE_URL is empty)';
         }
     } else if (!baseUrl) {
         baseUrl = 'http://localhost:3000/api/v1';
+        source = 'SSR default';
     }
 
     if (!baseUrl.includes('/api/v1')) {
         baseUrl = baseUrl.endsWith('/') ? `${baseUrl}api/v1` : `${baseUrl}/api/v1`;
     }
 
-    return baseUrl.replace(/\/+$/, '');
+    const resolved = baseUrl.replace(/\/+$/, '');
+    if (!hasLoggedApiBase && typeof console !== 'undefined') {
+        hasLoggedApiBase = true;
+        console.info(`[API Config] Active API Base URL: ${resolved} | Source: ${source} | Mode: ${config.env.mode}`);
+    }
+
+    return resolved;
 }
 
 /**
@@ -264,6 +280,7 @@ async function request(endpoint, options = {}) {
 
     // Handle error responses (304 is technically not 'ok' but is a success for caching)
     if (!response.ok && response.status !== 304) {
+        console.error(`[API Error] ${fetchOptions.method} ${url} -> HTTP ${response.status}`);
         if (response.status === 401 && typeof window !== 'undefined') {
             const isLogoutEndpoint = endpoint.includes('/logout') || endpoint.includes('/presence/logout');
             if (!isLogoutEndpoint) {
