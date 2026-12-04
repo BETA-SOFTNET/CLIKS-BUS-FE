@@ -35,7 +35,8 @@ import {
     Percent,
     AlertCircle,
     Barcode,
-    Zap
+    Zap,
+    Sparkles
 } from 'lucide-react';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
