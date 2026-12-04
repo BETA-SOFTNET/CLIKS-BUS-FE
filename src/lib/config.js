@@ -26,7 +26,8 @@ export const config = {
     },
     env: {
         isDev: env.DEV,
-        isProd: env.PROD,
-        mode: env.MODE,
+        isProd: (env.VITE_APP_ENV || env.MODE) === 'production',
+        isTest: (env.VITE_APP_ENV || env.MODE) === 'test',
+        mode: env.VITE_APP_ENV || env.MODE,
     }
 };

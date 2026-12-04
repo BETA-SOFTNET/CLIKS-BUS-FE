@@ -40,6 +40,7 @@ jobs:
           COOLIFY_URL: ${{ secrets.COOLIFY_URL_PROD }}
           COOLIFY_UUID: ${{ secrets.COOLIFY_UUID_PROD }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN_PROD }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL_PROD || secrets.VITE_API_BASE_URL }}
         run: |
           set -e
           : "${COOLIFY_URL:?COOLIFY_URL secret is empty}"
@@ -49,6 +50,37 @@ jobs:
           URL=$(printf '%s' "$COOLIFY_URL" | tr -d '[:space:]' | sed 's:/*$::')
           UUID=$(printf '%s' "$COOLIFY_UUID" | tr -d '[:space:]')
           TOKEN=$(printf '%s' "$COOLIFY_TOKEN" | tr -d '[:space:]')
+          API_URL=$(printf '%s' "$VITE_API_BASE_URL" | tr -d '[:space:]' | sed 's:/*$::')
+
+          if [ -n "$API_URL" ]; then
+            payload=$(jq -nc --arg val "$API_URL" '{key:"VITE_API_BASE_URL",value:$val,is_build_time:true,is_preview:false}')
+            patch_code=$(curl -sS -o /dev/null -w "%{http_code}" -X PATCH \
+              "$URL/api/v1/applications/$UUID/envs" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$payload" || true)
+            if [ "$patch_code" != "200" ] && [ "$patch_code" != "201" ]; then
+              curl -sS -o /dev/null -X POST \
+                "$URL/api/v1/applications/$UUID/envs" \
+                -H "Authorization: Bearer $TOKEN" \
+                -H "Content-Type: application/json" \
+                -d "$payload" || true
+            fi
+          fi
+
+          env_payload=$(jq -nc '{key:"VITE_APP_ENV",value:"production",is_build_time:true,is_preview:false}')
+          env_patch=$(curl -sS -o /dev/null -w "%{http_code}" -X PATCH \
+            "$URL/api/v1/applications/$UUID/envs" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$env_payload" || true)
+          if [ "$env_patch" != "200" ] && [ "$env_patch" != "201" ]; then
+            curl -sS -o /dev/null -X POST \
+              "$URL/api/v1/applications/$UUID/envs" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$env_payload" || true
+          fi
 
           # force=true rebuilds without cache so production never reuses old layers
           http_code=$(curl -sS -o resp.json -w "%{http_code}" -X POST \
