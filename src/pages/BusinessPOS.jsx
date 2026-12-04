@@ -684,8 +684,26 @@ const BusinessPOS = () => {
         : String(loyaltyProgramSettings?.receipt_printer_size || loyaltyProgramSettings?.receiptPrinterSize || activeConfig?.receipt_printer_size || activeConfig?.receiptPrinterSize || '3inch').toLowerCase();
 
     // Kiosk & Credit Settings
+    const parseBoolFlag = (val, fallback = true) => {
+        if (val === undefined || val === null) return fallback;
+        if (typeof val === 'boolean') return val;
+        if (typeof val === 'number') return val !== 0;
+        const s = String(val).trim().toLowerCase();
+        if (s === 'false' || s === '0' || s === 'no') return false;
+        if (s === 'true' || s === '1' || s === 'yes') return true;
+        return fallback;
+    };
+
     const [localPosKioskPin, setLocalPosKioskPin] = useState(null);
-    const [localPosKioskEnabled, setLocalPosKioskEnabled] = useState(null);
+    const [localPosKioskEnabled, setLocalPosKioskEnabled] = useState(() => {
+        try {
+            const stored = localStorage.getItem('pos_kiosk_enabled');
+            if (stored !== null) return stored === 'true';
+        } catch {
+            // Ignore storage errors
+        }
+        return null;
+    });
     const [localPosAllowCredit, setLocalPosAllowCredit] = useState(null);
 
     const posKioskPin = localPosKioskPin !== null
@@ -694,11 +712,11 @@ const BusinessPOS = () => {
 
     const posKioskEnabled = localPosKioskEnabled !== null
         ? localPosKioskEnabled
-        : Boolean(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled ?? true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled, true);
 
     const posAllowCredit = localPosAllowCredit !== null
         ? localPosAllowCredit
-        : Boolean(loyaltyProgramSettings?.pos_allow_credit ?? loyaltyProgramSettings?.posAllowCredit ?? activeConfig?.pos_allow_credit ?? true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_allow_credit ?? loyaltyProgramSettings?.posAllowCredit ?? activeConfig?.pos_allow_credit, true);
 
     // POS Pictures / Images Settings (Internal & Kiosk)
     const [localPosShowImages, setLocalPosShowImages] = useState(() => {
@@ -713,13 +731,20 @@ const BusinessPOS = () => {
 
     const posShowImages = localPosShowImages !== null
         ? localPosShowImages
-        : Boolean(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images ?? true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images, true);
 
     useEffect(() => {
         if (!posAllowCredit && isCreditMode) {
             setIsCreditMode(false);
         }
     }, [posAllowCredit, isCreditMode]);
+
+    useEffect(() => {
+        if (!posKioskEnabled && isKioskMode) {
+            setIsKioskMode(false);
+            try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
+        }
+    }, [posKioskEnabled, isKioskMode]);
 
     // Kiosk Customization & Configuration
     const defaultKioskConfig = useMemo(() => ({
@@ -1037,9 +1062,18 @@ const BusinessPOS = () => {
     const handleSavePosSettings = async (overrides = {}) => {
         setPosSettingsSaveStatus('saving');
         const resolvedShowImages = overrides.pos_show_images !== undefined ? overrides.pos_show_images : posShowImages;
+        const resolvedKioskEnabled = overrides.pos_kiosk_enabled !== undefined ? overrides.pos_kiosk_enabled : posKioskEnabled;
         if (overrides.pos_show_images !== undefined) {
             setLocalPosShowImages(overrides.pos_show_images);
             try { localStorage.setItem('pos_show_pictures', String(overrides.pos_show_images)); } catch { /* ignore */ }
+        }
+        if (overrides.pos_kiosk_enabled !== undefined) {
+            setLocalPosKioskEnabled(overrides.pos_kiosk_enabled);
+            try { localStorage.setItem('pos_kiosk_enabled', String(overrides.pos_kiosk_enabled)); } catch { /* ignore */ }
+            if (!overrides.pos_kiosk_enabled) {
+                setIsKioskMode(false);
+                try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
+            }
         }
         const payload = {
             print_show_loyalty: overrides.print_show_loyalty !== undefined ? overrides.print_show_loyalty : printShowLoyalty,
@@ -1047,7 +1081,7 @@ const BusinessPOS = () => {
             print_show_gst: overrides.print_show_gst !== undefined ? overrides.print_show_gst : printShowGst,
             receipt_printer_size: overrides.receipt_printer_size !== undefined ? overrides.receipt_printer_size : receiptPrinterSize,
             pos_kiosk_pin: overrides.pos_kiosk_pin !== undefined ? overrides.pos_kiosk_pin : (localPosKioskPin !== null ? localPosKioskPin : posKioskPin),
-            pos_kiosk_enabled: overrides.pos_kiosk_enabled !== undefined ? overrides.pos_kiosk_enabled : posKioskEnabled,
+            pos_kiosk_enabled: resolvedKioskEnabled,
             pos_allow_credit: overrides.pos_allow_credit !== undefined ? overrides.pos_allow_credit : posAllowCredit,
             pos_show_images: resolvedShowImages,
             pos_kiosk_config: overrides.pos_kiosk_config !== undefined ? overrides.pos_kiosk_config : kioskConfig
@@ -9688,7 +9722,10 @@ const BusinessPOS = () => {
                                             type="checkbox"
                                             checked={posKioskEnabled}
                                             onChange={(e) => {
-                                                setLocalPosKioskEnabled(e.target.checked);
+                                                const val = e.target.checked;
+                                                setLocalPosKioskEnabled(val);
+                                                try { localStorage.setItem('pos_kiosk_enabled', String(val)); } catch { /* ignore */ }
+                                                handleSavePosSettings({ pos_kiosk_enabled: val });
                                             }}
                                             style={{ width: '22px', height: '22px', cursor: 'pointer', accentColor: '#4F46E5' }}
                                         />

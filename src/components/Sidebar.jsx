@@ -516,6 +516,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
         if (path.includes('/billing/simple') || path.includes('/billing/records')) return 'Simple Billing';
         if (path.includes('/dashboard')) return 'Dashboard';
         if (path.includes('/sales/orders')) return 'Sales Orders';
+        if (path.includes('/generate-invoice')) return 'Generate Invoice';
         if (path.includes('/sales/invoice')) return 'Sales Invoice';
         if (path.includes('/sales/loyalty')) return 'Loyalty Points';
         if (path.includes('/sales/delivery')) return 'Delivery';
@@ -933,7 +934,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                             </div>
 
                             <button
-                                onClick={() => handleItemClick('Generate Invoice', '/sales/invoice?create=true')}
+                                onClick={() => handleItemClick('Generate Invoice', '/generate-invoice')}
                                 style={{
                                     width: '100%',
                                     padding: '0.85rem',
@@ -987,7 +988,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                                     {item.label === 'Dashboard' && (
                                         <>
                                             <button
-                                                onClick={() => handleItemClick('Generate Invoice', '/sales/invoice?create=true')}
+                                                onClick={() => handleItemClick('Generate Invoice', '/generate-invoice')}
                                                 style={{
                                                     width: '100%', padding: '0.75rem', borderRadius: '10px',
                                                     background: 'linear-gradient(135deg, #1B6B3A 0%, #135029 100%)',

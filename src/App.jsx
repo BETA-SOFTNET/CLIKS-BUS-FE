@@ -223,10 +223,10 @@ function AuthenticatedApp() {
   const { user } = useAuth();
 
   // Strict Restriction: If Sub-ID is configured for "Generate Invoice Only",
-  // lock all navigation and redirect any non-invoice route immediately to /sales/invoice?create=true
+  // lock all navigation and redirect any non-invoice route immediately to /generate-invoice
   if (isInvoiceOnlyUser(user)) {
-    if (!location.pathname.startsWith('/sales/invoice')) {
-      return <Navigate to="/sales/invoice?create=true" replace />;
+    if (!location.pathname.startsWith('/generate-invoice') && !location.pathname.startsWith('/sales/invoice')) {
+      return <Navigate to="/generate-invoice" replace />;
     }
   }
 
@@ -285,6 +285,8 @@ function AuthenticatedApp() {
                 <Route path="/categories" element={<Navigate to="/inventory/categories" replace />} />
                 <Route path="/barcode" element={<BusinessBarcode />} />
                 <Route path="/inventory/barcode" element={<Navigate to="/barcode" replace />} />
+                <Route path="/generate-invoice" element={<BusinessBilling standaloneCreateMode={true} />} />
+                <Route path="/sales/generate-invoice" element={<Navigate to="/generate-invoice" replace />} />
                 <Route path="/sales/invoice" element={<BusinessBilling />} />
                 <Route path="/sales/invoices" element={<Navigate to="/sales/invoice" replace />} />
                 <Route path="/sales/eway" element={<Navigate to="/sales/invoice?tab=eway" replace />} />

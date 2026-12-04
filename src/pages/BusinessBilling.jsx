@@ -153,7 +153,7 @@ const INITIAL_BILLING_STAFF = [
     { staff_id: 'STF-02', name: 'Rajesh Patil', vehicle: 'MH-14-EU-4592', mobile: '+91 91234 56711', status: 'Available', avg_time: '42 mins', delivery_success_rate: 98 }
 ];
 
-const BusinessBilling = () => {
+const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
     const { selectedPlan, user } = useAuth();
@@ -265,7 +265,12 @@ const BusinessBilling = () => {
             setIsSalesExporting(false);
         }
     };
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(Boolean(standaloneCreateMode));
+    React.useEffect(() => {
+        if (standaloneCreateMode) {
+            setIsModalOpen(true);
+        }
+    }, [standaloneCreateMode]);
     const [editingInvoice, setEditingInvoice] = useState(null);
     const [isPrinting, setIsPrinting] = useState(false);
     const [printData, setPrintData] = useState(null);
@@ -2663,7 +2668,9 @@ const BusinessBilling = () => {
     });
 
     const closeModal = () => {
-        setIsModalOpen(false);
+        if (!standaloneCreateMode) {
+            setIsModalOpen(false);
+        }
         setEditingInvoice(null);
         setShowLivePreview(false); // Reset live preview mode
         setSelectedCustomerObject(null);
