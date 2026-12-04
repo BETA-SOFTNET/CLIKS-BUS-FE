@@ -2062,12 +2062,6 @@ const BusinessStaffing = () => {
                         <Download size={15} /> {isStaffExporting ? 'Downloading...' : 'Download Staff (CSV)'}
                     </button>
                     <button
-                        onClick={() => setIsStaffImportOpen(true)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'white', color: '#334155', border: '1px solid #CBD5E1', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
-                    >
-                        <Download size={15} style={{ transform: 'rotate(180deg)' }} /> Bulk Import (CSV)
-                    </button>
-                    <button
                         onClick={() => handleOpenFileAppraisal()}
                         style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'white', color: '#EC4899', border: '1px solid #FCE7F3', fontWeight: '750', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
                     >

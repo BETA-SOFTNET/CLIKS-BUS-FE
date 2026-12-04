@@ -1135,28 +1135,6 @@ const BusinessInventory = () => {
                     </button>
                     <button
                         onClick={() => {
-                            setIsImportModalOpen(true);
-                            setImportStep('upload');
-                            setCsvHeaders([]);
-                            setCsvRows([]);
-                            setColumnMap({});
-                            setParsedProducts([]);
-                            setFileName('');
-                        }}
-                        style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
-                            padding: '0.6rem 1rem', borderRadius: '10px',
-                            background: 'white', color: '#334155', border: '1px solid #CBD5E1',
-                            fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                            transition: 'all 0.15s'
-                        }}
-                    >
-                        <Download size={15} style={{ transform: 'rotate(180deg)' }} />
-                        Bulk Import (CSV)
-                    </button>
-                    <button
-                        onClick={() => {
                             if (items.length >= skuLimit) {
                                 alert(`Active Stock SKU limit reached (${skuLimit.toLocaleString()} SKUs on ${activePlan}). Please upgrade your subscription plan to add more products.`);
                                 navigate('/subscription');

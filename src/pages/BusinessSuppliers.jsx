@@ -1406,23 +1406,6 @@ const BusinessSuppliers = () => {
                     </button>
 
                     <button 
-                        onClick={() => {
-                            setIsImportModalOpen(true);
-                            setImportStep('upload');
-                        }}
-                        style={{ 
-                            display: 'flex', alignItems: 'center', gap: '0.5rem', 
-                            padding: '0.65rem 1.25rem', borderRadius: '10px', 
-                            background: 'white', color: '#475569', border: '1px solid #E2E8F0', 
-                            fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer',
-                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
-                        }}
-                    >
-                        <Download size={18} style={{ transform: 'rotate(180deg)' }} />
-                        Bulk Import (CSV)
-                    </button>
-
-                    <button 
                         onClick={handleOpenCreateModal}
                         style={{ 
                             display: 'flex', alignItems: 'center', gap: '0.5rem', 
