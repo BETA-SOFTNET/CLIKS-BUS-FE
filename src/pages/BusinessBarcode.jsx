@@ -2849,6 +2849,7 @@ const BusinessBarcode = () => {
                         </div>
                     </div>
                 </div>
+                </div>
 
                 {/* Right Column: Live Preview Canvas */}
                 <div style={{ position: 'sticky', top: '1.5rem' }}>
@@ -3345,7 +3346,6 @@ const BusinessBarcode = () => {
                     </div>
                 </div>
             )}
-            </div>
         </div>
     );
 };
