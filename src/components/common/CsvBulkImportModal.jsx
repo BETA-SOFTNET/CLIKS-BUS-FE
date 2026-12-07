@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
-import { Download, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Download, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { escapeCsvCell, parseCsvText } from '../../utils/csvHelper';
+
+const MAX_PREVIEW_ROWS = 100;
+const PREVIEW_SLICE_BYTES = 256 * 1024; // 256 KB slice for instant preview on huge files
 
 /**
  * Reusable 3-step CSV Bulk Import modal (Upload -> Column Mapping -> Preview -> Import).
@@ -18,7 +21,10 @@ const CsvBulkImportModal = ({
     templateFilename = 'cliks_template.csv',
     entityPluralLabel = 'records',
     isImporting = false,
-    onImport
+    onImport,
+    onImportFile,
+    getImportJobStatus,
+    onBackgroundJobStarted
 }) => {
     const [step, setStep] = useState('upload');
     const [csvHeaders, setCsvHeaders] = useState([]);
@@ -26,6 +32,27 @@ const CsvBulkImportModal = ({
     const [columnMap, setColumnMap] = useState({});
     const [parsedRecords, setParsedRecords] = useState([]);
     const [fileName, setFileName] = useState('');
+    const [selectedFile, setSelectedFile] = useState(null);
+    const [isPreviewTruncated, setIsPreviewTruncated] = useState(false);
+    const [activeJob, setActiveJob] = useState(null);
+    const [isUploadingFile, setIsUploadingFile] = useState(false);
+
+    useEffect(() => {
+        if (!isOpen || step !== 'progress' || !activeJob?.jobId || !getImportJobStatus) return;
+        if (activeJob.status === 'completed' || activeJob.status === 'failed') return;
+
+        const timer = setInterval(async () => {
+            try {
+                const next = await getImportJobStatus(activeJob.jobId);
+                setActiveJob(next);
+                if (next?.status === 'completed' || next?.status === 'failed') {
+                    clearInterval(timer);
+                }
+            } catch (_) {}
+        }, 1500);
+
+        return () => clearInterval(timer);
+    }, [isOpen, step, activeJob?.jobId, activeJob?.status, getImportJobStatus]);
 
     if (!isOpen) return null;
 
@@ -36,6 +63,10 @@ const CsvBulkImportModal = ({
         setColumnMap({});
         setParsedRecords([]);
         setFileName('');
+        setSelectedFile(null);
+        setIsPreviewTruncated(false);
+        setActiveJob(null);
+        setIsUploadingFile(false);
         onClose();
     };
 
@@ -43,16 +74,26 @@ const CsvBulkImportModal = ({
         const file = e.target.files?.[0];
         if (!file) return;
         setFileName(file.name);
+        setSelectedFile(file);
+
+        const useSlice = Boolean(onImportFile) && file.size > PREVIEW_SLICE_BYTES;
+        setIsPreviewTruncated(useSlice);
+        const blobToRead = useSlice ? file.slice(0, PREVIEW_SLICE_BYTES) : file;
 
         const reader = new FileReader();
         reader.onload = (event) => {
-            const allRows = parseCsvText(event.target?.result || '');
+            let text = event.target?.result || '';
+            if (useSlice) {
+                const lastNewline = text.lastIndexOf('\n');
+                if (lastNewline > 0) text = text.slice(0, lastNewline);
+            }
+            const allRows = parseCsvText(text);
             if (allRows.length < 2) {
                 alert(`The uploaded file must contain a header row and at least one ${entityPluralLabel} row.`);
                 return;
             }
             const headers = allRows[0].map((h) => h.trim());
-            const dataRows = allRows.slice(1);
+            const dataRows = useSlice ? allRows.slice(1, MAX_PREVIEW_ROWS + 1) : allRows.slice(1);
             setCsvHeaders(headers);
             setCsvRows(dataRows);
 
@@ -121,6 +162,19 @@ const CsvBulkImportModal = ({
     const handleExecuteImport = async () => {
         if (hasInvalidRows) {
             alert('Validation failed: Some rows are missing required fields.');
+            return;
+        }
+        if (onImportFile && selectedFile) {
+            try {
+                setIsUploadingFile(true);
+                const job = await onImportFile(selectedFile, columnMap);
+                setActiveJob(job);
+                setStep('progress');
+            } catch (err) {
+                alert(err?.response?.data?.message || err?.message || `Failed to upload ${entityPluralLabel} CSV file.`);
+            } finally {
+                setIsUploadingFile(false);
+            }
             return;
         }
         await onImport(parsedRecords);
@@ -234,6 +288,7 @@ const CsvBulkImportModal = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
                         <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '0.9rem 1rem', borderRadius: '14px', color: '#065F46', fontSize: '0.82rem', fontWeight: '600' }}>
                             <strong>Ready to Import!</strong> {Object.values(columnMap).filter(Boolean).length} database columns mapped for your logged-in account.
+                            {isPreviewTruncated ? ` Showing sample preview of first ${Math.min(parsedRecords.length, MAX_PREVIEW_ROWS)} rows — full file (${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB) will be streamed in the background.` : (parsedRecords.length > MAX_PREVIEW_ROWS ? ` Showing first ${MAX_PREVIEW_ROWS} of ${parsedRecords.length} rows.` : '')}
                         </div>
 
                         <div style={{ border: '1px solid #E2E8F0', borderRadius: '14px', overflow: 'auto', maxHeight: '42vh' }}>
@@ -247,7 +302,7 @@ const CsvBulkImportModal = ({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {parsedRecords.map((rec, idx) => {
+                                    {parsedRecords.slice(0, MAX_PREVIEW_ROWS).map((rec, idx) => {
                                         const rowInvalid = requiredFields.some((rf) => !rec[rf.key]);
                                         return (
                                             <tr key={idx} style={{ borderBottom: '1px solid #F1F5F9', background: rowInvalid ? '#FEF2F2' : 'transparent' }}>
@@ -271,11 +326,68 @@ const CsvBulkImportModal = ({
                             <button
                                 type="button"
                                 onClick={handleExecuteImport}
-                                disabled={isImporting || hasInvalidRows}
-                                style={{ padding: '0.65rem 1.75rem', borderRadius: '10px', background: accentGradient, color: 'white', border: 'none', fontWeight: '800', fontSize: '0.82rem', cursor: hasInvalidRows ? 'not-allowed' : 'pointer' }}
+                                disabled={isImporting || isUploadingFile || hasInvalidRows}
+                                style={{ padding: '0.65rem 1.75rem', borderRadius: '10px', background: accentGradient, color: 'white', border: 'none', fontWeight: '800', fontSize: '0.82rem', cursor: (hasInvalidRows || isUploadingFile) ? 'not-allowed' : 'pointer' }}
                             >
-                                {isImporting ? `Importing ${entityPluralLabel}...` : `Import ${parsedRecords.length} ${entityPluralLabel}`}
+                                {isUploadingFile
+                                    ? 'Uploading CSV...'
+                                    : isImporting
+                                        ? `Importing ${entityPluralLabel}...`
+                                        : onImportFile
+                                            ? `Start Background Import`
+                                            : `Import ${parsedRecords.length} ${entityPluralLabel}`}
                             </button>
+                        </div>
+                    </div>
+                )}
+
+                {step === 'progress' && activeJob && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem', padding: '1rem 0.5rem', textAlign: 'center' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center' }}>
+                            {activeJob.status === 'completed' ? (
+                                <CheckCircle2 size={44} color="#059669" />
+                            ) : activeJob.status === 'failed' ? (
+                                <AlertCircle size={44} color="#DC2626" />
+                            ) : (
+                                <Loader2 size={44} color={accentColor} className="animate-spin" />
+                            )}
+                        </div>
+                        <div>
+                            <h4 style={{ margin: '0 0 0.35rem 0', fontSize: '1.1rem', fontWeight: '850', color: '#0F172A' }}>
+                                {activeJob.status === 'completed'
+                                    ? 'Background Import Completed!'
+                                    : activeJob.status === 'failed'
+                                        ? 'Background Import Failed'
+                                        : `Streaming & Importing ${entityPluralLabel} in Background...`}
+                            </h4>
+                            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748B' }}>
+                                {activeJob.status === 'failed'
+                                    ? (activeJob.error || 'An unexpected error occurred.')
+                                    : `Processed: ${(activeJob.processedRows || 0).toLocaleString()} rows • Imported: ${(activeJob.insertedRows || 0).toLocaleString()}${activeJob.skippedRows ? ` • Skipped: ${activeJob.skippedRows.toLocaleString()}` : ''}`}
+                            </p>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', marginTop: '0.5rem' }}>
+                            {activeJob.status !== 'completed' && activeJob.status !== 'failed' && onBackgroundJobStarted && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onBackgroundJobStarted(activeJob);
+                                        resetAndClose();
+                                    }}
+                                    style={{ padding: '0.65rem 1.4rem', borderRadius: '10px', background: '#F1F5F9', color: '#334155', border: '1px solid #CBD5E1', fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer' }}
+                                >
+                                    Continue Working in Background
+                                </button>
+                            )}
+                            {(activeJob.status === 'completed' || activeJob.status === 'failed') && (
+                                <button
+                                    type="button"
+                                    onClick={resetAndClose}
+                                    style={{ padding: '0.65rem 1.75rem', borderRadius: '10px', background: accentGradient, color: 'white', border: 'none', fontWeight: '800', fontSize: '0.82rem', cursor: 'pointer' }}
+                                >
+                                    Done
+                                </button>
+                            )}
                         </div>
                     </div>
                 )}

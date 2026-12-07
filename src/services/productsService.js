@@ -89,6 +89,16 @@ export const productsService = {
 
     // Import / Export
     importProducts: (data) => apiClient.post('/products/import', data).then(res => res.data.data || res.data),
+    importProductsFile: (file, columnMap) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('columnMap', JSON.stringify(columnMap || {}));
+        return apiClient.post('/products/import-file', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 120000
+        }).then(res => res.data.data || res.data);
+    },
+    getImportJobStatus: (jobId) => apiClient.get(`/products/import-jobs/${jobId}`).then(res => res.data.data || res.data),
     exportProducts: () => apiClient.get('/products/export').then(res => res.data.data || res.data),
 
     // Actions

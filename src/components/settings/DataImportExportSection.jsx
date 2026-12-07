@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     Database,
@@ -374,7 +374,9 @@ const BULK_MODULES = [
         ],
         queryKeys: [['products']],
         exportFn: () => productsService.exportProducts(),
-        importFn: (records) => productsService.importProducts({ products: records })
+        importFn: (records) => productsService.importProducts({ products: records }),
+        importFileFn: (file, columnMap) => productsService.importProductsFile(file, columnMap),
+        getJobStatusFn: (jobId) => productsService.getImportJobStatus(jobId)
     },
     {
         id: 'customers',
@@ -540,6 +542,29 @@ const DataImportExportSection = () => {
     const queryClient = useQueryClient();
     const [activeModule, setActiveModule] = useState(null);
     const [exportingId, setExportingId] = useState(null);
+    const [backgroundJob, setBackgroundJob] = useState(null);
+
+    useEffect(() => {
+        if (!backgroundJob?.jobId || !backgroundJob?.getJobStatusFn) return;
+        if (backgroundJob.status === 'completed' || backgroundJob.status === 'failed') return;
+
+        const timer = setInterval(async () => {
+            try {
+                const next = await backgroundJob.getJobStatusFn(backgroundJob.jobId);
+                setBackgroundJob((prev) => (prev ? { ...prev, ...next } : null));
+                if (next?.status === 'completed') {
+                    clearInterval(timer);
+                    (backgroundJob.queryKeys || []).forEach((qk) => {
+                        queryClient.invalidateQueries({ queryKey: qk });
+                    });
+                } else if (next?.status === 'failed') {
+                    clearInterval(timer);
+                }
+            } catch (_) {}
+        }, 2000);
+
+        return () => clearInterval(timer);
+    }, [backgroundJob?.jobId, backgroundJob?.status, queryClient]);
 
     const importMutation = useMutation({
         mutationFn: async ({ moduleConfig, records }) => moduleConfig.importFn(records),
@@ -605,6 +630,31 @@ const DataImportExportSection = () => {
                             </p>
                         </div>
                     </div>
+                    {backgroundJob && (
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '0.45rem 0.85rem',
+                            borderRadius: '999px',
+                            background: backgroundJob.status === 'failed' ? '#FEF2F2' : '#ECFDF5',
+                            border: `1px solid ${backgroundJob.status === 'failed' ? '#FECACA' : '#A7F3D0'}`,
+                            color: backgroundJob.status === 'failed' ? '#B91C1C' : '#065F46',
+                            fontSize: '0.78rem',
+                            fontWeight: 700
+                        }}>
+                            {backgroundJob.status !== 'completed' && backgroundJob.status !== 'failed' && (
+                                <Loader2 size={14} className="animate-spin" />
+                            )}
+                            <span>
+                                {backgroundJob.status === 'completed'
+                                    ? `Background import finished: ${(backgroundJob.insertedRows || 0).toLocaleString()} ${backgroundJob.label} imported`
+                                    : backgroundJob.status === 'failed'
+                                        ? `Background import failed: ${backgroundJob.error || 'Error'}`
+                                        : `Importing ${backgroundJob.label}: ${(backgroundJob.processedRows || 0).toLocaleString()} rows processed...`}
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 <div style={{ padding: '0 1.5rem' }}>
@@ -717,6 +767,16 @@ const DataImportExportSection = () => {
                     onImport={(records) =>
                         importMutation.mutateAsync({ moduleConfig: activeModule, records })
                     }
+                    onImportFile={activeModule.importFileFn}
+                    getImportJobStatus={activeModule.getJobStatusFn}
+                    onBackgroundJobStarted={(job) => {
+                        setBackgroundJob({
+                            ...job,
+                            label: activeModule.entityPluralLabel,
+                            queryKeys: activeModule.queryKeys,
+                            getJobStatusFn: activeModule.getJobStatusFn
+                        });
+                    }}
                 />
             )}
         </>
