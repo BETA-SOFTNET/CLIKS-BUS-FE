@@ -149,7 +149,7 @@ const ProductLauncher = ({ onClose }) => {
                     const bnxToken = localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token') || '';
                     if (bnxToken) {
                         const sep = targetUrl.includes('?') ? '&' : '?';
-                        targetUrl = `${targetUrl}${sep}bnx-auth-token=${encodeURIComponent(bnxToken)}`;
+                        targetUrl = `${targetUrl}${sep}token=${encodeURIComponent(bnxToken)}`;
                     }
                 }
                 window.open(targetUrl, '_blank', 'noopener,noreferrer');

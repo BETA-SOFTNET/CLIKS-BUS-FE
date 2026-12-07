@@ -1092,7 +1092,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                         onClick={() => {
                             const bnxToken = localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token') || '';
                             const storageUrl = bnxToken
-                                ? `https://storage.beta-softnet.com/?bnx-auth-token=${encodeURIComponent(bnxToken)}`
+                                ? `https://storage.beta-softnet.com/?token=${encodeURIComponent(bnxToken)}`
                                 : 'https://storage.beta-softnet.com/';
                             window.open(storageUrl, '_blank', 'noopener,noreferrer');
                         }}
