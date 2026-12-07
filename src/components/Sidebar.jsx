@@ -274,7 +274,9 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
     return (
         <button
             className={`sidebar-item ${isActive ? 'active' : ''}`}
+            disabled={Boolean(item.comingSoon)}
             onClick={() => {
+                if (item.comingSoon) return;
                 if (isLocked) {
                     const requiredPlan = getRequiredPlanForFeature(featureCode);
                     alert(`Your current plan (${activePlan}) does not include access to ${item.label}. Please upgrade to ${requiredPlan} or higher to unlock access.`);
@@ -289,6 +291,8 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                 fontSize: isChild ? '0.85rem' : '0.92rem',
                 background: backgroundStyle,
                 color: activeText,
+                opacity: item.comingSoon ? 0.72 : 1,
+                cursor: item.comingSoon ? 'not-allowed' : 'pointer',
                 borderLeft: isChild && isActive ? `3px solid ${isSales ? '#EA580C' : (isAdmin ? '#3730A3' : (isSupport ? '#1D4ED8' : '#135029'))}` : 'none',
                 boxShadow: isActive && (isAdmin || isSales || isSupport) ? `0 4px 12px ${isSales ? 'rgba(234, 88, 12, 0.2)' : (isAdmin ? 'rgba(79, 70, 229, 0.2)' : 'rgba(59, 130, 246, 0.2)')}` : 'none'
             }}
@@ -306,6 +310,25 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                         {displayLabel}
                     </span>
                 </div>
+                {item.comingSoon && (
+                    <span
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            background: 'rgba(217, 119, 6, 0.14)',
+                            color: '#B45309',
+                            border: '1px solid rgba(217, 119, 6, 0.3)',
+                            padding: '1px 6px',
+                            borderRadius: '999px',
+                            fontSize: '9px',
+                            fontWeight: '800',
+                            flexShrink: 0,
+                            whiteSpace: 'nowrap'
+                        }}
+                    >
+                        Coming Soon
+                    </span>
+                )}
                 {isLocked && (
                     <span 
                         title={`Locked in ${activePlan} - Upgrade to unlock`}
@@ -716,7 +739,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
             { label: 'Marketing', icon: Megaphone, path: '/marketing', permission: PERMISSIONS.MARKETING }
         ],
         social: [
-            { label: 'PARTNER LAUNCH DESK', icon: UsersRound, path: '/social/betaclub', color: '#FFD700' },
+            { label: 'PARTNER LAUNCH DESK', icon: UsersRound, path: '/social/betaclub', color: '#FFD700', comingSoon: true },
             { label: 'Trading docs', icon: LineChart, path: '/social/trading' }
         ],
         financeMode: [
@@ -1063,11 +1086,17 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
 
             {/* Fixed Sidebar Footer - Responsive Compact Layout (Method 1 & Method 3) */}
             <div className="sidebar-footer-container">
-                {/* Storage Card - Relocated in removed FIN-PRO sidebar area */}
+                {/* Storage Card - Connects directly to storage.beta-softnet.com with bnx-auth-token */}
                 {!isSocialMode && !isFinanceMode && !isAdminMode && !isSalesAgentMode && !isInvoiceOnlyUser(user) && (
                     <div 
-                        onClick={() => setIsStorageModalOpen(true)}
-                        title="Click to view Storage Allocation & Breakdown"
+                        onClick={() => {
+                            const bnxToken = localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token') || '';
+                            const storageUrl = bnxToken
+                                ? `https://storage.beta-softnet.com/?bnx-auth-token=${encodeURIComponent(bnxToken)}`
+                                : 'https://storage.beta-softnet.com/';
+                            window.open(storageUrl, '_blank', 'noopener,noreferrer');
+                        }}
+                        title="Open Cliks Storage (storage.beta-softnet.com)"
                         className="sidebar-storage-card"
                     >
                         {/* Left Info Column */}

@@ -47,6 +47,14 @@ const ALL_PRODUCTS = [
         icon: '/cliksbusiness_logo.png',
         color: '#047857', // Dark Green
         url: 'https://cliksbusiness.com/'
+    },
+    {
+        name: 'Storage',
+        category: 'Business',
+        icon: '/storagelogo.png',
+        color: '#2563EB', // Blue
+        url: 'https://storage.beta-softnet.com/',
+        passAuthToken: true
     }
 ];
 
@@ -136,7 +144,15 @@ const ProductLauncher = ({ onClose }) => {
             
             const product = ALL_PRODUCTS.find(p => p.name === name);
             if (product && product.url) {
-                window.open(product.url, '_blank', 'noopener,noreferrer');
+                let targetUrl = product.url;
+                if (product.passAuthToken) {
+                    const bnxToken = localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token') || '';
+                    if (bnxToken) {
+                        const sep = targetUrl.includes('?') ? '&' : '?';
+                        targetUrl = `${targetUrl}${sep}bnx-auth-token=${encodeURIComponent(bnxToken)}`;
+                    }
+                }
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
             }
         }
     };

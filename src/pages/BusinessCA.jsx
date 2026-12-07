@@ -123,7 +123,8 @@ export default function BusinessCA({ mode }) {
     // In business mode (/finance/fintech), Audit Center is accessible to all business accounts.
     // In personal CA mode (/ca), access is restricted to verified ICAI CA members.
     const isCaVerified = activeMode === 'business' || isAccountIcaiVerified;
-    const isFinProSubscribed = activeMode === 'business' || Boolean(icaiVerification?.isSubscribed);
+    // FIN-PRO is free (not charged) for now
+    const isFinProSubscribed = true;
 
     useEffect(() => {
         if (typeof window === 'undefined') return;

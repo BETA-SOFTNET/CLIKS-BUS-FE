@@ -1342,52 +1342,7 @@ const BusinessSubscription = () => {
             </div>
 
             {/* Custom Modern Tabs */}
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
-                <div className="sub-tabs-pill-container" style={{ 
-                    display: 'flex', 
-                    padding: '0.4rem', 
-                    borderRadius: '24px', 
-                    gap: '0.25rem',
-                    flexWrap: 'wrap',
-                    justifyContent: 'center'
-                }}>
-                    {[
-                        { id: 'business', label: 'Business', icon: ShieldCheck, color: '#1B6B3A' },
-                        { id: 'ca', label: 'FIN-PRO', icon: Award, color: '#1E3A8A' },
-                        { id: 'betaclub', label: 'PARTNER LAUNCH DESK', icon: Crown, color: '#7C3AED' }
-                    ].map((tab) => {
-                        const isTabActive = activeCategory === tab.id;
-                        return (
-                            <button
-                                key={tab.id}
-                                className={`sub-tab-btn ${isTabActive ? 'active' : ''}`}
-                                onClick={() => setActiveCategory(tab.id)}
-                                style={{
-                                    padding: '0.75rem 2rem',
-                                    borderRadius: '20px',
-                                    border: 'none',
-                                    background: isTabActive 
-                                        ? `linear-gradient(135deg, ${tab.color} 0%, #0c0f1d 160%)` 
-                                        : 'transparent',
-                                    fontSize: '0.9rem',
-                                    fontWeight: '800',
-                                    cursor: 'pointer',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.05em',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '0.5rem',
-                                    transform: isTabActive ? 'scale(1.04)' : 'scale(1)',
-                                    boxShadow: isTabActive ? `0 10px 15px -3px ${tab.color}40` : 'none'
-                                }}
-                            >
-                                <tab.icon size={16} />
-                                {tab.label}
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
+            {/* Only Books (Business) subscription is active; Fin-Pro & PLD subscriptions are hidden */}
 
             {/* Nested Sub-selector when Beta Club is active */}
             {activeCategory === 'betaclub' && (
