@@ -38,17 +38,17 @@ export const BranchSelector = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [isOpen]);
 
-    // Only display topbar showroom selection if the business owner actually has showroom(s)
-    const hasShowrooms = Array.isArray(branches) && branches.length > 0;
-    if (!hasShowrooms) {
+    // Only display topbar branch selection after a second branch has been created (2+ branches)
+    const hasMultipleBranches = Array.isArray(branches) && branches.length >= 2;
+    if (!isLocked && !hasMultipleBranches) {
         return null;
     }
 
-    // If Sub-ID showroom manager (strictly locked to assigned branch)
+    // If Sub-ID branch manager (strictly locked to assigned branch)
     if (isLocked) {
         return (
             <div 
-                title={`Showroom Manager: Scoped exclusively to ${activeBranchName}`}
+                title={`Branch Manager: Scoped exclusively to ${activeBranchName}`}
                 style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -128,8 +128,8 @@ export const BranchSelector = () => {
                     flexShrink: 0
                 }} />
                 
-                <span className="branch-selector-text" title={isAll ? t('allShowroomsConsolidated', 'All Showrooms (Consolidated)') : activeBranchName} style={{ maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {isAll ? t('allShowrooms', 'All Showrooms') : activeBranchName}
+                <span className="branch-selector-text" title={isAll ? t('allBranchesConsolidated', 'All Branches (Consolidated)') : activeBranchName} style={{ maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {isAll ? t('allBranches', 'All Branches') : activeBranchName}
                 </span>
 
                 <ChevronDown 
@@ -178,17 +178,17 @@ export const BranchSelector = () => {
                             justifyContent: 'space-between',
                             borderBottom: '1px solid #F1F5F9'
                         }}>
-                            <span>{t('branchScope', 'Branch / Showroom Scope')}</span>
+                            <span>{t('branchScope', 'Branch Scope')}</span>
                             <span style={{ color: '#059669', fontSize: '10px' }}>
                                 {branches.length} {t('registered', 'Registered')}
                             </span>
                         </div>
 
-                        {/* Option 1: Consolidated View (All Showrooms) */}
+                        {/* Option 1: Consolidated View (All Branches) */}
                         <div
                             onClick={() => {
                                 if (isMultiShowroomLocked) {
-                                    alert(`Multi-Showroom Consolidated Toggle is locked on your current plan (1 Branch limit). Please upgrade to Standard Plan (Tier 3 - 2 Branches) or higher to unlock multi-showroom management.`);
+                                    alert(`Multi-Branch Consolidated Toggle is locked on your current plan (1 Branch limit). Please upgrade to Standard Plan (Tier 3 - 2 Branches) or higher to unlock multi-branch management.`);
                                     navigate('/subscription');
                                     return;
                                 }
@@ -229,7 +229,7 @@ export const BranchSelector = () => {
                                 </div>
                                 <div style={{ textAlign: 'left' }}>
                                     <div style={{ fontSize: '13px', fontWeight: '800', color: isAll ? '#166534' : '#1E293B' }}>
-                                        {t('allShowrooms', 'All Showrooms')}
+                                        {t('allBranches', 'All Branches')}
                                     </div>
                                     <div style={{ fontSize: '11px', color: '#64748B' }}>
                                         {t('consolidatedAnalyticsDesc', 'Company-wide consolidated data')}
@@ -250,7 +250,7 @@ export const BranchSelector = () => {
                                 letterSpacing: '0.5px',
                                 color: '#94A3B8'
                             }}>
-                                Individual Showrooms
+                                Individual Branches
                             </div>
                         )}
 
@@ -317,13 +317,13 @@ export const BranchSelector = () => {
                             );
                         })}
 
-                        {/* Footer Link to Showrooms Configuration */}
+                        {/* Footer Link to Branches Configuration */}
                         <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
                             <button
                                 onClick={() => {
                                     setIsOpen(false);
                                     if (branches.length >= branchLimit) {
-                                        alert(`Your current plan allows up to ${branchLimit} internal branch(es). Please upgrade to Standard Plan (Tier 3 - 2 Branches) or higher to register additional showrooms.`);
+                                        alert(`Your current plan allows up to ${branchLimit} internal branch(es). Please upgrade to Standard Plan (Tier 3 - 2 Branches) or higher to register additional branches.`);
                                         navigate('/subscription');
                                         return;
                                     }
@@ -357,7 +357,7 @@ export const BranchSelector = () => {
                                 }}
                             >
                                 <Plus size={14} />
-                                <span>Manage Showrooms & Stock</span>
+                                <span>Manage Branches & Stock</span>
                             </button>
                         </div>
                     </motion.div>
