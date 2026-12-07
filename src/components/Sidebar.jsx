@@ -73,7 +73,7 @@ import {
     QrCode,
     FolderTree,
     Award,
-    Lock
+    LockKeyhole
 } from 'lucide-react';
 
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -209,17 +209,16 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    background: 'rgba(239, 68, 68, 0.08)',
-                                    color: '#DC2626',
-                                    border: '1px solid rgba(239, 68, 68, 0.2)',
-                                    padding: '3px',
-                                    borderRadius: '6px',
+                                    color: '#64748B',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    padding: 0,
                                     marginLeft: 'auto',
                                     marginRight: '6px',
                                     flexShrink: 0
                                 }}
                             >
-                                <Lock size={11} strokeWidth={2.5} />
+                                <LockKeyhole size={14} strokeWidth={2} />
                             </span>
                         )}
                     </div>
@@ -334,15 +333,14 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            background: 'rgba(239, 68, 68, 0.08)',
-                            color: '#DC2626',
-                            border: '1px solid rgba(239, 68, 68, 0.2)',
-                            padding: '3px',
-                            borderRadius: '6px',
+                            color: '#64748B',
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
                             flexShrink: 0
                         }}
                     >
-                        <Lock size={11} strokeWidth={2.5} />
+                        <LockKeyhole size={14} strokeWidth={2} />
                     </span>
                 )}
             </div>
