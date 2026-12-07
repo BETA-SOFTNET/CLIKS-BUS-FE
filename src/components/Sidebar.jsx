@@ -208,20 +208,18 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                                 style={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
-                                    gap: '2px',
+                                    justifyContent: 'center',
                                     background: 'rgba(239, 68, 68, 0.08)',
                                     color: '#DC2626',
                                     border: '1px solid rgba(239, 68, 68, 0.2)',
-                                    padding: '1px 5px',
-                                    borderRadius: '5px',
-                                    fontSize: '9px',
-                                    fontWeight: '800',
+                                    padding: '3px',
+                                    borderRadius: '6px',
                                     marginLeft: 'auto',
-                                    marginRight: '6px'
+                                    marginRight: '6px',
+                                    flexShrink: 0
                                 }}
                             >
-                                <Lock size={9} strokeWidth={2.5} />
-                                <span>LOCKED</span>
+                                <Lock size={11} strokeWidth={2.5} />
                             </span>
                         )}
                     </div>
@@ -335,19 +333,16 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                         style={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '2px',
+                            justifyContent: 'center',
                             background: 'rgba(239, 68, 68, 0.08)',
                             color: '#DC2626',
                             border: '1px solid rgba(239, 68, 68, 0.2)',
-                            padding: '1px 5px',
-                            borderRadius: '5px',
-                            fontSize: '9px',
-                            fontWeight: '800',
+                            padding: '3px',
+                            borderRadius: '6px',
                             flexShrink: 0
                         }}
                     >
-                        <Lock size={9} strokeWidth={2.5} />
-                        <span>LOCKED</span>
+                        <Lock size={11} strokeWidth={2.5} />
                     </span>
                 )}
             </div>
