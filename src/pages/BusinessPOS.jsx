@@ -2820,26 +2820,44 @@ const BusinessPOS = () => {
 
         const matchedProd = findProductByBarcodeOrQr(code, inventory);
         if (matchedProd) {
+            const rawP = matchedProd.rawProduct || matchedProd;
             const isWeighted = isProductWeighted(matchedProd) || Boolean(isScaleBarcode);
             const finalWeight = scannedWeight || (isWeighted ? 1.000 : null);
+            const batchNo = matchedProd.batch_number || rawP.batch_number || rawP.batch_no || '';
+            const itemMrp = parseFloat(matchedProd.mrp ?? rawP.mrp ?? 0) || 0;
+            const itemPrice = parseFloat(matchedProd.price ?? matchedProd.selling_price ?? 0) || 0;
+            const rawDisc = parseFloat(matchedProd.discount_percentage ?? matchedProd.discount ?? rawP.discount_percentage ?? rawP.discount ?? 0) || 0;
+            const discountPct = rawDisc > 0 ? Math.round(rawDisc) : (itemMrp > itemPrice && itemPrice > 0 ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0);
+            const expDateStr = matchedProd.expiry_date || rawP.expiry_date || '';
+            const isDamaged = matchedProd.status === 'damaged' || rawP.status === 'damaged' || (parseFloat(matchedProd.damaged_stock ?? rawP.damaged_stock ?? 0) > 0);
+            const isExpired = matchedProd.status === 'expired' || rawP.status === 'expired' || (parseFloat(matchedProd.expired_stock ?? rawP.expired_stock ?? 0) > 0) || (Boolean(expDateStr) && expDateStr !== '2029-01-10' && new Date(String(expDateStr).slice(0, 10)) < new Date(new Date().toDateString()));
+            const conditionStatus = isExpired ? 'EXPIRED' : (isDamaged ? 'DAMAGED' : null);
 
             addToCart(matchedProd, finalWeight);
-            playPosBeep(isWeighted ? 'weight' : 'success');
+            playPosBeep(conditionStatus ? 'error' : (isWeighted ? 'weight' : 'success'));
 
             setScanNotification({
                 show: true,
-                type: 'success',
+                type: conditionStatus ? 'warning' : 'success',
                 productName: matchedProd.name,
-                price: matchedProd.price,
+                category: matchedProd.category || rawP.category || 'General',
+                unit: matchedProd.unit || rawP.primary_unit || 'PCS',
+                sku: matchedProd.sku || rawP.sku || '',
+                batchNumber: batchNo,
+                mrp: itemMrp,
+                discountPercent: discountPct,
+                price: itemPrice,
                 code: matchedProd.barcode || matchedProd.sku || code,
                 weight: finalWeight,
-                isWeighted: isWeighted
+                isWeighted: isWeighted,
+                conditionStatus,
+                expiryDate: expDateStr ? String(expDateStr).slice(0, 10) : ''
             });
 
             if (scanNotificationTimerRef.current) clearTimeout(scanNotificationTimerRef.current);
             scanNotificationTimerRef.current = setTimeout(() => {
                 setScanNotification(null);
-            }, 3000);
+            }, conditionStatus ? 5000 : 3500);
 
             return true;
         } else {
@@ -7708,7 +7726,7 @@ const BusinessPOS = () => {
                             left: '50%',
                             transform: 'translateX(-50%)',
                             zIndex: 99999,
-                            background: scanNotification.type === 'success' ? '#064E3B' : '#7F1D1D',
+                            background: scanNotification.type === 'success' ? '#064E3B' : (scanNotification.type === 'warning' ? '#92400E' : '#7F1D1D'),
                             color: '#FFFFFF',
                             padding: '0.75rem 1.4rem',
                             borderRadius: '16px',
@@ -7717,14 +7735,14 @@ const BusinessPOS = () => {
                             alignItems: 'center',
                             gap: '12px',
                             maxWidth: '90vw',
-                            border: `1.5px solid ${scanNotification.type === 'success' ? '#10B981' : '#EF4444'}`
+                            border: `1.5px solid ${scanNotification.type === 'success' ? '#10B981' : (scanNotification.type === 'warning' ? '#F59E0B' : '#EF4444')}`
                         }}
                     >
                         <div style={{
                             width: '32px',
                             height: '32px',
                             borderRadius: '50%',
-                            background: scanNotification.type === 'success' ? '#047857' : '#991B1B',
+                            background: scanNotification.type === 'success' ? '#047857' : (scanNotification.type === 'warning' ? '#B45309' : '#991B1B'),
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -7733,14 +7751,24 @@ const BusinessPOS = () => {
                             {scanNotification.type === 'success' ? <CheckCircle2 size={18} color="#A7F3D0" /> : <CircleAlert size={18} color="#FECACA" />}
                         </div>
                         <div>
-                            {scanNotification.type === 'success' ? (
+                            {(scanNotification.type === 'success' || scanNotification.type === 'warning') ? (
                                 <div>
-                                    <div style={{ fontSize: '0.9rem', fontWeight: '800', letterSpacing: '-0.01em' }}>
-                                        🛒 Added to Cart: {scanNotification.productName}
+                                    <div style={{ fontSize: '0.9rem', fontWeight: '800', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                        <span>{scanNotification.conditionStatus ? `⚠️ ${scanNotification.conditionStatus} ITEM:` : '🛒 Added to Cart:'} {scanNotification.productName}</span>
+                                        {scanNotification.discountPercent > 0 && (
+                                            <span style={{ background: '#DCFCE7', color: '#166534', padding: '1px 7px', borderRadius: '999px', fontSize: '0.68rem', fontWeight: '900' }}>
+                                                {scanNotification.discountPercent}% OFF
+                                            </span>
+                                        )}
                                     </div>
-                                    <div style={{ fontSize: '0.74rem', color: '#A7F3D0', fontWeight: '600' }}>
+                                    <div style={{ fontSize: '0.74rem', color: scanNotification.type === 'warning' ? '#FDE68A' : '#A7F3D0', fontWeight: '600', marginTop: '2px' }}>
                                         {scanNotification.isWeighted ? `Weight: ${scanNotification.weight} KG • ` : ''}
-                                        Price: {formatCurrency(scanNotification.price)} • Code: {scanNotification.code}
+                                        Price: {formatCurrency(scanNotification.price)}
+                                        {scanNotification.mrp > scanNotification.price ? ` (MRP: ${formatCurrency(scanNotification.mrp)})` : ''}
+                                        {scanNotification.batchNumber ? ` • Batch: ${scanNotification.batchNumber}` : ''}
+                                        {scanNotification.category ? ` • ${scanNotification.category}` : ''}
+                                        {` • Code: ${scanNotification.code}`}
+                                        {scanNotification.conditionStatus === 'EXPIRED' && scanNotification.expiryDate ? ` • Exp: ${scanNotification.expiryDate}` : ''}
                                     </div>
                                 </div>
                             ) : (

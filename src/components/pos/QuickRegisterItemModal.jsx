@@ -1,7 +1,7 @@
 /* eslint-disable react/prop-types */
 import React, { useState, useEffect, useRef, useContext, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Info, Loader2, Scale, Barcode, RefreshCw, Image as ImageIcon, Upload, Trash2 } from 'lucide-react';
+import { X, Plus, Info, Loader2, Scale, Barcode, RefreshCw, Image as ImageIcon, Upload, Trash2, Printer, Tag, AlertTriangle } from 'lucide-react';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { productsService, inventoryService, hsnService, stockService } from '../../services';
 import { CurrencyContext } from '../../context/CurrencyContext';
@@ -54,6 +54,11 @@ export const QuickRegisterItemModal = ({
     const [taxRate, setTaxRate] = useState('18% GST');
     const [sku, setSku] = useState('');
     const [barcode, setBarcode] = useState('');
+    const [batchNumber, setBatchNumber] = useState('');
+    const [mrp, setMrp] = useState('');
+    const [discountPercent, setDiscountPercent] = useState('');
+    const [itemCondition, setItemCondition] = useState('normal'); // 'normal' | 'damaged' | 'expired'
+    const [expiryDate, setExpiryDate] = useState('');
     const [hsnCode, setHsnCode] = useState('');
     const [imageUrl, setImageUrl] = useState('');
     const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -194,6 +199,17 @@ export const QuickRegisterItemModal = ({
             setTaxRate(`${taxVal}% GST`);
             setSku(editingProduct.sku || '');
             setBarcode(editingProduct.barcode || '');
+            const rawP = editingProduct.rawProduct || editingProduct;
+            setBatchNumber(editingProduct.batch_number || rawP.batch_number || '');
+            const editMrp = editingProduct.mrp ?? rawP.mrp ?? '';
+            setMrp(editMrp !== '' && Number(editMrp) > 0 ? String(editMrp) : '');
+            const editDisc = editingProduct.discount_percentage ?? editingProduct.discount ?? rawP.discount_percentage ?? rawP.discount ?? '';
+            setDiscountPercent(editDisc !== '' && Number(editDisc) > 0 ? String(editDisc) : '');
+            const editExp = editingProduct.expiry_date || rawP.expiry_date || '';
+            setExpiryDate(editExp ? String(editExp).slice(0, 10) : '');
+            const isDmg = editingProduct.status === 'damaged' || rawP.status === 'damaged' || (parseFloat(editingProduct.damaged_stock ?? rawP.damaged_stock ?? 0) > 0);
+            const isExp = editingProduct.status === 'expired' || rawP.status === 'expired' || (parseFloat(editingProduct.expired_stock ?? rawP.expired_stock ?? 0) > 0) || (editExp && new Date(String(editExp).slice(0, 10)) < new Date(new Date().toDateString()));
+            setItemCondition(isExp ? 'expired' : (isDmg ? 'damaged' : 'normal'));
             const existingImg = editingProduct.image_url || editingProduct.imageUrl || editingProduct.image || editingProduct.photo || editingProduct.thumbnail || editingProduct.rawProduct?.image_url || editingProduct.rawProduct?.imageUrl || '';
             setImageUrl(existingImg || '');
 
@@ -288,6 +304,11 @@ export const QuickRegisterItemModal = ({
             setTaxRate('18% GST');
             setSku('');
             setBarcode('');
+            setBatchNumber('');
+            setMrp('');
+            setDiscountPercent('');
+            setItemCondition('normal');
+            setExpiryDate('');
             setHsnCode('');
             setImageUrl('');
             setHsnQueryOverride('');
@@ -454,6 +475,14 @@ export const QuickRegisterItemModal = ({
                 product_name: prod?.name || prod?.product_name || variables?.name,
                 sku: prod?.sku || variables?.sku,
                 barcode: prod?.barcode || variables?.barcode || prod?.sku || variables?.sku,
+                batch_number: prod?.batch_number || variables?.batch_number || '',
+                mrp: parseFloat(prod?.mrp ?? variables?.mrp ?? 0) || 0,
+                discount_percentage: parseFloat(prod?.discount_percentage ?? variables?.discount_percentage ?? 0) || 0,
+                discount: parseFloat(prod?.discount ?? variables?.discount ?? 0) || 0,
+                status: prod?.status || variables?.status || 'active',
+                damaged_stock: parseFloat(prod?.damaged_stock ?? variables?.damaged_stock ?? 0) || 0,
+                expired_stock: parseFloat(prod?.expired_stock ?? variables?.expired_stock ?? 0) || 0,
+                expiry_date: prod?.expiry_date || variables?.expiry_date || null,
                 unit: prod?.unit || prod?.primary_unit || variables?.unit || 'PCS',
                 primary_unit: prod?.unit || prod?.primary_unit || variables?.unit || 'PCS',
                 price: parseFloat(prod?.selling_price || prod?.price || variables?.selling_price || variables?.price || 0),
@@ -598,6 +627,10 @@ export const QuickRegisterItemModal = ({
         const defaultHsnCode = (hsnCode || '').trim() || (hsnSuggestions.length > 0 ? (hsnSuggestions[0].hsnCode || hsnSuggestions[0].hsn_code) : '');
 
         const sPrice = parseFloat(sellingPrice) || 0;
+        const parsedMrp = parseFloat(mrp) || 0;
+        const computedDiscount = discountPercent !== '' && !isNaN(parseFloat(discountPercent))
+            ? parseFloat(discountPercent)
+            : (parsedMrp > sPrice && sPrice > 0 ? Math.round(((parsedMrp - sPrice) / parsedMrp) * 100) : 0);
         const resolvedWarehouse = (dbWarehouses && dbWarehouses.length > 0 ? (dbWarehouses[0].id || dbWarehouses[0].name) : null) || 'Main Godown';
 
         const payload = {
@@ -605,6 +638,14 @@ export const QuickRegisterItemModal = ({
             product_name: name.trim(),
             sku: defaultSku,
             barcode: defaultBarcode,
+            batch_number: batchNumber.trim() || null,
+            mrp: parsedMrp > 0 ? parsedMrp : sPrice,
+            discount_percentage: computedDiscount,
+            discount: computedDiscount,
+            status: itemCondition === 'normal' ? 'active' : itemCondition,
+            damaged_stock: itemCondition === 'damaged' ? (cleanOpeningStock > 0 ? cleanOpeningStock : 1) : 0,
+            expired_stock: itemCondition === 'expired' ? (cleanOpeningStock > 0 ? cleanOpeningStock : 1) : 0,
+            expiry_date: expiryDate || null,
             category: defaultCategory,
             category_name: defaultCategory,
             unit: defaultUnit,
@@ -1125,24 +1166,38 @@ export const QuickRegisterItemModal = ({
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                         <div>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>
-                                <Barcode size={13} color="#059669" /> Barcode
-                            </label>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>
+                                    <Barcode size={13} color="#059669" /> Barcode
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={() => setBarcode(generateEan13Barcode())}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '4px',
+                                        padding: '2px 8px',
+                                        borderRadius: '6px',
+                                        border: '1px solid #A7F3D0',
+                                        background: '#ECFDF5',
+                                        color: '#047857',
+                                        fontSize: '0.68rem',
+                                        fontWeight: '800',
+                                        cursor: 'pointer'
+                                    }}
+                                    title="Generate valid EAN-13 barcode"
+                                >
+                                    <RefreshCw size={10} /> Generate
+                                </button>
+                            </div>
                             <input
                                 type="text"
-                                placeholder="Scan or enter barcode"
+                                placeholder="Scan, enter, or click Generate"
                                 value={barcode}
                                 onChange={(e) => setBarcode(e.target.value)}
                                 style={{ width: '100%', padding: '0.75rem', boxSizing: 'border-box', borderRadius: '12px', border: '1px solid #CBD5E1', outline: 'none', fontSize: '0.85rem', fontWeight: 600, background: 'white' }}
                             />
-                            {barcode && (
-                                <div style={{ marginTop: '0.4rem', background: '#FFFFFF', padding: '4px', borderRadius: '8px', border: '1px solid #BBF7D0', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                                    <ProductBarcodeGraphic value={barcode} width={1.5} height={42} fontSize={10} />
-                                    <span style={{ fontSize: '0.6rem', color: '#059669', fontWeight: '700' }}>
-                                        Scannable Barcode
-                                    </span>
-                                </div>
-                            )}
                         </div>
                         <div>
                             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>SKU Code (Optional)</label>
@@ -1155,6 +1210,191 @@ export const QuickRegisterItemModal = ({
                             />
                         </div>
                     </div>
+
+                    {/* Textile / Retail Barcode Details: Batch, MRP, Discount & Condition */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>Batch No</label>
+                            <input
+                                type="text"
+                                placeholder="e.g. B-2026-01"
+                                value={batchNumber}
+                                onChange={(e) => setBatchNumber(e.target.value)}
+                                style={{ width: '100%', padding: '0.7rem', boxSizing: 'border-box', borderRadius: '12px', border: '1px solid #CBD5E1', outline: 'none', fontSize: '0.82rem', fontWeight: 600, background: 'white' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>MRP ({currency?.symbol || '₹'})</label>
+                            <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                placeholder="Original MRP"
+                                value={mrp}
+                                onChange={(e) => {
+                                    const nextMrp = e.target.value;
+                                    setMrp(nextMrp);
+                                    const mVal = parseFloat(nextMrp) || 0;
+                                    const sVal = parseFloat(sellingPrice) || 0;
+                                    if (mVal > sVal && sVal > 0) {
+                                        setDiscountPercent(String(Math.round(((mVal - sVal) / mVal) * 100)));
+                                    }
+                                }}
+                                style={{ width: '100%', padding: '0.7rem', boxSizing: 'border-box', borderRadius: '12px', border: '1px solid #CBD5E1', outline: 'none', fontSize: '0.82rem', fontWeight: 600, background: 'white' }}
+                            />
+                        </div>
+                        <div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                <Tag size={11} color="#059669" /> Discount (%)
+                            </label>
+                            <input
+                                type="number"
+                                min="0"
+                                max="99"
+                                step="any"
+                                placeholder="e.g. 15"
+                                value={discountPercent}
+                                onChange={(e) => {
+                                    const nextDisc = e.target.value;
+                                    setDiscountPercent(nextDisc);
+                                    const dVal = parseFloat(nextDisc) || 0;
+                                    const mVal = parseFloat(mrp) || 0;
+                                    if (mVal > 0 && dVal >= 0 && dVal < 100) {
+                                        setSellingPrice(String((mVal * (1 - dVal / 100)).toFixed(2)));
+                                    }
+                                }}
+                                style={{ width: '100%', padding: '0.7rem', boxSizing: 'border-box', borderRadius: '12px', border: '1px solid #CBD5E1', outline: 'none', fontSize: '0.82rem', fontWeight: 600, background: 'white' }}
+                            />
+                        </div>
+                    </div>
+
+                    {/* Barcode Condition Status (Normal / Damaged / Expired) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: itemCondition === 'expired' ? '1.3fr 1fr' : '1fr', gap: '0.75rem', alignItems: 'end' }}>
+                        <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                Item &amp; Barcode Condition
+                            </label>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                                {[
+                                    { id: 'normal', label: 'Normal', bg: '#ECFDF5', color: '#047857', border: '#10B981' },
+                                    { id: 'damaged', label: 'Damaged', bg: '#FEF2F2', color: '#B91C1C', border: '#EF4444' },
+                                    { id: 'expired', label: 'Expired', bg: '#FFFBEB', color: '#B45309', border: '#F59E0B' }
+                                ].map((cond) => {
+                                    const active = itemCondition === cond.id;
+                                    return (
+                                        <button
+                                            key={cond.id}
+                                            type="button"
+                                            onClick={() => setItemCondition(cond.id)}
+                                            style={{
+                                                flex: 1,
+                                                padding: '0.55rem 0.5rem',
+                                                borderRadius: '10px',
+                                                border: active ? `1.5px solid ${cond.border}` : '1px solid #E2E8F0',
+                                                background: active ? cond.bg : '#FFFFFF',
+                                                color: active ? cond.color : '#64748B',
+                                                fontSize: '0.78rem',
+                                                fontWeight: '800',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            {cond.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        {itemCondition === 'expired' && (
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#B45309', marginBottom: '4px', textTransform: 'uppercase' }}>Expiry Date</label>
+                                <input
+                                    type="date"
+                                    value={expiryDate}
+                                    onChange={(e) => setExpiryDate(e.target.value)}
+                                    style={{ width: '100%', padding: '0.55rem 0.7rem', boxSizing: 'border-box', borderRadius: '10px', border: '1px solid #FCD34D', outline: 'none', fontSize: '0.8rem', fontWeight: 600, background: '#FFFBEB' }}
+                                />
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Live Scannable Textile Barcode Tag Preview */}
+                    {barcode && (() => {
+                        const sVal = parseFloat(sellingPrice) || 0;
+                        const mVal = parseFloat(mrp) || 0;
+                        const dVal = discountPercent !== '' ? parseFloat(discountPercent) || 0 : (mVal > sVal && sVal > 0 ? Math.round(((mVal - sVal) / mVal) * 100) : 0);
+                        const isCondAlert = itemCondition === 'damaged' || itemCondition === 'expired';
+                        return (
+                            <div style={{
+                                background: '#FFFFFF',
+                                borderRadius: '14px',
+                                border: itemCondition === 'damaged'
+                                    ? '2px solid #EF4444'
+                                    : itemCondition === 'expired'
+                                        ? '2px solid #F59E0B'
+                                        : '1.5px solid #A7F3D0',
+                                padding: '0.85rem 1rem',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)'
+                            }}>
+                                {isCondAlert && (
+                                    <div style={{
+                                        width: '100%',
+                                        textAlign: 'center',
+                                        padding: '3px 8px',
+                                        borderRadius: '6px',
+                                        background: itemCondition === 'damaged' ? '#FEF2F2' : '#FFFBEB',
+                                        color: itemCondition === 'damaged' ? '#B91C1C' : '#B45309',
+                                        border: `1px solid ${itemCondition === 'damaged' ? '#FCA5A5' : '#FCD34D'}`,
+                                        fontSize: '0.72rem',
+                                        fontWeight: '900',
+                                        letterSpacing: '0.06em',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '5px'
+                                    }}>
+                                        <AlertTriangle size={12} />
+                                        {itemCondition === 'damaged' ? 'DAMAGED ITEM' : 'EXPIRED ITEM'}
+                                    </div>
+                                )}
+                                <div style={{ fontSize: '0.85rem', fontWeight: '850', color: '#0F172A', textAlign: 'center' }}>
+                                    {name.trim() || 'Product Name'}
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', alignItems: 'center', fontSize: '0.72rem', color: '#475569', fontWeight: '700' }}>
+                                    <span>{category || 'General'}</span>
+                                    {batchNumber && <span>• Batch: {batchNumber}</span>}
+                                    {sku && <span>• SKU: {sku}</span>}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                                    {mVal > sVal && sVal > 0 && (
+                                        <span style={{ textDecoration: 'line-through', color: '#94A3B8', fontSize: '0.78rem', fontWeight: '700' }}>
+                                            {currency?.symbol || '₹'}{mVal}
+                                        </span>
+                                    )}
+                                    <span style={{ fontSize: '0.95rem', fontWeight: '900', color: '#064E3B' }}>
+                                        {currency?.symbol || '₹'}{sVal}
+                                    </span>
+                                    {dVal > 0 && (
+                                        <span style={{
+                                            background: '#DCFCE7',
+                                            color: '#15803D',
+                                            border: '1px solid #86EFAC',
+                                            padding: '1px 7px',
+                                            borderRadius: '999px',
+                                            fontSize: '0.7rem',
+                                            fontWeight: '900'
+                                        }}>
+                                            {dVal}% OFF
+                                        </span>
+                                    )}
+                                </div>
+                                <ProductBarcodeGraphic value={barcode} width={1.5} height={42} fontSize={10} />
+                            </div>
+                        );
+                    })()}
                         <div style={{ position: 'relative' }} ref={hsnContainerRef}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                                 <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>HSN / SAC Code</label>
