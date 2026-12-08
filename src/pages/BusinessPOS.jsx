@@ -739,13 +739,6 @@ const BusinessPOS = () => {
         }
     }, [posAllowCredit, isCreditMode]);
 
-    useEffect(() => {
-        if (!posKioskEnabled && isKioskMode) {
-            setIsKioskMode(false);
-            try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
-        }
-    }, [posKioskEnabled, isKioskMode]);
-
     // Kiosk Customization & Configuration
     const defaultKioskConfig = useMemo(() => ({
         brandName: '',
@@ -807,6 +800,13 @@ const BusinessPOS = () => {
         }
     });
     const [isKioskFullscreen, setIsKioskFullscreen] = useState(Boolean(typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)));
+
+    useEffect(() => {
+        if (!posKioskEnabled && isCustomerViewActive) {
+            setIsCustomerViewActive(false);
+            try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
+        }
+    }, [posKioskEnabled, isCustomerViewActive]);
 
     const handleEnterKioskMode = () => {
         setIsCustomerViewActive(true);
@@ -1071,7 +1071,7 @@ const BusinessPOS = () => {
             setLocalPosKioskEnabled(overrides.pos_kiosk_enabled);
             try { localStorage.setItem('pos_kiosk_enabled', String(overrides.pos_kiosk_enabled)); } catch { /* ignore */ }
             if (!overrides.pos_kiosk_enabled) {
-                setIsKioskMode(false);
+                setIsCustomerViewActive(false);
                 try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
             }
         }
