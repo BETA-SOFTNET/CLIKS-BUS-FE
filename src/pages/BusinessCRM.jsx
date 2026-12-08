@@ -57,6 +57,7 @@ import FilterableTableHead from '../components/FilterableTableHead';
 import { useCurrency } from '../context';
 import { getPlanLimit } from '../utils/subscriptionUtils';
 import { downloadRecordsAsCsv, escapeCsvCell } from '../utils/csvHelper';
+import MonthlyCustomerBillModal from '../components/crm/MonthlyCustomerBillModal';
 
 const COUNTRIES = [
     { code: 'IN', name: 'India', dialCode: '+91', flag: '🇮🇳', minDigits: 10, maxDigits: 10, digits: 10 },
@@ -830,6 +831,7 @@ const BusinessCRM = () => {
 
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [isLedgerModalOpen, setIsLedgerModalOpen] = useState(false);
+    const [monthlyBillParty, setMonthlyBillParty] = useState(null);
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
     const [selectedProfileCustomer, setSelectedProfileCustomer] = useState(null);
     const [selectedParty, setSelectedParty] = useState(null);
@@ -1519,22 +1521,6 @@ const BusinessCRM = () => {
                         Download Customers (CSV)
                     </button>
                     <button 
-                        onClick={() => {
-                            setIsImportModalOpen(true);
-                            setImportStep('upload');
-                        }}
-                        style={{ 
-                            display: 'flex', alignItems: 'center', gap: '0.5rem', 
-                            padding: '0.5rem 1.1rem', borderRadius: '10px', 
-                            background: 'white', color: '#475569', border: '1px solid #E2E8F0', 
-                            fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer',
-                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
-                        }}
-                    >
-                        <Download size={18} style={{ transform: 'rotate(180deg)' }} />
-                        Bulk Import (CSV)
-                    </button>
-                    <button 
                         onClick={(e) => {
                             e.stopPropagation();
                             if (customers.length >= customerLimit) {
@@ -1862,6 +1848,19 @@ const BusinessCRM = () => {
                                             ) : (
                                                 <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
                                                     <button 
+                                                        onClick={(e) => { e.stopPropagation(); setMonthlyBillParty(row); setActiveMenu(null); }}
+                                                        className="crm-btn-secondary"
+                                                        style={{ 
+                                                            display: 'flex', alignItems: 'center', gap: '0.25rem',
+                                                            padding: '0.35rem 0.75rem', borderRadius: '8px', 
+                                                            border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#047857', 
+                                                            fontWeight: '700', fontSize: '0.75rem', cursor: 'pointer'
+                                                        }}
+                                                        title="Generate & print consolidated monthly bill"
+                                                    >
+                                                        <Calendar size={12} /> Monthly Bill
+                                                    </button>
+                                                    <button 
                                                         onClick={(e) => { e.stopPropagation(); viewLedger(row); }}
                                                         className="crm-btn-secondary"
                                                         style={{ 
@@ -1888,6 +1887,12 @@ const BusinessCRM = () => {
                                                         style={{ width: '100%', padding: '0.75rem 1rem', border: 'none', background: 'white', textAlign: 'left', fontSize: '0.8rem', fontWeight: '700', color: '#7C3AED', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
                                                     >
                                                         <FileText size={14} /> View Ledger
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => { setMonthlyBillParty(row); setActiveMenu(null); }}
+                                                        style={{ width: '100%', padding: '0.75rem 1rem', border: 'none', background: 'white', textAlign: 'left', fontSize: '0.8rem', fontWeight: '700', color: '#059669', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', borderTop: '1px solid #F1F5F9' }}
+                                                    >
+                                                        <Calendar size={14} /> Monthly Bill
                                                     </button>
                                                     <button 
                                                         onClick={() => { setSelectedParty(row); setIsPaymentModalOpen(true); setActiveMenu(null); }}
@@ -2593,6 +2598,7 @@ const BusinessCRM = () => {
                                 </div>
                             </div>
                             <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <button onClick={() => setMonthlyBillParty(selectedParty)} className="crm-btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.1rem', borderRadius: '12px', border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#047857', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.2s' }}><Calendar size={16} /> Monthly Bill</button>
                                 <button onClick={() => handlePrintStatement(selectedParty)} className="crm-btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.1rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.2s' }}><Printer size={16} /> Print / Export PDF</button>
                                 {activeConfig.payReminder !== false && (
                                     <button onClick={() => handleShareLedger(selectedParty)} className="crm-btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.1rem', borderRadius: '12px', border: '1px solid #E9D5FF', background: '#F3E8FF', color: '#7C3AED', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.2s' }}><Share2 size={16} /> Share</button>
@@ -2987,6 +2993,14 @@ const BusinessCRM = () => {
                     </div>
                 </div>
             )}
+
+            <MonthlyCustomerBillModal
+                isOpen={Boolean(monthlyBillParty)}
+                onClose={() => setMonthlyBillParty(null)}
+                party={monthlyBillParty}
+                formatCurrency={formatCurrency}
+                businessName={user?.business_name || user?.name || 'Cliks Business'}
+            />
         </div>
     );
 };

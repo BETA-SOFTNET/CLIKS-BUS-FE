@@ -76,7 +76,7 @@ export const BranchProvider = ({ children }) => {
         if (selectedBranchId === 'all' || !selectedBranchId) {
             return {
                 id: 'all',
-                name: 'All Showrooms (Consolidated)',
+                name: 'All Branches (Consolidated)',
                 code: 'HQ',
                 is_all: true
             };
@@ -96,7 +96,7 @@ export const BranchProvider = ({ children }) => {
 
         return {
             id: selectedBranchId,
-            name: `Showroom #${selectedBranchId}`,
+            name: `Branch #${selectedBranchId}`,
             code: 'BR'
         };
     }, [selectedBranchId, branches, isSubId, userBranchId, userBranchName]);
@@ -118,7 +118,7 @@ export const BranchProvider = ({ children }) => {
         selectedBranchId,
         activeBranchId,
         selectedBranch,
-        activeBranchName: selectedBranch?.name || 'All Showrooms',
+        activeBranchName: selectedBranch?.name || 'All Branches',
         switchBranch,
         refreshBranches: fetchBranches
     }), [branches, hasShowrooms, isLoading, isSubId, userBranchId, selectedBranchId, activeBranchId, selectedBranch, switchBranch, fetchBranches]);
@@ -142,8 +142,8 @@ export const useBranch = () => {
             isLocked: false,
             selectedBranchId: 'all',
             activeBranchId: null,
-            selectedBranch: { id: 'all', name: 'All Showrooms (Consolidated)', is_all: true },
-            activeBranchName: 'All Showrooms',
+            selectedBranch: { id: 'all', name: 'All Branches (Consolidated)', is_all: true },
+            activeBranchName: 'All Branches',
             switchBranch: () => {},
             refreshBranches: () => {}
         };

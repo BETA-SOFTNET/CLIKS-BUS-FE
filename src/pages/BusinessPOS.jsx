@@ -684,8 +684,26 @@ const BusinessPOS = () => {
         : String(loyaltyProgramSettings?.receipt_printer_size || loyaltyProgramSettings?.receiptPrinterSize || activeConfig?.receipt_printer_size || activeConfig?.receiptPrinterSize || '3inch').toLowerCase();
 
     // Kiosk & Credit Settings
+    const parseBoolFlag = (val, fallback = true) => {
+        if (val === undefined || val === null) return fallback;
+        if (typeof val === 'boolean') return val;
+        if (typeof val === 'number') return val !== 0;
+        const s = String(val).trim().toLowerCase();
+        if (s === 'false' || s === '0' || s === 'no') return false;
+        if (s === 'true' || s === '1' || s === 'yes') return true;
+        return fallback;
+    };
+
     const [localPosKioskPin, setLocalPosKioskPin] = useState(null);
-    const [localPosKioskEnabled, setLocalPosKioskEnabled] = useState(null);
+    const [localPosKioskEnabled, setLocalPosKioskEnabled] = useState(() => {
+        try {
+            const stored = localStorage.getItem('pos_kiosk_enabled');
+            if (stored !== null) return stored === 'true';
+        } catch {
+            // Ignore storage errors
+        }
+        return null;
+    });
     const [localPosAllowCredit, setLocalPosAllowCredit] = useState(null);
 
     const posKioskPin = localPosKioskPin !== null
@@ -694,11 +712,11 @@ const BusinessPOS = () => {
 
     const posKioskEnabled = localPosKioskEnabled !== null
         ? localPosKioskEnabled
-        : Boolean(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled ?? true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled, true);
 
     const posAllowCredit = localPosAllowCredit !== null
         ? localPosAllowCredit
-        : Boolean(loyaltyProgramSettings?.pos_allow_credit ?? loyaltyProgramSettings?.posAllowCredit ?? activeConfig?.pos_allow_credit ?? true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_allow_credit ?? loyaltyProgramSettings?.posAllowCredit ?? activeConfig?.pos_allow_credit, true);
 
     // POS Pictures / Images Settings (Internal & Kiosk)
     const [localPosShowImages, setLocalPosShowImages] = useState(() => {
@@ -713,7 +731,7 @@ const BusinessPOS = () => {
 
     const posShowImages = localPosShowImages !== null
         ? localPosShowImages
-        : Boolean(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images ?? true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images, true);
 
     useEffect(() => {
         if (!posAllowCredit && isCreditMode) {
@@ -782,6 +800,13 @@ const BusinessPOS = () => {
         }
     });
     const [isKioskFullscreen, setIsKioskFullscreen] = useState(Boolean(typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)));
+
+    useEffect(() => {
+        if (!posKioskEnabled && isCustomerViewActive) {
+            setIsCustomerViewActive(false);
+            try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
+        }
+    }, [posKioskEnabled, isCustomerViewActive]);
 
     const handleEnterKioskMode = () => {
         setIsCustomerViewActive(true);
@@ -1037,9 +1062,18 @@ const BusinessPOS = () => {
     const handleSavePosSettings = async (overrides = {}) => {
         setPosSettingsSaveStatus('saving');
         const resolvedShowImages = overrides.pos_show_images !== undefined ? overrides.pos_show_images : posShowImages;
+        const resolvedKioskEnabled = overrides.pos_kiosk_enabled !== undefined ? overrides.pos_kiosk_enabled : posKioskEnabled;
         if (overrides.pos_show_images !== undefined) {
             setLocalPosShowImages(overrides.pos_show_images);
             try { localStorage.setItem('pos_show_pictures', String(overrides.pos_show_images)); } catch { /* ignore */ }
+        }
+        if (overrides.pos_kiosk_enabled !== undefined) {
+            setLocalPosKioskEnabled(overrides.pos_kiosk_enabled);
+            try { localStorage.setItem('pos_kiosk_enabled', String(overrides.pos_kiosk_enabled)); } catch { /* ignore */ }
+            if (!overrides.pos_kiosk_enabled) {
+                setIsCustomerViewActive(false);
+                try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
+            }
         }
         const payload = {
             print_show_loyalty: overrides.print_show_loyalty !== undefined ? overrides.print_show_loyalty : printShowLoyalty,
@@ -1047,7 +1081,7 @@ const BusinessPOS = () => {
             print_show_gst: overrides.print_show_gst !== undefined ? overrides.print_show_gst : printShowGst,
             receipt_printer_size: overrides.receipt_printer_size !== undefined ? overrides.receipt_printer_size : receiptPrinterSize,
             pos_kiosk_pin: overrides.pos_kiosk_pin !== undefined ? overrides.pos_kiosk_pin : (localPosKioskPin !== null ? localPosKioskPin : posKioskPin),
-            pos_kiosk_enabled: overrides.pos_kiosk_enabled !== undefined ? overrides.pos_kiosk_enabled : posKioskEnabled,
+            pos_kiosk_enabled: resolvedKioskEnabled,
             pos_allow_credit: overrides.pos_allow_credit !== undefined ? overrides.pos_allow_credit : posAllowCredit,
             pos_show_images: resolvedShowImages,
             pos_kiosk_config: overrides.pos_kiosk_config !== undefined ? overrides.pos_kiosk_config : kioskConfig
@@ -2786,26 +2820,44 @@ const BusinessPOS = () => {
 
         const matchedProd = findProductByBarcodeOrQr(code, inventory);
         if (matchedProd) {
+            const rawP = matchedProd.rawProduct || matchedProd;
             const isWeighted = isProductWeighted(matchedProd) || Boolean(isScaleBarcode);
             const finalWeight = scannedWeight || (isWeighted ? 1.000 : null);
+            const batchNo = matchedProd.batch_number || rawP.batch_number || rawP.batch_no || '';
+            const itemMrp = parseFloat(matchedProd.mrp ?? rawP.mrp ?? 0) || 0;
+            const itemPrice = parseFloat(matchedProd.price ?? matchedProd.selling_price ?? 0) || 0;
+            const rawDisc = parseFloat(matchedProd.discount_percentage ?? matchedProd.discount ?? rawP.discount_percentage ?? rawP.discount ?? 0) || 0;
+            const discountPct = rawDisc > 0 ? Math.round(rawDisc) : (itemMrp > itemPrice && itemPrice > 0 ? Math.round(((itemMrp - itemPrice) / itemMrp) * 100) : 0);
+            const expDateStr = matchedProd.expiry_date || rawP.expiry_date || '';
+            const isDamaged = matchedProd.status === 'damaged' || rawP.status === 'damaged' || (parseFloat(matchedProd.damaged_stock ?? rawP.damaged_stock ?? 0) > 0);
+            const isExpired = matchedProd.status === 'expired' || rawP.status === 'expired' || (parseFloat(matchedProd.expired_stock ?? rawP.expired_stock ?? 0) > 0) || (Boolean(expDateStr) && expDateStr !== '2029-01-10' && new Date(String(expDateStr).slice(0, 10)) < new Date(new Date().toDateString()));
+            const conditionStatus = isExpired ? 'EXPIRED' : (isDamaged ? 'DAMAGED' : null);
 
             addToCart(matchedProd, finalWeight);
-            playPosBeep(isWeighted ? 'weight' : 'success');
+            playPosBeep(conditionStatus ? 'error' : (isWeighted ? 'weight' : 'success'));
 
             setScanNotification({
                 show: true,
-                type: 'success',
+                type: conditionStatus ? 'warning' : 'success',
                 productName: matchedProd.name,
-                price: matchedProd.price,
+                category: matchedProd.category || rawP.category || 'General',
+                unit: matchedProd.unit || rawP.primary_unit || 'PCS',
+                sku: matchedProd.sku || rawP.sku || '',
+                batchNumber: batchNo,
+                mrp: itemMrp,
+                discountPercent: discountPct,
+                price: itemPrice,
                 code: matchedProd.barcode || matchedProd.sku || code,
                 weight: finalWeight,
-                isWeighted: isWeighted
+                isWeighted: isWeighted,
+                conditionStatus,
+                expiryDate: expDateStr ? String(expDateStr).slice(0, 10) : ''
             });
 
             if (scanNotificationTimerRef.current) clearTimeout(scanNotificationTimerRef.current);
             scanNotificationTimerRef.current = setTimeout(() => {
                 setScanNotification(null);
-            }, 3000);
+            }, conditionStatus ? 5000 : 3500);
 
             return true;
         } else {
@@ -4204,8 +4256,8 @@ const BusinessPOS = () => {
                                 <div style={{
                                     position: 'absolute',
                                     top: '100%',
-                                    left: 0,
-                                    right: 'auto',
+                                    left: 'auto',
+                                    right: 0,
                                     marginTop: '6px',
                                     background: '#FFFFFF',
                                     border: '1px solid #E2E8F0',
@@ -4214,6 +4266,8 @@ const BusinessPOS = () => {
                                     zIndex: 80,
                                     minWidth: '280px',
                                     maxWidth: '320px',
+                                    maxHeight: '72vh',
+                                    overflowY: 'auto',
                                     padding: '0.65rem',
                                     display: 'flex',
                                     flexDirection: 'column',
@@ -7674,7 +7728,7 @@ const BusinessPOS = () => {
                             left: '50%',
                             transform: 'translateX(-50%)',
                             zIndex: 99999,
-                            background: scanNotification.type === 'success' ? '#064E3B' : '#7F1D1D',
+                            background: scanNotification.type === 'success' ? '#064E3B' : (scanNotification.type === 'warning' ? '#92400E' : '#7F1D1D'),
                             color: '#FFFFFF',
                             padding: '0.75rem 1.4rem',
                             borderRadius: '16px',
@@ -7683,14 +7737,14 @@ const BusinessPOS = () => {
                             alignItems: 'center',
                             gap: '12px',
                             maxWidth: '90vw',
-                            border: `1.5px solid ${scanNotification.type === 'success' ? '#10B981' : '#EF4444'}`
+                            border: `1.5px solid ${scanNotification.type === 'success' ? '#10B981' : (scanNotification.type === 'warning' ? '#F59E0B' : '#EF4444')}`
                         }}
                     >
                         <div style={{
                             width: '32px',
                             height: '32px',
                             borderRadius: '50%',
-                            background: scanNotification.type === 'success' ? '#047857' : '#991B1B',
+                            background: scanNotification.type === 'success' ? '#047857' : (scanNotification.type === 'warning' ? '#B45309' : '#991B1B'),
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -7699,14 +7753,24 @@ const BusinessPOS = () => {
                             {scanNotification.type === 'success' ? <CheckCircle2 size={18} color="#A7F3D0" /> : <CircleAlert size={18} color="#FECACA" />}
                         </div>
                         <div>
-                            {scanNotification.type === 'success' ? (
+                            {(scanNotification.type === 'success' || scanNotification.type === 'warning') ? (
                                 <div>
-                                    <div style={{ fontSize: '0.9rem', fontWeight: '800', letterSpacing: '-0.01em' }}>
-                                        🛒 Added to Cart: {scanNotification.productName}
+                                    <div style={{ fontSize: '0.9rem', fontWeight: '800', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                        <span>{scanNotification.conditionStatus ? `⚠️ ${scanNotification.conditionStatus} ITEM:` : '🛒 Added to Cart:'} {scanNotification.productName}</span>
+                                        {scanNotification.discountPercent > 0 && (
+                                            <span style={{ background: '#DCFCE7', color: '#166534', padding: '1px 7px', borderRadius: '999px', fontSize: '0.68rem', fontWeight: '900' }}>
+                                                {scanNotification.discountPercent}% OFF
+                                            </span>
+                                        )}
                                     </div>
-                                    <div style={{ fontSize: '0.74rem', color: '#A7F3D0', fontWeight: '600' }}>
+                                    <div style={{ fontSize: '0.74rem', color: scanNotification.type === 'warning' ? '#FDE68A' : '#A7F3D0', fontWeight: '600', marginTop: '2px' }}>
                                         {scanNotification.isWeighted ? `Weight: ${scanNotification.weight} KG • ` : ''}
-                                        Price: {formatCurrency(scanNotification.price)} • Code: {scanNotification.code}
+                                        Price: {formatCurrency(scanNotification.price)}
+                                        {scanNotification.mrp > scanNotification.price ? ` (MRP: ${formatCurrency(scanNotification.mrp)})` : ''}
+                                        {scanNotification.batchNumber ? ` • Batch: ${scanNotification.batchNumber}` : ''}
+                                        {scanNotification.category ? ` • ${scanNotification.category}` : ''}
+                                        {` • Code: ${scanNotification.code}`}
+                                        {scanNotification.conditionStatus === 'EXPIRED' && scanNotification.expiryDate ? ` • Exp: ${scanNotification.expiryDate}` : ''}
                                     </div>
                                 </div>
                             ) : (
@@ -9688,7 +9752,10 @@ const BusinessPOS = () => {
                                             type="checkbox"
                                             checked={posKioskEnabled}
                                             onChange={(e) => {
-                                                setLocalPosKioskEnabled(e.target.checked);
+                                                const val = e.target.checked;
+                                                setLocalPosKioskEnabled(val);
+                                                try { localStorage.setItem('pos_kiosk_enabled', String(val)); } catch { /* ignore */ }
+                                                handleSavePosSettings({ pos_kiosk_enabled: val });
                                             }}
                                             style={{ width: '22px', height: '22px', cursor: 'pointer', accentColor: '#4F46E5' }}
                                         />

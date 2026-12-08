@@ -317,9 +317,19 @@ const BusinessBarcode = () => {
             const priceVal = (prod.selling_price ?? prod.price ?? prod.rate ?? prod.unit_price) != null && (prod.selling_price ?? prod.price ?? prod.rate ?? prod.unit_price) !== ''
                 ? String(prod.selling_price ?? prod.price ?? prod.rate ?? prod.unit_price)
                 : '';
-            const mrpVal = (prod.mrp ?? prod.original_price) != null && (prod.mrp ?? prod.original_price) !== ''
+            const priceNum = parseFloat(priceVal) || 0;
+            const discPct = parseFloat(prod.discount_percentage ?? prod.discount ?? 0) || 0;
+            let mrpVal = (prod.mrp ?? prod.original_price) != null && (prod.mrp ?? prod.original_price) !== ''
                 ? String(prod.mrp ?? prod.original_price)
                 : '';
+            if ((!mrpVal || parseFloat(mrpVal) <= priceNum) && discPct > 0 && discPct < 100 && priceNum > 0) {
+                mrpVal = String(Math.round(priceNum / (1 - discPct / 100)));
+            }
+
+            const expVal = prod.expiry_date || prod.exp_date;
+            const isDmg = prod.status === 'damaged' || (parseFloat(prod.damaged_stock || 0) > 0);
+            const isExp = prod.status === 'expired' || (parseFloat(prod.expired_stock || 0) > 0) || (Boolean(expVal) && expVal !== '2029-01-10' && new Date(String(expVal).slice(0, 10)) < new Date(new Date().toDateString()));
+            const conditionStatus = isExp ? 'EXPIRED' : (isDmg ? 'DAMAGED' : '');
 
             setCodeValue(skuVal);
             setLabelDetails(prev => ({
@@ -327,15 +337,15 @@ const BusinessBarcode = () => {
                 title: titleVal,
                 subtitle: subVal,
                 price: priceVal,
-                mrp: mrpVal
+                mrp: mrpVal,
+                conditionStatus
             }));
 
             // Auto populate key fields if present
             const newFields = [];
             const batchVal = prod.batch_number || prod.batch_no;
-            const expVal = prod.expiry_date || prod.exp_date;
             if (batchVal) newFields.push({ id: 1, key: 'Batch No', value: String(batchVal) });
-            if (expVal) newFields.push({ id: 2, key: 'Exp Date', value: String(expVal) });
+            if (expVal) newFields.push({ id: 2, key: 'Exp Date', value: String(expVal).slice(0, 10) });
             if (prod.mfg_date) newFields.push({ id: 3, key: 'Mfg Date', value: String(prod.mfg_date) });
             if (prod.origin) newFields.push({ id: 4, key: 'Origin', value: String(prod.origin) });
             setCustomFields(newFields);
@@ -1071,6 +1081,24 @@ const BusinessBarcode = () => {
                 <div style={{ width: '100%', borderBottom: `2px solid ${effectiveLineColor}`, paddingBottom: '0.4rem', marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontWeight: '900', fontSize: '0.9rem', letterSpacing: '0.05em', color: effectiveLineColor }}>SKU: {codeValue || 'e.g., CLKS-1001-PROD'}</span>
                     <span style={{ fontSize: '0.72rem', fontWeight: '800', background: effectiveLineColor, color: format.background, padding: '2px 6px', borderRadius: '4px' }}>LOGISTICS</span>
+                </div>
+            )}
+
+            {/* Condition Status Stamp (Damaged / Expired) */}
+            {labelDetails.conditionStatus && (
+                <div style={{
+                    background: labelDetails.conditionStatus === 'DAMAGED' ? '#FEF2F2' : '#FFFBEB',
+                    color: labelDetails.conditionStatus === 'DAMAGED' ? '#B91C1C' : '#B45309',
+                    border: `1.5px solid ${labelDetails.conditionStatus === 'DAMAGED' ? '#EF4444' : '#F59E0B'}`,
+                    padding: '2px 10px',
+                    borderRadius: '6px',
+                    fontSize: '0.7rem',
+                    fontWeight: '900',
+                    letterSpacing: '0.08em',
+                    marginBottom: '0.35rem',
+                    textTransform: 'uppercase'
+                }}>
+                    {labelDetails.conditionStatus}
                 </div>
             )}
 
@@ -2849,6 +2877,7 @@ const BusinessBarcode = () => {
                         </div>
                     </div>
                 </div>
+                </div>
 
                 {/* Right Column: Live Preview Canvas */}
                 <div style={{ position: 'sticky', top: '1.5rem' }}>
@@ -3345,7 +3374,6 @@ const BusinessBarcode = () => {
                     </div>
                 </div>
             )}
-            </div>
         </div>
     );
 };

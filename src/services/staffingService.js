@@ -29,6 +29,10 @@ export const staffingService = {
     // Block / Unblock
     blockEmployee: (id) => apiClient.post(`/staff/${id}/block`).then(res => res.data.data || res.data),
     unblockEmployee: (id) => apiClient.post(`/staff/${id}/unblock`).then(res => res.data.data || res.data),
+
+    // Import / Export
+    importStaff: (data) => apiClient.post('/staff/import', data).then(res => res.data.data || res.data),
+    exportStaff: () => apiClient.get('/staff/export').then(res => res.data.data || res.data),
 };
 
 export default staffingService;

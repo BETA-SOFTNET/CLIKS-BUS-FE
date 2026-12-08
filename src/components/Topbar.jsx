@@ -717,106 +717,142 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
 
             {/* Right Group (Audit + Profile) */}
             <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px', paddingRight: '0' }}>
-                {/* Search circular button */}
+                {/* Search circular button + anchored popover */}
                 <div ref={searchContainerRef} style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
-                    {isSearchExpanded ? (
-                                <div className="topbar-search-input-box" style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-                                    border: '1.5px solid rgba(255, 255, 255, 0.35)',
-                                    borderRadius: '999px',
-                                    padding: '6px 14px',
-                                    width: 'clamp(220px, 22vw, 320px)',
-                                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                                    position: 'relative',
-                                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-                                }}>
-                                    <Search size={15} color="#FFFFFF" style={{ opacity: 0.9, flexShrink: 0 }} />
-                                    <input 
-                                        ref={searchInputRef}
-                                        type="text" 
-                                        placeholder="Search all features, tools, records..." 
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Escape') {
-                                                setIsSearchExpanded(false);
-                                                setSearchQuery('');
-                                            } else if (e.key === 'ArrowDown') {
-                                                e.preventDefault();
-                                                setActiveResultIdx(prev => Math.min(prev + 1, searchResults.length - 1));
-                                            } else if (e.key === 'ArrowUp') {
-                                                e.preventDefault();
-                                                setActiveResultIdx(prev => Math.max(prev - 1, 0));
-                                            } else if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                if (searchResults[activeResultIdx]) {
-                                                    handleSelectResult(searchResults[activeResultIdx]);
-                                                }
-                                            }
-                                        }}
-                                        style={{
-                                            background: 'none',
-                                            border: 'none',
-                                            outline: 'none',
-                                            color: '#FFFFFF',
-                                            fontSize: '12.5px',
-                                            width: '100%',
-                                            fontWeight: '600',
-                                            padding: 0
-                                        }}
-                                    />
-                                    {searchQuery && (
-                                        <button
-                                            type="button"
-                                            onClick={() => { setSearchQuery(''); searchInputRef.current?.focus(); }}
-                                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                                        >
-                                            <X size={13} color="rgba(255,255,255,0.7)" />
-                                        </button>
-                                    )}
+                    <button
+                        type="button"
+                        onClick={() => setIsSearchExpanded(prev => !prev)}
+                        title="Search all features & records"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '36px',
+                            height: '36px',
+                            borderRadius: '50%',
+                            backgroundColor: isSearchExpanded ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+                            border: isSearchExpanded ? '1.5px solid rgba(255, 255, 255, 0.55)' : '1px solid rgba(255, 255, 255, 0.2)',
+                            cursor: 'pointer',
+                            color: '#FFFFFF',
+                            outline: 'none',
+                            transition: 'all 0.2s ease'
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = isSearchExpanded ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)'}
+                    >
+                        {isSearchExpanded ? <X size={17} /> : <Search size={18} />}
+                    </button>
 
-                                    {searchQuery.trim() && (
-                                        <div 
-                                            onMouseDown={(e) => e.preventDefault()}
-                                            style={{
-                                                position: 'absolute',
-                                                top: '42px',
-                                                right: '0',
-                                                width: 'clamp(340px, 35vw, 450px)',
-                                                backgroundColor: '#FFFFFF',
-                                                border: '1px solid #E2E8F0',
-                                                borderRadius: '16px',
-                                                boxShadow: '0 20px 40px -8px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.06)',
-                                                zIndex: 9999,
-                                                maxHeight: '460px',
-                                                overflowY: 'auto',
-                                                display: 'flex',
-                                                flexDirection: 'column'
-                                            }}
-                                        >
-                                            {/* Results count header bar */}
-                                            <div style={{
-                                                padding: '9px 14px',
-                                                background: '#F8FAFC',
-                                                borderBottom: '1px solid #F1F5F9',
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                alignItems: 'center',
-                                                position: 'sticky',
-                                                top: 0,
-                                                zIndex: 2,
-                                                backdropFilter: 'blur(8px)'
-                                            }}>
-                                                <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
-                                                    {isSearching ? 'Searching across all features...' : `${searchResults.length} ${searchResults.length === 1 ? 'Feature & Result' : 'Features & Results'} found`}
-                                                </span>
-                                                <span style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>
-                                                    ↑↓ to navigate • ↵ open • ESC close
-                                                </span>
-                                            </div>
+                    {isSearchExpanded && (
+                        <div
+                            style={{
+                                position: 'absolute',
+                                top: 'calc(100% + 12px)',
+                                right: 0,
+                                width: 'min(440px, 92vw)',
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #E2E8F0',
+                                borderRadius: '16px',
+                                boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.06)',
+                                zIndex: 9999,
+                                overflow: 'hidden'
+                            }}
+                        >
+                            {/* Clean Search Input Bar */}
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                padding: '12px 14px',
+                                borderBottom: '1px solid #F1F5F9',
+                                backgroundColor: '#F8FAFC'
+                            }}>
+                                <Search size={16} color="#0F766E" style={{ flexShrink: 0 }} />
+                                <input
+                                    ref={searchInputRef}
+                                    type="text"
+                                    placeholder="Search features, invoices, products, customers..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Escape') {
+                                            setIsSearchExpanded(false);
+                                            setSearchQuery('');
+                                        } else if (e.key === 'ArrowDown') {
+                                            e.preventDefault();
+                                            setActiveResultIdx(prev => Math.min(prev + 1, searchResults.length - 1));
+                                        } else if (e.key === 'ArrowUp') {
+                                            e.preventDefault();
+                                            setActiveResultIdx(prev => Math.max(prev - 1, 0));
+                                        } else if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            if (searchResults[activeResultIdx]) {
+                                                handleSelectResult(searchResults[activeResultIdx]);
+                                            }
+                                        }
+                                    }}
+                                    style={{
+                                        background: 'transparent',
+                                        border: 'none',
+                                        outline: 'none',
+                                        color: '#0F172A',
+                                        fontSize: '13.5px',
+                                        width: '100%',
+                                        fontWeight: '600',
+                                        padding: 0
+                                    }}
+                                />
+                                {searchQuery && (
+                                    <button
+                                        type="button"
+                                        onClick={() => { setSearchQuery(''); searchInputRef.current?.focus(); }}
+                                        style={{
+                                            background: '#E2E8F0',
+                                            border: 'none',
+                                            borderRadius: '50%',
+                                            width: '20px',
+                                            height: '20px',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            flexShrink: 0
+                                        }}
+                                    >
+                                        <X size={12} color="#475569" />
+                                    </button>
+                                )}
+                            </div>
+
+                            {searchQuery.trim() ? (
+                                <div
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    style={{
+                                        maxHeight: '420px',
+                                        overflowY: 'auto',
+                                        display: 'flex',
+                                        flexDirection: 'column'
+                                    }}
+                                >
+                                    {/* Results count header bar */}
+                                    <div style={{
+                                        padding: '8px 14px',
+                                        background: '#FFFFFF',
+                                        borderBottom: '1px solid #F1F5F9',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        position: 'sticky',
+                                        top: 0,
+                                        zIndex: 2
+                                    }}>
+                                        <span style={{ fontSize: '11px', fontWeight: '800', color: '#334155' }}>
+                                            {isSearching ? 'Searching across all features...' : `${searchResults.length} ${searchResults.length === 1 ? 'Feature & Result' : 'Features & Results'} found`}
+                                        </span>
+                                        <span style={{ fontSize: '10px', color: '#94A3B8', fontWeight: '600' }}>
+                                            ↑↓ navigate • ↵ open • ESC close
+                                        </span>
+                                    </div>
 
                                             <div style={{ padding: '4px 0', flex: 1, overflowY: 'auto' }}>
                                                 {isSearching ? (
@@ -900,31 +936,13 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
                                                 )}
                                             </div>
                                         </div>
+                                    ) : (
+                                        <div style={{ padding: '14px 16px', fontSize: '12px', color: '#64748B', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <span>Type to search pages, invoices, products, or customers</span>
+                                            <span style={{ fontSize: '10.5px', color: '#94A3B8', fontWeight: '700' }}>ESC to close</span>
+                                        </div>
                                     )}
                                 </div>
-                            ) : (
-                                <button
-                                    onClick={() => setIsSearchExpanded(true)}
-                                    title="Search all features & records"
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: '36px',
-                                        height: '36px',
-                                        borderRadius: '50%',
-                                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                                        cursor: 'pointer',
-                                        color: '#FFFFFF',
-                                        outline: 'none',
-                                        transition: 'all 0.2s ease'
-                                    }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.18)'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'}
-                                >
-                                    <Search size={18} />
-                                </button>
                             )}
                 </div>
 

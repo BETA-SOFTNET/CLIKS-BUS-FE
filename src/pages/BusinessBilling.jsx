@@ -153,7 +153,7 @@ const INITIAL_BILLING_STAFF = [
     { staff_id: 'STF-02', name: 'Rajesh Patil', vehicle: 'MH-14-EU-4592', mobile: '+91 91234 56711', status: 'Available', avg_time: '42 mins', delivery_success_rate: 98 }
 ];
 
-const BusinessBilling = () => {
+const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
     const { selectedPlan, user } = useAuth();
@@ -265,7 +265,12 @@ const BusinessBilling = () => {
             setIsSalesExporting(false);
         }
     };
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(Boolean(standaloneCreateMode));
+    React.useEffect(() => {
+        if (standaloneCreateMode) {
+            setIsModalOpen(true);
+        }
+    }, [standaloneCreateMode]);
     const [editingInvoice, setEditingInvoice] = useState(null);
     const [isPrinting, setIsPrinting] = useState(false);
     const [printData, setPrintData] = useState(null);
@@ -2663,7 +2668,9 @@ const BusinessBilling = () => {
     });
 
     const closeModal = () => {
-        setIsModalOpen(false);
+        if (!standaloneCreateMode) {
+            setIsModalOpen(false);
+        }
         setEditingInvoice(null);
         setShowLivePreview(false); // Reset live preview mode
         setSelectedCustomerObject(null);
@@ -4090,19 +4097,6 @@ const BusinessBilling = () => {
                                 <Download size={15} />
                                 {isSalesExporting ? 'Downloading...' : 'Download Sales (CSV)'}
                             </button>
-                            <button
-                                onClick={() => setIsSalesImportOpen(true)}
-                                style={{
-                                    display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                    padding: '0.65rem 1rem', borderRadius: '10px',
-                                    background: '#FFF', color: '#334155', border: '1px solid #CBD5E1',
-                                    fontWeight: '800', cursor: 'pointer', fontSize: '0.85rem',
-                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.2s'
-                                }}
-                            >
-                                <Download size={15} style={{ transform: 'rotate(180deg)' }} />
-                                Bulk Import (CSV)
-                            </button>
                             <button 
                                 onClick={() => setIsTemplatesModalOpen(true)}
                             style={{ 
@@ -5266,8 +5260,8 @@ const BusinessBilling = () => {
                                                     {Boolean(inv.invoice_type === 'POS' || inv.source === 'POS' || String(inv.invoice_number).toUpperCase().startsWith('POS') || String(inv.notes || '').toUpperCase().includes('POS')) ? 'POS BILLED PRODUCT' : (inv.status ? inv.status.toUpperCase() : 'ACTIVE')}
                                                 </div>
 
-                                                {/* E-Invoice IRN Status Pill or Generate Button */}
-                                                {(inv.Irn || inv.AckNo || inv.ack_no || inv.status === 'IRN Active') ? (
+                                                {/* E-Invoice IRN Status Pill */}
+                                                {(inv.Irn || inv.AckNo || inv.ack_no || inv.status === 'IRN Active') && (
                                                     <div 
                                                         style={{
                                                             display: 'inline-flex',
@@ -5300,34 +5294,6 @@ const BusinessBilling = () => {
                                                             </span>
                                                         )}
                                                     </div>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => { e.stopPropagation(); handleGenerateIRN(inv); }}
-                                                        disabled={generatingIrnId === (inv.id || inv.invoice_number)}
-                                                        style={{
-                                                            display: 'inline-flex',
-                                                            alignItems: 'center',
-                                                            gap: '4px',
-                                                            padding: '3px 8px',
-                                                            borderRadius: '6px',
-                                                            border: '1px solid #10B981',
-                                                            background: '#F0FDF4',
-                                                            color: '#047857',
-                                                            fontSize: '0.7rem',
-                                                            fontWeight: '800',
-                                                            cursor: 'pointer',
-                                                            transition: 'all 0.2s',
-                                                            whiteSpace: 'nowrap'
-                                                        }}
-                                                        title="Generate GST e-Invoice IRN with Masters India"
-                                                    >
-                                                        {generatingIrnId === (inv.id || inv.invoice_number) ? (
-                                                            <><Loader2 size={10} className="animate-spin" /> Generating...</>
-                                                        ) : (
-                                                            <><Zap size={10} color="#059669" /> Generate E-Invoice</>
-                                                        )}
-                                                    </button>
                                                 )}
                                             </div>
                                         </td>

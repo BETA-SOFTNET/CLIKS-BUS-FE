@@ -55,6 +55,8 @@ import LodgeStaffClaimModal from '../components/hr/LodgeStaffClaimModal';
 import { useCurrency, useAuth } from '../context';
 import { config } from '../lib/config';
 import { getPlanLimit } from '../utils/subscriptionUtils';
+import { downloadRecordsAsCsv } from '../utils/csvHelper';
+import CsvBulkImportModal from '../components/common/CsvBulkImportModal';
 
 const INITIAL_EMPLOYEES = [
     {
@@ -689,6 +691,86 @@ const BusinessStaffing = () => {
         queryKey: ['employees'],
         queryFn: () => staffingService.getEmployees()
     });
+
+    const [isStaffImportOpen, setIsStaffImportOpen] = useState(false);
+    const [isStaffExporting, setIsStaffExporting] = useState(false);
+
+    const ALL_STAFF_EXPORT_COLUMNS = [
+        'id', 'user_id', 'employee_code', 'name', 'role', 'department', 'designation',
+        'email', 'phone', 'salary', 'salary_type', 'status', 'hire_date', 'shift',
+        'emergency_contact', 'bank_details', 'address', 'city', 'state', 'pincode',
+        'pan_number', 'pf_number', 'esi_number', 'salary_structure', 'roles', 'permissions',
+        'performance_rating', 'target_score', 'leave_balance', 'deduct_tds',
+        'monthly_leave_quota', 'annual_bonus', 'annual_bonus_pct', 'weekly_off',
+        'profile_photo', 'documents', 'notes', 'created_at', 'updated_at'
+    ];
+
+    const STAFF_SYSTEM_FIELDS = [
+        { key: 'name', label: 'Employee Name *', required: true, synonyms: ['name', 'employee_name', 'staff_name', 'full_name'] },
+        { key: 'employee_code', label: 'Employee Code', synonyms: ['employee_code', 'emp_code', 'code'] },
+        { key: 'role', label: 'Role', synonyms: ['role'] },
+        { key: 'department', label: 'Department', synonyms: ['department', 'dept'] },
+        { key: 'designation', label: 'Designation', synonyms: ['designation', 'title', 'position'] },
+        { key: 'email', label: 'Email', synonyms: ['email', 'email_address'] },
+        { key: 'phone', label: 'Phone', synonyms: ['phone', 'mobile', 'contact'] },
+        { key: 'salary', label: 'Salary', type: 'number', defaultNum: 0, synonyms: ['salary', 'basic_salary', 'ctc'] },
+        { key: 'salary_type', label: 'Salary Type', synonyms: ['salary_type'] },
+        { key: 'status', label: 'Status', synonyms: ['status'] },
+        { key: 'hire_date', label: 'Hire Date', synonyms: ['hire_date', 'joining_date', 'date_of_joining'] },
+        { key: 'shift', label: 'Shift', synonyms: ['shift'] },
+        { key: 'address', label: 'Address', synonyms: ['address'] },
+        { key: 'city', label: 'City', synonyms: ['city'] },
+        { key: 'state', label: 'State', synonyms: ['state'] },
+        { key: 'pincode', label: 'Pincode', synonyms: ['pincode', 'zip'] },
+        { key: 'pan_number', label: 'PAN Number', synonyms: ['pan_number', 'pan'] },
+        { key: 'pf_number', label: 'PF Number', synonyms: ['pf_number', 'pf'] },
+        { key: 'esi_number', label: 'ESI Number', synonyms: ['esi_number', 'esi'] },
+        { key: 'emergency_contact', label: 'Emergency Contact', synonyms: ['emergency_contact'] },
+        { key: 'bank_details', label: 'Bank Details (JSON)', synonyms: ['bank_details'] },
+        { key: 'salary_structure', label: 'Salary Structure (JSON)', synonyms: ['salary_structure'] },
+        { key: 'roles', label: 'Roles (JSON)', synonyms: ['roles'] },
+        { key: 'permissions', label: 'Permissions (JSON)', synonyms: ['permissions'] },
+        { key: 'performance_rating', label: 'Performance Rating', synonyms: ['performance_rating', 'rating'] },
+        { key: 'target_score', label: 'Target Score', synonyms: ['target_score'] },
+        { key: 'leave_balance', label: 'Leave Balance', synonyms: ['leave_balance'] },
+        { key: 'deduct_tds', label: 'Deduct TDS', synonyms: ['deduct_tds'] },
+        { key: 'monthly_leave_quota', label: 'Monthly Leave Quota', synonyms: ['monthly_leave_quota'] },
+        { key: 'annual_bonus', label: 'Annual Bonus', synonyms: ['annual_bonus'] },
+        { key: 'annual_bonus_pct', label: 'Annual Bonus %', type: 'number', synonyms: ['annual_bonus_pct'] },
+        { key: 'weekly_off', label: 'Weekly Off', synonyms: ['weekly_off'] },
+        { key: 'profile_photo', label: 'Profile Photo URL', synonyms: ['profile_photo'] },
+        { key: 'documents', label: 'Documents (JSON)', synonyms: ['documents'] },
+        { key: 'notes', label: 'Notes', synonyms: ['notes'] }
+    ];
+
+    const staffImportMutation = useMutation({
+        mutationFn: (data) => staffingService.importStaff(data),
+        onSuccess: (res) => {
+            queryClient.invalidateQueries({ queryKey: ['employees'] });
+            alert(res?.message || 'Staff imported successfully!');
+        },
+        onError: (err) => {
+            alert(err?.response?.data?.message || err?.message || 'Failed to import staff.');
+        }
+    });
+
+    const handleDownloadStaff = async () => {
+        try {
+            setIsStaffExporting(true);
+            const exported = await staffingService.exportStaff();
+            const rows = Array.isArray(exported) ? exported : (Array.isArray(exported?.data) ? exported.data : []);
+            if (rows.length === 0) {
+                alert('No staff employees found in your database to download.');
+                return;
+            }
+            downloadRecordsAsCsv(rows, ALL_STAFF_EXPORT_COLUMNS, 'cliks_staff_employees_db');
+        } catch (err) {
+            console.error('Staff export failed:', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to download staff.');
+        } finally {
+            setIsStaffExporting(false);
+        }
+    };
 
     // Query for claims list
     const { data: dbClaims = [], refetch: refetchClaims } = useQuery({
@@ -1970,7 +2052,15 @@ const BusinessStaffing = () => {
                     </div>
                     <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Manage whole workforce life cycle: Central Profiles database, Employment designations, Payroll PF/ESI bank accounts, Leaves, Shifts, and Performance ratings.</p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <button
+                        onClick={handleDownloadStaff}
+                        disabled={isStaffExporting}
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', fontWeight: '800', fontSize: '0.85rem', cursor: isStaffExporting ? 'wait' : 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                        title="Download all staff employees with full database columns as CSV"
+                    >
+                        <Download size={15} /> {isStaffExporting ? 'Downloading...' : 'Download Staff (CSV)'}
+                    </button>
                     <button
                         onClick={() => handleOpenFileAppraisal()}
                         style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'white', color: '#EC4899', border: '1px solid #FCE7F3', fontWeight: '750', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
@@ -5876,6 +5966,33 @@ const BusinessStaffing = () => {
                     </div>
                 </div>
             )}
+            <CsvBulkImportModal
+                isOpen={isStaffImportOpen}
+                onClose={() => setIsStaffImportOpen(false)}
+                title="HR Staff Bulk Import (CSV)"
+                subtitle="Upload staff employees exported from Cliks or any spreadsheet matching the database columns."
+                accentColor="#EC4899"
+                accentGradient="linear-gradient(135deg, #EC4899 0%, #BE185D 100%)"
+                systemFields={STAFF_SYSTEM_FIELDS}
+                previewColumns={[
+                    { key: 'employee_code', label: 'Emp Code', bold: true },
+                    { key: 'name', label: 'Name *', bold: true },
+                    { key: 'department', label: 'Department' },
+                    { key: 'designation', label: 'Designation' },
+                    { key: 'email', label: 'Email' },
+                    { key: 'phone', label: 'Phone' },
+                    { key: 'salary', label: 'Salary', bold: true, render: (v) => formatCurrency(v || 0) },
+                    { key: 'status', label: 'Status' }
+                ]}
+                sampleRows={[
+                    { employee_code: 'CLK-001', name: 'Arun Kumar', role: 'Manager', department: 'Operations', designation: 'Store Manager', email: 'arun@example.com', phone: '+919876543210', salary: 35000, salary_type: 'Monthly', status: 'active', hire_date: '2026-01-10', city: 'Chennai', state: 'Tamil Nadu' },
+                    { employee_code: 'CLK-002', name: 'Priya Nair', role: 'Accountant', department: 'Finance', designation: 'Senior Accountant', email: 'priya@example.com', phone: '+919988776655', salary: 28000, salary_type: 'Monthly', status: 'active', hire_date: '2026-02-15', city: 'Bengaluru', state: 'Karnataka' }
+                ]}
+                templateFilename="cliks_staff_template.csv"
+                entityPluralLabel="staff employees"
+                isImporting={staffImportMutation.isPending}
+                onImport={(records) => staffImportMutation.mutateAsync({ staff: records })}
+            />
         </div>
     );
 };

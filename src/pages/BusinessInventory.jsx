@@ -35,7 +35,8 @@ import {
     Percent,
     AlertCircle,
     Barcode,
-    Zap
+    Zap,
+    Sparkles
 } from 'lucide-react';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
@@ -62,6 +63,13 @@ const BusinessInventory = () => {
                cat.includes('meat') || cat.includes('confectionery') || cat.includes('sweet');
     };
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+    React.useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm.trim());
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
     const [colFilters, setColFilters] = React.useState({});
     const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
     const [barcodeModalProduct, setBarcodeModalProduct] = useState(null);
@@ -399,10 +407,14 @@ const BusinessInventory = () => {
         refetchOnWindowFocus: false
     });
 
-    // Live catalog items database from productsService
+    // Live catalog items database from productsService (server-side search + 500 row cap for 700k+ catalogs)
     const { data: rawItems = [] } = useQuery({
-        queryKey: ['products'],
-        queryFn: () => productsService.getProducts(),
+        queryKey: ['products', debouncedSearchTerm, filterCategory],
+        queryFn: () => productsService.getProducts({
+            search: debouncedSearchTerm || undefined,
+            category: filterCategory !== 'All' ? filterCategory : undefined,
+            limit: 500
+        }),
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false
     });
@@ -480,6 +492,10 @@ const BusinessInventory = () => {
             queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
             alert('Product created and catalog initialized successfully!');
             setIsModalOpen(false);
+        },
+        onError: (err) => {
+            console.error('[Create Product Error]', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to create product. Please check your inputs and try again.');
         }
     });
 
@@ -492,6 +508,10 @@ const BusinessInventory = () => {
             queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
             alert('Product details updated successfully!');
             setIsModalOpen(false);
+        },
+        onError: (err) => {
+            console.error('[Update Product Error]', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to update product. Please check your inputs and try again.');
         }
     });
 
@@ -711,7 +731,7 @@ const BusinessInventory = () => {
             primary_unit: 'pcs',
             secondary_unit: 'box',
             conversion_rate: 1,
-            warehouse: '',
+            warehouse: dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Godown',
             zone: '',
             rack_number: '',
             shelf_number: '',
@@ -774,9 +794,9 @@ const BusinessInventory = () => {
                 item.is_perishable === true || String(item.is_perishable) === '1' || String(item.is_perishable) === 'true' ||
                 (item.expiry_date && item.expiry_date !== '2029-01-10' && String(item.is_perishable) !== '0' && String(item.is_perishable) !== 'false')
             ),
-            mfg_date: item.mfg_date || item.manufacturing_date || '',
-            manufacturing_date: item.manufacturing_date || item.mfg_date || '',
-            expiry_date: item.expiry_date && item.expiry_date !== '2029-01-10' ? item.expiry_date : '',
+            mfg_date: item.mfg_date ? String(item.mfg_date).slice(0, 10) : (item.manufacturing_date ? String(item.manufacturing_date).slice(0, 10) : ''),
+            manufacturing_date: item.manufacturing_date ? String(item.manufacturing_date).slice(0, 10) : (item.mfg_date ? String(item.mfg_date).slice(0, 10) : ''),
+            expiry_date: item.expiry_date && item.expiry_date !== '2029-01-10' ? String(item.expiry_date).slice(0, 10) : '',
             serial_number: item.serial_number || '',
             primary_unit: item.primary_unit || item.unit || (isService ? 'service' : 'pcs'),
             secondary_unit: item.secondary_unit || 'box',
@@ -842,8 +862,7 @@ const BusinessInventory = () => {
         if (isStarterPlan) {
             formData.warehouse = formData.warehouse || 'GENERAL';
         } else if (formData.product_type === 'product' && (!formData.warehouse || !String(formData.warehouse).trim())) {
-            alert("Create warehouse first");
-            return;
+            formData.warehouse = dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Godown';
         }
 
         // Enforce GST law: HSN/SAC code must strictly be numeric (4, 6, or 8 digits)
@@ -1131,28 +1150,6 @@ const BusinessInventory = () => {
                     >
                         <Download size={15} />
                         {isExporting ? 'Downloading...' : 'Download Products (CSV)'}
-                    </button>
-                    <button
-                        onClick={() => {
-                            setIsImportModalOpen(true);
-                            setImportStep('upload');
-                            setCsvHeaders([]);
-                            setCsvRows([]);
-                            setColumnMap({});
-                            setParsedProducts([]);
-                            setFileName('');
-                        }}
-                        style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
-                            padding: '0.6rem 1rem', borderRadius: '10px',
-                            background: 'white', color: '#334155', border: '1px solid #CBD5E1',
-                            fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                            transition: 'all 0.15s'
-                        }}
-                    >
-                        <Download size={15} style={{ transform: 'rotate(180deg)' }} />
-                        Bulk Import (CSV)
                     </button>
                     <button
                         onClick={() => {
@@ -2480,7 +2477,7 @@ const BusinessInventory = () => {
                                                             </label>
                                                             <input
                                                                 type="date"
-                                                                min={new Date().toISOString().split('T')[0]}
+                                                                min={!editingItem ? new Date().toISOString().split('T')[0] : undefined}
                                                                 value={formData.expiry_date || ''}
                                                                 onChange={(e) => setFormData(prev => ({ ...prev, expiry_date: e.target.value }))}
                                                                 className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600"
@@ -2850,10 +2847,28 @@ const BusinessInventory = () => {
                                 )}
                             </div>
 
-                            <button type="submit" style={{ width: '100%', padding: '1rem', borderRadius: '16px', background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '1.1rem', cursor: 'pointer', boxShadow: '0 10px 20px rgba(124, 58, 237, 0.2)' }}>
-                                {editingItem
-                                    ? (formData.product_type === 'service' ? 'Update Service Offering' : 'Update Product Catalog')
-                                    : (formData.product_type === 'service' ? 'Register Service Offering' : 'Register Product')}
+                            <button
+                                type="submit"
+                                disabled={createMutation.isPending || updateMutation.isPending}
+                                style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    borderRadius: '16px',
+                                    background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)',
+                                    color: 'white',
+                                    border: 'none',
+                                    fontWeight: '800',
+                                    fontSize: '1.1rem',
+                                    cursor: (createMutation.isPending || updateMutation.isPending) ? 'wait' : 'pointer',
+                                    opacity: (createMutation.isPending || updateMutation.isPending) ? 0.7 : 1,
+                                    boxShadow: '0 10px 20px rgba(124, 58, 237, 0.2)'
+                                }}
+                            >
+                                {(createMutation.isPending || updateMutation.isPending)
+                                    ? 'Saving...'
+                                    : (editingItem
+                                        ? (formData.product_type === 'service' ? 'Update Service Offering' : 'Update Product Catalog')
+                                        : (formData.product_type === 'service' ? 'Register Service Offering' : 'Register Product'))}
                             </button>
                         </form>
                     </div>
