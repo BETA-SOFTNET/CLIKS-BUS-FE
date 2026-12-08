@@ -99,7 +99,23 @@ const BusinessPOS = () => {
     const [isSessionLoaded, setIsSessionLoaded] = useState(false);
     const [colFilters, setColFilters] = React.useState({});
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+    const [posPage, setPosPage] = useState(1);
+    const POS_PAGE_SIZE = 500;
+    const [posCatalogMeta, setPosCatalogMeta] = useState({ total: 0, page: 1, limit: 500, totalPages: 1, hasMore: false });
     const [selectedCategory, setSelectedCategory] = useState('All');
+
+    React.useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm.trim());
+            setPosPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    React.useEffect(() => {
+        setPosPage(1);
+    }, [selectedCategory]);
     const [selectedWarehouseIds, setSelectedWarehouseIds] = useState([]);
     const [isWarehouseDropdownOpen, setIsWarehouseDropdownOpen] = useState(false);
     const warehouseDropdownRef = React.useRef(null);
@@ -1619,16 +1635,30 @@ const BusinessPOS = () => {
         refetchOnWindowFocus: false
     });
 
-    // 1. Fetch Unified Catalog (Combines Legacy Inventory + Standard Catalog Products + Stock Registry)
-    const { data: inventory = [], isLoading: isInventoryLoading } = useQuery({
-        queryKey: ['pos-catalog'],
+    // 1. Fetch Unified Catalog (Combines Legacy Inventory + Paginated/Searched Catalog Products + Stock Registry)
+    const { data: inventory = [], isLoading: isInventoryLoading, isFetching: isInventoryFetching } = useQuery({
+        queryKey: ['pos-catalog', posPage, debouncedSearchTerm, selectedCategory],
         queryFn: async () => {
             try {
-                const [invRes, prodRes, stockRes] = await Promise.all([
-                    inventoryService.getInventory().catch(() => []),
-                    productsService.getProducts().catch(() => []),
-                    stockService.getStocks().catch(() => [])
+                const includeLegacy = posPage === 1;
+                const [invRes, prodPageRes, stockRes] = await Promise.all([
+                    includeLegacy ? inventoryService.getInventory().catch(() => []) : Promise.resolve([]),
+                    productsService.getProductsPaginated({
+                        page: posPage,
+                        limit: POS_PAGE_SIZE,
+                        search: debouncedSearchTerm || undefined,
+                        category: selectedCategory !== 'All' ? selectedCategory : undefined
+                    }).catch(() => ({ products: [], total: 0, page: posPage, limit: POS_PAGE_SIZE, totalPages: 1, hasMore: false })),
+                    includeLegacy ? stockService.getStocks().catch(() => []) : Promise.resolve([])
                 ]);
+                const prodRes = Array.isArray(prodPageRes?.products) ? prodPageRes.products : [];
+                setPosCatalogMeta({
+                    total: Number(prodPageRes?.total ?? prodRes.length) || 0,
+                    page: Number(prodPageRes?.page ?? posPage) || 1,
+                    limit: Number(prodPageRes?.limit ?? POS_PAGE_SIZE) || POS_PAGE_SIZE,
+                    totalPages: Number(prodPageRes?.totalPages) || 1,
+                    hasMore: Boolean(prodPageRes?.hasMore)
+                });
 
                 // Format Legacy Inventory items
                 const legacyItems = (invRes || []).map(i => {
@@ -3000,17 +3030,71 @@ const BusinessPOS = () => {
 
             return true;
         } else {
-            playPosBeep('error');
-            setScanNotification({
-                show: true,
-                type: 'error',
-                message: `No item found matching Barcode / QR: "${code}"`
+            // Fallback: scan full backend catalog beyond the current 500-item page
+            productsService.getProducts({ search: code, limit: 50 }).then((remoteProds) => {
+                const formattedRemote = (Array.isArray(remoteProds) ? remoteProds : []).map(p => {
+                    const isItemUnlimited = Boolean(p.isUnlimited === true || p.is_unlimited === true || (parseFloat(p.quantity) >= 999000) || (parseFloat(p.stock) >= 999000) || (parseFloat(p.opening_stock) >= 999000));
+                    return {
+                        id: p.id,
+                        name: p.name || p.product_name,
+                        sku: p.sku || p.barcode || p.hsn_code,
+                        barcode: p.barcode || p.sku || '',
+                        hsn_code: p.hsn_code || p.hsnCode || p.hsn || p.hsn_sac || '',
+                        hsnCode: p.hsn_code || p.hsnCode || p.hsn || p.hsn_sac || '',
+                        unit: p.unit || p.primary_unit || 'PCS',
+                        price: parseFloat(p.selling_price) || parseFloat(p.price) || 0,
+                        quantity: isItemUnlimited ? 999999 : (parseFloat(p.quantity) !== undefined && !isNaN(parseFloat(p.quantity)) ? parseFloat(p.quantity) : (parseFloat(p.stock) || 0)),
+                        category: p.category || p.category_name || 'General',
+                        warehouse_id: p.warehouse_id || p.location || 'Main Godown',
+                        location: p.location || p.warehouse_id || 'Main Godown',
+                        tax_percentage: p.tax_percentage !== undefined && p.tax_percentage !== null ? parseFloat(p.tax_percentage) : 0,
+                        source: 'products',
+                        isUnlimited: isItemUnlimited,
+                        rawProduct: p
+                    };
+                });
+                const remoteMatch = findProductByBarcodeOrQr(code, formattedRemote);
+                if (remoteMatch) {
+                    const isWeighted = isProductWeighted(remoteMatch) || Boolean(isScaleBarcode);
+                    const finalWeight = scannedWeight || (isWeighted ? 1.000 : null);
+                    addToCart(remoteMatch, finalWeight);
+                    playPosBeep(isWeighted ? 'weight' : 'success');
+                    setScanNotification({
+                        show: true,
+                        type: 'success',
+                        productName: remoteMatch.name,
+                        category: remoteMatch.category || 'General',
+                        unit: remoteMatch.unit || 'PCS',
+                        sku: remoteMatch.sku || '',
+                        price: remoteMatch.price || 0,
+                        code: remoteMatch.barcode || remoteMatch.sku || code,
+                        weight: finalWeight,
+                        isWeighted
+                    });
+                } else {
+                    playPosBeep('error');
+                    setScanNotification({
+                        show: true,
+                        type: 'error',
+                        message: `No item found matching Barcode / QR: "${code}"`
+                    });
+                }
+                if (scanNotificationTimerRef.current) clearTimeout(scanNotificationTimerRef.current);
+                scanNotificationTimerRef.current = setTimeout(() => {
+                    setScanNotification(null);
+                }, 3500);
+            }).catch(() => {
+                playPosBeep('error');
+                setScanNotification({
+                    show: true,
+                    type: 'error',
+                    message: `No item found matching Barcode / QR: "${code}"`
+                });
+                if (scanNotificationTimerRef.current) clearTimeout(scanNotificationTimerRef.current);
+                scanNotificationTimerRef.current = setTimeout(() => {
+                    setScanNotification(null);
+                }, 3500);
             });
-
-            if (scanNotificationTimerRef.current) clearTimeout(scanNotificationTimerRef.current);
-            scanNotificationTimerRef.current = setTimeout(() => {
-                setScanNotification(null);
-            }, 3500);
 
             return false;
         }
@@ -4707,6 +4791,7 @@ const BusinessPOS = () => {
                             <span>No products matching selection</span>
                         </div>
                     ) : (
+                        <>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '1rem' }}>
                             <AnimatePresence>
                                 {filteredProducts.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(prod => {
@@ -5119,6 +5204,78 @@ const BusinessPOS = () => {
                                 })}
                             </AnimatePresence>
                         </div>
+                        {(posCatalogMeta.total > 0 || posCatalogMeta.totalPages > 1) && (
+                            <div style={{
+                                marginTop: '1rem',
+                                padding: '0.75rem 1rem',
+                                borderRadius: '14px',
+                                background: '#FFFFFF',
+                                border: '1px solid #E2E8F0',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: '0.75rem'
+                            }}>
+                                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
+                                    Showing{' '}
+                                    <strong style={{ color: '#0F172A' }}>
+                                        {((posPage - 1) * POS_PAGE_SIZE + 1).toLocaleString()}–{Math.min((posPage - 1) * POS_PAGE_SIZE + filteredProducts.length, Math.max(posCatalogMeta.total, filteredProducts.length)).toLocaleString()}
+                                    </strong>{' '}
+                                    of <strong style={{ color: '#0F172A' }}>{Math.max(posCatalogMeta.total, filteredProducts.length).toLocaleString()}</strong> products
+                                    {debouncedSearchTerm && (
+                                        <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#047857', fontSize: '0.7rem', fontWeight: 700 }}>
+                                            Full-catalog search
+                                        </span>
+                                    )}
+                                    {isInventoryFetching && (
+                                        <span style={{ marginLeft: '8px', color: '#059669', fontWeight: 700 }}>Loading...</span>
+                                    )}
+                                </div>
+                                {posCatalogMeta.totalPages > 1 && (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        <button
+                                            type="button"
+                                            disabled={posPage <= 1 || isInventoryFetching}
+                                            onClick={() => setPosPage(p => Math.max(1, p - 1))}
+                                            style={{
+                                                padding: '0.35rem 0.75rem',
+                                                borderRadius: '8px',
+                                                border: '1px solid #CBD5E1',
+                                                background: posPage <= 1 ? '#F1F5F9' : '#FFFFFF',
+                                                color: posPage <= 1 ? '#94A3B8' : '#0F172A',
+                                                fontSize: '0.76rem',
+                                                fontWeight: 700,
+                                                cursor: posPage <= 1 ? 'not-allowed' : 'pointer'
+                                            }}
+                                        >
+                                            Previous
+                                        </button>
+                                        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#334155', padding: '0 0.2rem' }}>
+                                            Page {posPage} of {posCatalogMeta.totalPages.toLocaleString()}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={posPage >= posCatalogMeta.totalPages || isInventoryFetching}
+                                            onClick={() => setPosPage(p => Math.min(posCatalogMeta.totalPages, p + 1))}
+                                            style={{
+                                                padding: '0.35rem 0.75rem',
+                                                borderRadius: '8px',
+                                                border: '1px solid #CBD5E1',
+                                                background: posPage >= posCatalogMeta.totalPages ? '#F1F5F9' : '#FFFFFF',
+                                                color: posPage >= posCatalogMeta.totalPages ? '#94A3B8' : '#0F172A',
+                                                fontSize: '0.76rem',
+                                                fontWeight: 700,
+                                                cursor: posPage >= posCatalogMeta.totalPages ? 'not-allowed' : 'pointer'
+                                            }}
+                                        >
+                                            Next
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        </>
                     )}
                 </div>
             </div>

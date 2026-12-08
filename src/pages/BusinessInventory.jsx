@@ -64,9 +64,12 @@ const BusinessInventory = () => {
     };
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const PRODUCTS_PER_PAGE = 500;
     React.useEffect(() => {
         const timer = setTimeout(() => {
             setDebouncedSearchTerm(searchTerm.trim());
+            setCurrentPage(1);
         }, 300);
         return () => clearTimeout(timer);
     }, [searchTerm]);
@@ -407,17 +410,21 @@ const BusinessInventory = () => {
         refetchOnWindowFocus: false
     });
 
-    // Live catalog items database from productsService (server-side search + 500 row cap for 700k+ catalogs)
-    const { data: rawItems = [] } = useQuery({
-        queryKey: ['products', debouncedSearchTerm, filterCategory],
-        queryFn: () => productsService.getProducts({
+    // Live catalog items database from productsService (server-side search across all products + 500 per page pagination)
+    const { data: productsPageData, isFetching: isFetchingProducts } = useQuery({
+        queryKey: ['products', debouncedSearchTerm, filterCategory, currentPage],
+        queryFn: () => productsService.getProductsPaginated({
             search: debouncedSearchTerm || undefined,
             category: filterCategory !== 'All' ? filterCategory : undefined,
-            limit: 500
+            page: currentPage,
+            limit: PRODUCTS_PER_PAGE
         }),
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false
     });
+    const rawItems = productsPageData?.products || [];
+    const totalProductsCount = productsPageData?.total ?? rawItems.length;
+    const totalPages = productsPageData?.totalPages ?? 1;
 
     // Live categories and subcategories taxonomy
     const { data: dbCategoriesData } = useQuery({
@@ -1215,7 +1222,10 @@ const BusinessInventory = () => {
                         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                             <select
                                 value={stockStatusFilter}
-                                onChange={(e) => setStockStatusFilter(e.target.value)}
+                                onChange={(e) => {
+                                    setStockStatusFilter(e.target.value);
+                                    setCurrentPage(1);
+                                }}
                                 style={{ height: '38px', padding: '0 0.85rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: 'white', fontWeight: '700', color: '#475569', fontSize: '0.82rem', cursor: 'pointer', boxSizing: 'border-box' }}
                             >
                                 <option value="All">All Stock Status</option>
@@ -1225,7 +1235,10 @@ const BusinessInventory = () => {
                             </select>
                             <select
                                 value={filterCategory}
-                                onChange={(e) => setFilterCategory(e.target.value)}
+                                onChange={(e) => {
+                                    setFilterCategory(e.target.value);
+                                    setCurrentPage(1);
+                                }}
                                 style={{ height: '38px', padding: '0 0.85rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: 'white', fontWeight: '700', color: '#475569', fontSize: '0.82rem', cursor: 'pointer', boxSizing: 'border-box' }}
                             >
                                 <option value="All">All Categories</option>
@@ -1528,6 +1541,79 @@ const BusinessInventory = () => {
                                 ))}
                             </tbody>
                         </table>
+                    </div>
+                    <div style={{
+                        padding: '0.85rem 1.25rem',
+                        borderTop: '1px solid #F1F5F9',
+                        background: '#F8FAFC',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.75rem'
+                    }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: '600', color: '#64748B' }}>
+                            {totalProductsCount === 0 ? (
+                                'Showing 0 products'
+                            ) : (
+                                <>
+                                    Showing{' '}
+                                    <strong style={{ color: '#0F172A' }}>
+                                        {((currentPage - 1) * PRODUCTS_PER_PAGE + 1).toLocaleString()}–{Math.min((currentPage - 1) * PRODUCTS_PER_PAGE + rawItems.length, totalProductsCount).toLocaleString()}
+                                    </strong>{' '}
+                                    of <strong style={{ color: '#0F172A' }}>{totalProductsCount.toLocaleString()}</strong> products
+                                    {debouncedSearchTerm && (
+                                        <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#047857', fontSize: '0.72rem', fontWeight: '700' }}>
+                                            Full-catalog search
+                                        </span>
+                                    )}
+                                </>
+                            )}
+                            {isFetchingProducts && (
+                                <span style={{ marginLeft: '8px', color: '#059669', fontWeight: '700' }}>Loading...</span>
+                            )}
+                        </div>
+                        {totalPages > 1 && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <button
+                                    type="button"
+                                    disabled={currentPage <= 1 || isFetchingProducts}
+                                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                    style={{
+                                        padding: '0.4rem 0.85rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid #CBD5E1',
+                                        background: currentPage <= 1 ? '#F1F5F9' : '#FFFFFF',
+                                        color: currentPage <= 1 ? '#94A3B8' : '#0F172A',
+                                        fontSize: '0.78rem',
+                                        fontWeight: '700',
+                                        cursor: currentPage <= 1 ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    Previous
+                                </button>
+                                <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#334155', padding: '0 0.25rem' }}>
+                                    Page {currentPage} of {totalPages.toLocaleString()}
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={currentPage >= totalPages || isFetchingProducts}
+                                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                    style={{
+                                        padding: '0.4rem 0.85rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid #CBD5E1',
+                                        background: currentPage >= totalPages ? '#F1F5F9' : '#FFFFFF',
+                                        color: currentPage >= totalPages ? '#94A3B8' : '#0F172A',
+                                        fontSize: '0.78rem',
+                                        fontWeight: '700',
+                                        cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
 
