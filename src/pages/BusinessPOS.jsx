@@ -655,7 +655,16 @@ const BusinessPOS = () => {
     // Mutation to persist print preferences and loyalty controls directly to backend database
     const updateLoyaltySettingsMutation = useMutation({
         mutationFn: (payload) => loyaltyService.updateProgramSettings(payload),
-        onSuccess: () => {
+        onSuccess: (_, variables) => {
+            queryClient.setQueryData(['loyalty-program-settings'], (old) => ({
+                ...(old || {}),
+                ...variables,
+                posAllowCredit: variables.pos_allow_credit,
+                posKioskEnabled: variables.pos_kiosk_enabled,
+                posShowImages: variables.pos_show_images,
+                posKioskPin: variables.pos_kiosk_pin,
+                posKioskConfig: variables.pos_kiosk_config
+            }));
             queryClient.invalidateQueries({ queryKey: ['loyalty-program-settings'] });
             queryClient.invalidateQueries({ queryKey: ['settings'] });
         }
@@ -704,7 +713,15 @@ const BusinessPOS = () => {
         }
         return null;
     });
-    const [localPosAllowCredit, setLocalPosAllowCredit] = useState(null);
+    const [localPosAllowCredit, setLocalPosAllowCredit] = useState(() => {
+        try {
+            const stored = localStorage.getItem('pos_allow_credit');
+            if (stored !== null) return stored === 'true';
+        } catch {
+            // Ignore storage errors
+        }
+        return null;
+    });
 
     const posKioskPin = localPosKioskPin !== null
         ? localPosKioskPin
@@ -1058,37 +1075,91 @@ const BusinessPOS = () => {
 
     const [posSettingsSaveStatus, setPosSettingsSaveStatus] = useState(null); // 'saving' | 'saved' | 'error' | null
     const [showKioskPinMask, setShowKioskPinMask] = useState(false);
+    const posSettingsSnapshotRef = React.useRef(null);
+
+    const handleOpenPosSettings = () => {
+        posSettingsSnapshotRef.current = {
+            localPrintShowLoyalty,
+            localPrintShowCredit,
+            localPrintShowGst,
+            localReceiptPrinterSize,
+            localPosKioskPin,
+            localPosKioskEnabled,
+            localPosAllowCredit,
+            localPosShowImages,
+            localKioskConfig
+        };
+        setPosSettingsSaveStatus(null);
+        setShowPosSettingsModal(true);
+    };
+
+    const handleClosePosSettings = () => {
+        const snap = posSettingsSnapshotRef.current;
+        if (snap) {
+            setLocalPrintShowLoyalty(snap.localPrintShowLoyalty);
+            setLocalPrintShowCredit(snap.localPrintShowCredit);
+            setLocalPrintShowGst(snap.localPrintShowGst);
+            setLocalReceiptPrinterSize(snap.localReceiptPrinterSize);
+            setLocalPosKioskPin(snap.localPosKioskPin);
+            setLocalPosKioskEnabled(snap.localPosKioskEnabled);
+            setLocalPosAllowCredit(snap.localPosAllowCredit);
+            setLocalPosShowImages(snap.localPosShowImages);
+            setLocalKioskConfig(snap.localKioskConfig);
+        }
+        posSettingsSnapshotRef.current = null;
+        setPosSettingsSaveStatus(null);
+        setShowPosSettingsModal(false);
+    };
 
     const handleSavePosSettings = async (overrides = {}) => {
         setPosSettingsSaveStatus('saving');
         const resolvedShowImages = overrides.pos_show_images !== undefined ? overrides.pos_show_images : posShowImages;
         const resolvedKioskEnabled = overrides.pos_kiosk_enabled !== undefined ? overrides.pos_kiosk_enabled : posKioskEnabled;
-        if (overrides.pos_show_images !== undefined) {
-            setLocalPosShowImages(overrides.pos_show_images);
-            try { localStorage.setItem('pos_show_pictures', String(overrides.pos_show_images)); } catch { /* ignore */ }
+        const resolvedAllowCredit = overrides.pos_allow_credit !== undefined ? overrides.pos_allow_credit : posAllowCredit;
+        const resolvedKioskPin = overrides.pos_kiosk_pin !== undefined ? overrides.pos_kiosk_pin : (localPosKioskPin !== null ? localPosKioskPin : posKioskPin);
+
+        setLocalPosShowImages(resolvedShowImages);
+        setLocalPosKioskEnabled(resolvedKioskEnabled);
+        setLocalPosAllowCredit(resolvedAllowCredit);
+        try {
+            localStorage.setItem('pos_show_pictures', String(resolvedShowImages));
+            localStorage.setItem('pos_kiosk_enabled', String(resolvedKioskEnabled));
+            localStorage.setItem('pos_allow_credit', String(resolvedAllowCredit));
+        } catch { /* ignore */ }
+
+        if (!resolvedKioskEnabled) {
+            setIsCustomerViewActive(false);
+            try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
         }
-        if (overrides.pos_kiosk_enabled !== undefined) {
-            setLocalPosKioskEnabled(overrides.pos_kiosk_enabled);
-            try { localStorage.setItem('pos_kiosk_enabled', String(overrides.pos_kiosk_enabled)); } catch { /* ignore */ }
-            if (!overrides.pos_kiosk_enabled) {
-                setIsCustomerViewActive(false);
-                try { sessionStorage.removeItem('pos_kiosk_active'); } catch { /* ignore */ }
-            }
+        if (!resolvedAllowCredit && isCreditMode) {
+            setIsCreditMode(false);
         }
+
         const payload = {
             print_show_loyalty: overrides.print_show_loyalty !== undefined ? overrides.print_show_loyalty : printShowLoyalty,
             print_show_credit: overrides.print_show_credit !== undefined ? overrides.print_show_credit : printShowCredit,
             print_show_gst: overrides.print_show_gst !== undefined ? overrides.print_show_gst : printShowGst,
             receipt_printer_size: overrides.receipt_printer_size !== undefined ? overrides.receipt_printer_size : receiptPrinterSize,
-            pos_kiosk_pin: overrides.pos_kiosk_pin !== undefined ? overrides.pos_kiosk_pin : (localPosKioskPin !== null ? localPosKioskPin : posKioskPin),
+            pos_kiosk_pin: resolvedKioskPin,
             pos_kiosk_enabled: resolvedKioskEnabled,
-            pos_allow_credit: overrides.pos_allow_credit !== undefined ? overrides.pos_allow_credit : posAllowCredit,
+            pos_allow_credit: resolvedAllowCredit,
             pos_show_images: resolvedShowImages,
             pos_kiosk_config: overrides.pos_kiosk_config !== undefined ? overrides.pos_kiosk_config : kioskConfig
         };
 
         try {
             await updateLoyaltySettingsMutation.mutateAsync(payload);
+            posSettingsSnapshotRef.current = {
+                localPrintShowLoyalty: payload.print_show_loyalty,
+                localPrintShowCredit: payload.print_show_credit,
+                localPrintShowGst: payload.print_show_gst,
+                localReceiptPrinterSize: payload.receipt_printer_size,
+                localPosKioskPin: payload.pos_kiosk_pin,
+                localPosKioskEnabled: payload.pos_kiosk_enabled,
+                localPosAllowCredit: payload.pos_allow_credit,
+                localPosShowImages: payload.pos_show_images,
+                localKioskConfig: payload.pos_kiosk_config
+            };
             setPosSettingsSaveStatus('saved');
             setTimeout(() => setPosSettingsSaveStatus(null), 2500);
         } catch (err) {
@@ -3755,7 +3826,7 @@ const BusinessPOS = () => {
 
                             {/* POS Settings Icon Button (Pictures, Print, Credit, Kiosk, etc.) */}
                             <button
-                                onClick={() => setShowPosSettingsModal(true)}
+                                onClick={handleOpenPosSettings}
                                 title="POS Settings: Pictures, Print, Credit, Customer View, Kiosk PIN"
                                 style={{
                                     display: 'inline-flex',
@@ -9376,7 +9447,7 @@ const BusinessPOS = () => {
                                 </div>
                             </div>
                             <button
-                                onClick={() => setShowPosSettingsModal(false)}
+                                onClick={handleClosePosSettings}
                                 style={{
                                     background: 'none',
                                     border: 'none',
@@ -9485,10 +9556,7 @@ const BusinessPOS = () => {
                                                     type="checkbox"
                                                     checked={posShowImages}
                                                     onChange={(e) => {
-                                                        const val = e.target.checked;
-                                                        setLocalPosShowImages(val);
-                                                        try { localStorage.setItem('pos_show_pictures', String(val)); } catch { /* ignore */ }
-                                                        handleSavePosSettings({ pos_show_images: val });
+                                                        setLocalPosShowImages(e.target.checked);
                                                     }}
                                                     style={{ opacity: 0, width: 0, height: 0 }}
                                                 />
@@ -9752,10 +9820,7 @@ const BusinessPOS = () => {
                                             type="checkbox"
                                             checked={posKioskEnabled}
                                             onChange={(e) => {
-                                                const val = e.target.checked;
-                                                setLocalPosKioskEnabled(val);
-                                                try { localStorage.setItem('pos_kiosk_enabled', String(val)); } catch { /* ignore */ }
-                                                handleSavePosSettings({ pos_kiosk_enabled: val });
+                                                setLocalPosKioskEnabled(e.target.checked);
                                             }}
                                             style={{ width: '22px', height: '22px', cursor: 'pointer', accentColor: '#4F46E5' }}
                                         />
@@ -10852,7 +10917,7 @@ const BusinessPOS = () => {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <button
                                     type="button"
-                                    onClick={() => setShowPosSettingsModal(false)}
+                                    onClick={handleClosePosSettings}
                                     style={{
                                         background: '#FFFFFF',
                                         color: '#475569',
