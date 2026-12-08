@@ -246,7 +246,11 @@ const CsvBulkImportModal = ({
                 {step === 'mapping' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
                         <div style={{ background: '#EFF6FF', border: '1px solid #DBEAFE', padding: '0.9rem 1rem', borderRadius: '14px', color: '#1E40AF', fontSize: '0.82rem', fontWeight: '600' }}>
-                            Found <strong>{csvHeaders.length} columns</strong> and <strong>{csvRows.length} rows</strong> in <strong>{fileName}</strong>. Unmapped fields will use defaults.
+                            {isPreviewTruncated && selectedFile ? (
+                                <>Found <strong>{csvHeaders.length} columns</strong> in <strong>{fileName}</strong> ({(selectedFile.size / (1024 * 1024)).toFixed(1)} MB). Previewing first <strong>{csvRows.length} rows</strong> — all rows in the full file will be streamed &amp; imported in the background.</>
+                            ) : (
+                                <>Found <strong>{csvHeaders.length} columns</strong> and <strong>{csvRows.length} rows</strong> in <strong>{fileName}</strong>. Unmapped fields will use defaults.</>
+                            )}
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: '#F8FAFC', padding: '1.15rem', borderRadius: '16px', border: '1px solid #E2E8F0' }}>

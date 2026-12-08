@@ -63,6 +63,13 @@ const BusinessInventory = () => {
                cat.includes('meat') || cat.includes('confectionery') || cat.includes('sweet');
     };
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+    React.useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm.trim());
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
     const [colFilters, setColFilters] = React.useState({});
     const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
     const [barcodeModalProduct, setBarcodeModalProduct] = useState(null);
@@ -400,10 +407,14 @@ const BusinessInventory = () => {
         refetchOnWindowFocus: false
     });
 
-    // Live catalog items database from productsService
+    // Live catalog items database from productsService (server-side search + 500 row cap for 700k+ catalogs)
     const { data: rawItems = [] } = useQuery({
-        queryKey: ['products'],
-        queryFn: () => productsService.getProducts(),
+        queryKey: ['products', debouncedSearchTerm, filterCategory],
+        queryFn: () => productsService.getProducts({
+            search: debouncedSearchTerm || undefined,
+            category: filterCategory !== 'All' ? filterCategory : undefined,
+            limit: 500
+        }),
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false
     });
