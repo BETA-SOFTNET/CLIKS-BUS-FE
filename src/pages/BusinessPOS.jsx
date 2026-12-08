@@ -655,15 +655,39 @@ const BusinessPOS = () => {
     // Mutation to persist print preferences and loyalty controls directly to backend database
     const updateLoyaltySettingsMutation = useMutation({
         mutationFn: (payload) => loyaltyService.updateProgramSettings(payload),
-        onSuccess: (_, variables) => {
+        onSuccess: (resData, variables) => {
+            const savedData = resData?.data || resData || {};
+            const mergedPatch = {
+                ...variables,
+                ...savedData,
+                posAllowCredit: variables.pos_allow_credit,
+                pos_allow_credit: variables.pos_allow_credit,
+                posKioskEnabled: variables.pos_kiosk_enabled,
+                pos_kiosk_enabled: variables.pos_kiosk_enabled,
+                posShowImages: variables.pos_show_images,
+                pos_show_images: variables.pos_show_images,
+                posKioskPin: variables.pos_kiosk_pin,
+                pos_kiosk_pin: variables.pos_kiosk_pin,
+                posKioskConfig: variables.pos_kiosk_config,
+                pos_kiosk_config: variables.pos_kiosk_config,
+                printPrefsBySize: variables.print_prefs_by_size,
+                print_prefs_by_size: variables.print_prefs_by_size,
+                receiptPrinterSize: variables.receipt_printer_size,
+                receipt_printer_size: variables.receipt_printer_size,
+                printShowGst: variables.print_show_gst,
+                print_show_gst: variables.print_show_gst,
+                printShowLoyalty: variables.print_show_loyalty,
+                print_show_loyalty: variables.print_show_loyalty,
+                printShowCredit: variables.print_show_credit,
+                print_show_credit: variables.print_show_credit
+            };
             queryClient.setQueryData(['loyalty-program-settings'], (old) => ({
                 ...(old || {}),
-                ...variables,
-                posAllowCredit: variables.pos_allow_credit,
-                posKioskEnabled: variables.pos_kiosk_enabled,
-                posShowImages: variables.pos_show_images,
-                posKioskPin: variables.pos_kiosk_pin,
-                posKioskConfig: variables.pos_kiosk_config
+                ...mergedPatch
+            }));
+            queryClient.setQueryData(['settings'], (old) => ({
+                ...(old || {}),
+                ...mergedPatch
             }));
             queryClient.invalidateQueries({ queryKey: ['loyalty-program-settings'] });
             queryClient.invalidateQueries({ queryKey: ['settings'] });
@@ -675,22 +699,62 @@ const BusinessPOS = () => {
     const [localPrintShowCredit, setLocalPrintShowCredit] = useState(null);
     const [localPrintShowGst, setLocalPrintShowGst] = useState(null);
     const [localReceiptPrinterSize, setLocalReceiptPrinterSize] = useState(null);
-
-    const printShowLoyalty = localPrintShowLoyalty !== null
-        ? localPrintShowLoyalty
-        : Boolean(loyaltyProgramSettings?.print_show_loyalty ?? loyaltyProgramSettings?.printShowLoyalty ?? activeConfig?.print_show_loyalty ?? false);
-
-    const printShowCredit = localPrintShowCredit !== null
-        ? localPrintShowCredit
-        : Boolean(loyaltyProgramSettings?.print_show_credit ?? loyaltyProgramSettings?.printShowCredit ?? activeConfig?.print_show_credit ?? false);
-
-    const printShowGst = localPrintShowGst !== null
-        ? localPrintShowGst
-        : Boolean(loyaltyProgramSettings?.print_show_gst ?? loyaltyProgramSettings?.printShowGst ?? activeConfig?.print_show_gst ?? true);
+    const [localPrintPrefsBySize, setLocalPrintPrefsBySize] = useState(null);
 
     const receiptPrinterSize = localReceiptPrinterSize !== null
         ? localReceiptPrinterSize
         : String(loyaltyProgramSettings?.receipt_printer_size || loyaltyProgramSettings?.receiptPrinterSize || activeConfig?.receipt_printer_size || activeConfig?.receiptPrinterSize || '3inch').toLowerCase();
+
+    const defaultBaseGst = Boolean(loyaltyProgramSettings?.print_show_gst ?? loyaltyProgramSettings?.printShowGst ?? activeConfig?.print_show_gst ?? true);
+    const defaultBaseLoyalty = Boolean(loyaltyProgramSettings?.print_show_loyalty ?? loyaltyProgramSettings?.printShowLoyalty ?? activeConfig?.print_show_loyalty ?? false);
+    const defaultBaseCredit = Boolean(loyaltyProgramSettings?.print_show_credit ?? loyaltyProgramSettings?.printShowCredit ?? activeConfig?.print_show_credit ?? false);
+
+    const serverPrintPrefsBySize = loyaltyProgramSettings?.print_prefs_by_size
+        || loyaltyProgramSettings?.printPrefsBySize
+        || loyaltyProgramSettings?.pos_kiosk_config?.printPrefsBySize
+        || loyaltyProgramSettings?.posKioskConfig?.printPrefsBySize
+        || activeConfig?.print_prefs_by_size
+        || activeConfig?.printPrefsBySize
+        || activeConfig?.pos_kiosk_config?.printPrefsBySize
+        || null;
+
+    const printPrefsBySize = React.useMemo(() => {
+        const base = {
+            '2inch': { gst: defaultBaseGst, loyalty: defaultBaseLoyalty, credit: defaultBaseCredit },
+            '3inch': { gst: defaultBaseGst, loyalty: defaultBaseLoyalty, credit: defaultBaseCredit },
+            '4inch': { gst: defaultBaseGst, loyalty: defaultBaseLoyalty, credit: defaultBaseCredit }
+        };
+        const merged = { ...base };
+        if (serverPrintPrefsBySize && typeof serverPrintPrefsBySize === 'object') {
+            ['2inch', '3inch', '4inch'].forEach((sz) => {
+                if (serverPrintPrefsBySize[sz]) {
+                    merged[sz] = { ...merged[sz], ...serverPrintPrefsBySize[sz] };
+                }
+            });
+        }
+        if (localPrintPrefsBySize && typeof localPrintPrefsBySize === 'object') {
+            ['2inch', '3inch', '4inch'].forEach((sz) => {
+                if (localPrintPrefsBySize[sz]) {
+                    merged[sz] = { ...merged[sz], ...localPrintPrefsBySize[sz] };
+                }
+            });
+        }
+        return merged;
+    }, [defaultBaseGst, defaultBaseLoyalty, defaultBaseCredit, serverPrintPrefsBySize, localPrintPrefsBySize]);
+
+    const activeSizePrefs = printPrefsBySize[receiptPrinterSize] || printPrefsBySize['3inch'];
+
+    const printShowLoyalty = localPrintShowLoyalty !== null
+        ? localPrintShowLoyalty
+        : Boolean(activeSizePrefs?.loyalty);
+
+    const printShowCredit = localPrintShowCredit !== null
+        ? localPrintShowCredit
+        : Boolean(activeSizePrefs?.credit);
+
+    const printShowGst = localPrintShowGst !== null
+        ? localPrintShowGst
+        : Boolean(activeSizePrefs?.gst);
 
     // Kiosk & Credit Settings
     const parseBoolFlag = (val, fallback = true) => {
@@ -704,24 +768,8 @@ const BusinessPOS = () => {
     };
 
     const [localPosKioskPin, setLocalPosKioskPin] = useState(null);
-    const [localPosKioskEnabled, setLocalPosKioskEnabled] = useState(() => {
-        try {
-            const stored = localStorage.getItem('pos_kiosk_enabled');
-            if (stored !== null) return stored === 'true';
-        } catch {
-            // Ignore storage errors
-        }
-        return null;
-    });
-    const [localPosAllowCredit, setLocalPosAllowCredit] = useState(() => {
-        try {
-            const stored = localStorage.getItem('pos_allow_credit');
-            if (stored !== null) return stored === 'true';
-        } catch {
-            // Ignore storage errors
-        }
-        return null;
-    });
+    const [localPosKioskEnabled, setLocalPosKioskEnabled] = useState(null);
+    const [localPosAllowCredit, setLocalPosAllowCredit] = useState(null);
 
     const posKioskPin = localPosKioskPin !== null
         ? localPosKioskPin
@@ -735,16 +783,8 @@ const BusinessPOS = () => {
         ? localPosAllowCredit
         : parseBoolFlag(loyaltyProgramSettings?.pos_allow_credit ?? loyaltyProgramSettings?.posAllowCredit ?? activeConfig?.pos_allow_credit, true);
 
-    // POS Pictures / Images Settings (Internal & Kiosk)
-    const [localPosShowImages, setLocalPosShowImages] = useState(() => {
-        try {
-            const stored = localStorage.getItem('pos_show_pictures');
-            if (stored !== null) return stored === 'true';
-        } catch {
-            // Ignore storage errors
-        }
-        return null;
-    });
+    // POS Pictures / Images Settings (Internal & Kiosk - sourced from backend)
+    const [localPosShowImages, setLocalPosShowImages] = useState(null);
 
     const posShowImages = localPosShowImages !== null
         ? localPosShowImages
@@ -1083,6 +1123,7 @@ const BusinessPOS = () => {
             localPrintShowCredit,
             localPrintShowGst,
             localReceiptPrinterSize,
+            localPrintPrefsBySize,
             localPosKioskPin,
             localPosKioskEnabled,
             localPosAllowCredit,
@@ -1100,6 +1141,7 @@ const BusinessPOS = () => {
             setLocalPrintShowCredit(snap.localPrintShowCredit);
             setLocalPrintShowGst(snap.localPrintShowGst);
             setLocalReceiptPrinterSize(snap.localReceiptPrinterSize);
+            setLocalPrintPrefsBySize(snap.localPrintPrefsBySize);
             setLocalPosKioskPin(snap.localPosKioskPin);
             setLocalPosKioskEnabled(snap.localPosKioskEnabled);
             setLocalPosAllowCredit(snap.localPosAllowCredit);
@@ -1111,21 +1153,45 @@ const BusinessPOS = () => {
         setShowPosSettingsModal(false);
     };
 
+    const updateSizePrintPref = (field, val) => {
+        setLocalPrintPrefsBySize((prev) => {
+            const base = prev ? { ...prev } : { ...printPrefsBySize };
+            base[receiptPrinterSize] = {
+                ...(base[receiptPrinterSize] || printPrefsBySize[receiptPrinterSize] || { gst: true, loyalty: false, credit: false }),
+                [field]: val
+            };
+            return base;
+        });
+        if (field === 'gst') setLocalPrintShowGst(val);
+        if (field === 'loyalty') setLocalPrintShowLoyalty(val);
+        if (field === 'credit') setLocalPrintShowCredit(val);
+    };
+
     const handleSavePosSettings = async (overrides = {}) => {
         setPosSettingsSaveStatus('saving');
         const resolvedShowImages = overrides.pos_show_images !== undefined ? overrides.pos_show_images : posShowImages;
         const resolvedKioskEnabled = overrides.pos_kiosk_enabled !== undefined ? overrides.pos_kiosk_enabled : posKioskEnabled;
         const resolvedAllowCredit = overrides.pos_allow_credit !== undefined ? overrides.pos_allow_credit : posAllowCredit;
         const resolvedKioskPin = overrides.pos_kiosk_pin !== undefined ? overrides.pos_kiosk_pin : (localPosKioskPin !== null ? localPosKioskPin : posKioskPin);
+        const resolvedPrinterSize = overrides.receipt_printer_size !== undefined ? overrides.receipt_printer_size : receiptPrinterSize;
+        const resolvedPrefsBySize = localPrintPrefsBySize || printPrefsBySize;
+        const activePrefsForSize = resolvedPrefsBySize[resolvedPrinterSize] || { gst: printShowGst, loyalty: printShowLoyalty, credit: printShowCredit };
+        const resolvedPrintGst = overrides.print_show_gst !== undefined ? overrides.print_show_gst : Boolean(activePrefsForSize.gst);
+        const resolvedPrintLoyalty = overrides.print_show_loyalty !== undefined ? overrides.print_show_loyalty : Boolean(activePrefsForSize.loyalty);
+        const resolvedPrintCredit = overrides.print_show_credit !== undefined ? overrides.print_show_credit : Boolean(activePrefsForSize.credit);
+        const resolvedKioskConfig = {
+            ...(overrides.pos_kiosk_config !== undefined ? overrides.pos_kiosk_config : kioskConfig),
+            printPrefsBySize: resolvedPrefsBySize
+        };
 
         setLocalPosShowImages(resolvedShowImages);
         setLocalPosKioskEnabled(resolvedKioskEnabled);
         setLocalPosAllowCredit(resolvedAllowCredit);
-        try {
-            localStorage.setItem('pos_show_pictures', String(resolvedShowImages));
-            localStorage.setItem('pos_kiosk_enabled', String(resolvedKioskEnabled));
-            localStorage.setItem('pos_allow_credit', String(resolvedAllowCredit));
-        } catch { /* ignore */ }
+        setLocalReceiptPrinterSize(resolvedPrinterSize);
+        setLocalPrintPrefsBySize(resolvedPrefsBySize);
+        setLocalPrintShowGst(resolvedPrintGst);
+        setLocalPrintShowLoyalty(resolvedPrintLoyalty);
+        setLocalPrintShowCredit(resolvedPrintCredit);
 
         if (!resolvedKioskEnabled) {
             setIsCustomerViewActive(false);
@@ -1136,29 +1202,31 @@ const BusinessPOS = () => {
         }
 
         const payload = {
-            print_show_loyalty: overrides.print_show_loyalty !== undefined ? overrides.print_show_loyalty : printShowLoyalty,
-            print_show_credit: overrides.print_show_credit !== undefined ? overrides.print_show_credit : printShowCredit,
-            print_show_gst: overrides.print_show_gst !== undefined ? overrides.print_show_gst : printShowGst,
-            receipt_printer_size: overrides.receipt_printer_size !== undefined ? overrides.receipt_printer_size : receiptPrinterSize,
+            print_show_loyalty: resolvedPrintLoyalty,
+            print_show_credit: resolvedPrintCredit,
+            print_show_gst: resolvedPrintGst,
+            receipt_printer_size: resolvedPrinterSize,
             pos_kiosk_pin: resolvedKioskPin,
             pos_kiosk_enabled: resolvedKioskEnabled,
             pos_allow_credit: resolvedAllowCredit,
             pos_show_images: resolvedShowImages,
-            pos_kiosk_config: overrides.pos_kiosk_config !== undefined ? overrides.pos_kiosk_config : kioskConfig
+            pos_kiosk_config: resolvedKioskConfig,
+            print_prefs_by_size: resolvedPrefsBySize
         };
 
         try {
             await updateLoyaltySettingsMutation.mutateAsync(payload);
             posSettingsSnapshotRef.current = {
-                localPrintShowLoyalty: payload.print_show_loyalty,
-                localPrintShowCredit: payload.print_show_credit,
-                localPrintShowGst: payload.print_show_gst,
-                localReceiptPrinterSize: payload.receipt_printer_size,
-                localPosKioskPin: payload.pos_kiosk_pin,
-                localPosKioskEnabled: payload.pos_kiosk_enabled,
-                localPosAllowCredit: payload.pos_allow_credit,
-                localPosShowImages: payload.pos_show_images,
-                localKioskConfig: payload.pos_kiosk_config
+                localPrintShowLoyalty: resolvedPrintLoyalty,
+                localPrintShowCredit: resolvedPrintCredit,
+                localPrintShowGst: resolvedPrintGst,
+                localReceiptPrinterSize: resolvedPrinterSize,
+                localPrintPrefsBySize: resolvedPrefsBySize,
+                localPosKioskPin: resolvedKioskPin,
+                localPosKioskEnabled: resolvedKioskEnabled,
+                localPosAllowCredit: resolvedAllowCredit,
+                localPosShowImages: resolvedShowImages,
+                localKioskConfig: resolvedKioskConfig
             };
             setPosSettingsSaveStatus('saved');
             setTimeout(() => setPosSettingsSaveStatus(null), 2500);
@@ -9689,6 +9757,10 @@ const BusinessPOS = () => {
                                                         key={opt.id}
                                                         onClick={() => {
                                                             setLocalReceiptPrinterSize(opt.id);
+                                                            const nextPrefs = printPrefsBySize[opt.id] || { gst: true, loyalty: false, credit: false };
+                                                            setLocalPrintShowGst(Boolean(nextPrefs.gst));
+                                                            setLocalPrintShowLoyalty(Boolean(nextPrefs.loyalty));
+                                                            setLocalPrintShowCredit(Boolean(nextPrefs.credit));
                                                         }}
                                                         style={{
                                                             border: isSel ? '2px solid #2563EB' : '1px solid #CBD5E1',
@@ -9731,7 +9803,7 @@ const BusinessPOS = () => {
                                                 type="checkbox"
                                                 checked={printShowGst}
                                                 onChange={(e) => {
-                                                    setLocalPrintShowGst(e.target.checked);
+                                                    updateSizePrintPref('gst', e.target.checked);
                                                 }}
                                                 style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#2563EB' }}
                                             />
@@ -9749,7 +9821,7 @@ const BusinessPOS = () => {
                                                 type="checkbox"
                                                 checked={printShowLoyalty}
                                                 onChange={(e) => {
-                                                    setLocalPrintShowLoyalty(e.target.checked);
+                                                    updateSizePrintPref('loyalty', e.target.checked);
                                                 }}
                                                 style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#2563EB' }}
                                             />
@@ -9767,7 +9839,7 @@ const BusinessPOS = () => {
                                                 type="checkbox"
                                                 checked={printShowCredit}
                                                 onChange={(e) => {
-                                                    setLocalPrintShowCredit(e.target.checked);
+                                                    updateSizePrintPref('credit', e.target.checked);
                                                 }}
                                                 style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#2563EB' }}
                                             />
