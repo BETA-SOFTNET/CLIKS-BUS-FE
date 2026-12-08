@@ -51,6 +51,9 @@ export const QuickRegisterItemModal = ({
     const [category, setCategory] = useState('General');
     const [isCustomCategory, setIsCustomCategory] = useState(false);
     const [customCategoriesList, setCustomCategoriesList] = useState([]);
+    const [categoryError, setCategoryError] = useState('');
+    const [barcodeError, setBarcodeError] = useState('');
+    const [submitError, setSubmitError] = useState('');
     const [taxRate, setTaxRate] = useState('18% GST');
     const [sku, setSku] = useState('');
     const [barcode, setBarcode] = useState('');
@@ -144,6 +147,7 @@ export const QuickRegisterItemModal = ({
     }, [existingCategories, dbCategories, customCategoriesList, category, isCustomCategory]);
 
     const handleSwitchToList = () => {
+        setCategoryError('');
         if (category && category.trim()) {
             const trimmed = category.trim();
             setCustomCategoriesList(prev => Array.from(new Set([...prev, trimmed])));
@@ -319,6 +323,9 @@ export const QuickRegisterItemModal = ({
         setHsnSuggestions([]);
         setShowHsnDropdown(false);
         setShowHsnInfoPopover(false);
+        setCategoryError('');
+        setBarcodeError('');
+        setSubmitError('');
     }, [isOpen, editingProduct]);
 
     const fetchAndShowHsnDescription = async (codeToFetch) => {
@@ -534,8 +541,11 @@ export const QuickRegisterItemModal = ({
         },
         onError: (err) => {
             console.error('Product addition error:', err);
-            const msg = err?.response?.data?.message || err?.message || 'Could not add product. Please check input fields.';
-            alert(msg.includes('validation') || msg.includes('required') ? msg : 'Could not add product. Please check input fields.');
+            const msg = err?.response?.data?.message || err?.data?.message || err?.message || 'Could not add product. Please check input fields.';
+            setSubmitError(msg);
+            if (String(msg).toLowerCase().includes('barcode')) {
+                setBarcodeError(msg);
+            }
         }
     });
 
@@ -597,8 +607,12 @@ export const QuickRegisterItemModal = ({
         },
         onError: (err) => {
             console.error('Error updating product:', err);
-            const serverMsg = err?.response?.data?.message || err?.response?.data?.error?.message || err?.message;
-            alert(serverMsg || 'Could not update product. Please check input fields.');
+            const serverMsg = err?.response?.data?.message || err?.data?.message || err?.response?.data?.error?.message || err?.message;
+            const msg = serverMsg || 'Could not update product. Please check input fields.';
+            setSubmitError(msg);
+            if (String(msg).toLowerCase().includes('barcode')) {
+                setBarcodeError(msg);
+            }
         }
     });
 
@@ -606,6 +620,16 @@ export const QuickRegisterItemModal = ({
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        setCategoryError('');
+        setBarcodeError('');
+        setSubmitError('');
+
+        if (isCustomCategory && !(category || '').trim()) {
+            const msg = "Please enter a custom category name or click 'List' to choose from existing categories.";
+            setCategoryError(msg);
+            setSubmitError(msg);
+            return;
+        }
 
         // 1. Numeric Parsing for Tax Rate:
         // The GST dropdown value "0% GST", "18% GST", etc. must be parsed into a clean numeric value:
@@ -624,6 +648,41 @@ export const QuickRegisterItemModal = ({
         const defaultUnit = (unit || '').trim() || 'PCS';
         const defaultSku = (sku || '').trim() || null;
         const defaultBarcode = (barcode || '').trim() || null;
+
+        if (defaultBarcode) {
+            const normalizedTarget = defaultBarcode.toLowerCase();
+            const posCatalog = queryClient.getQueryData(['pos-catalog']) || [];
+            const cachedProducts = queryClient.getQueryData(['products']) || [];
+            const cachedInv = queryClient.getQueryData(['inventory']) || [];
+            const cachedStocks = queryClient.getQueryData(['stocks']) || [];
+            const allCached = [
+                ...(Array.isArray(posCatalog) ? posCatalog : []),
+                ...(Array.isArray(cachedProducts) ? cachedProducts : []),
+                ...(Array.isArray(cachedInv) ? cachedInv : []),
+                ...(Array.isArray(cachedStocks) ? cachedStocks : [])
+            ];
+            const editingId = editingProduct?.id !== undefined && editingProduct?.id !== null
+                ? String(editingProduct.id).replace(/^(stk|prod|inv)[_-]/i, '').trim()
+                : null;
+            const duplicate = allCached.find(item => {
+                const itemBc = (item?.barcode || '').trim().toLowerCase();
+                if (!itemBc || itemBc !== normalizedTarget) return false;
+                if (editingId) {
+                    const itemId = item?.id !== undefined && item?.id !== null
+                        ? String(item.id).replace(/^(stk|prod|inv)[_-]/i, '').trim()
+                        : null;
+                    if (itemId && itemId === editingId) return false;
+                }
+                return true;
+            });
+            if (duplicate) {
+                const dupName = duplicate.name || duplicate.product_name || 'another product';
+                const msg = `Barcode "${defaultBarcode}" is already used by "${dupName}". Please enter a unique barcode.`;
+                setBarcodeError(msg);
+                setSubmitError(msg);
+                return;
+            }
+        }
         const defaultHsnCode = (hsnCode || '').trim() || (hsnSuggestions.length > 0 ? (hsnSuggestions[0].hsnCode || hsnSuggestions[0].hsn_code) : '');
 
         const sPrice = parseFloat(sellingPrice) || 0;
@@ -1045,6 +1104,7 @@ export const QuickRegisterItemModal = ({
                                         if (isCustomCategory) {
                                             handleSwitchToList();
                                         } else {
+                                            setCategoryError('');
                                             setIsCustomCategory(true);
                                             setCategory('');
                                         }
@@ -1064,53 +1124,68 @@ export const QuickRegisterItemModal = ({
                             </div>
 
                             {isCustomCategory ? (
-                                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                                    <input
-                                        type="text"
-                                        autoFocus
-                                        value={category}
-                                        onChange={(e) => setCategory(e.target.value)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Escape') {
-                                                handleSwitchToList();
-                                            } else if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                handleSwitchToList();
-                                            }
-                                        }}
-                                        style={{
-                                            width: '100%',
-                                            padding: '0.75rem 3rem 0.75rem 0.75rem',
-                                            boxSizing: 'border-box',
-                                            borderRadius: '12px',
-                                            border: '1.5px solid #2563EB',
-                                            background: '#F8FAFC',
-                                            outline: 'none',
-                                            fontSize: '0.85rem',
-                                            fontWeight: 700,
-                                            color: '#0F172A'
-                                        }}
-                                        placeholder="Enter category name"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={handleSwitchToList}
-                                        title="Switch back to list"
-                                        style={{
-                                            position: 'absolute',
-                                            right: '6px',
-                                            background: '#E2E8F0',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            padding: '0.25rem 0.45rem',
-                                            fontSize: '0.68rem',
-                                            fontWeight: 800,
-                                            color: '#475569',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        List
-                                    </button>
+                                <div>
+                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                        <input
+                                            type="text"
+                                            autoFocus
+                                            value={category}
+                                            onChange={(e) => {
+                                                setCategory(e.target.value);
+                                                if (categoryError) setCategoryError('');
+                                                if (submitError) setSubmitError('');
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Escape') {
+                                                    handleSwitchToList();
+                                                } else if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    if ((category || '').trim()) {
+                                                        handleSwitchToList();
+                                                    } else {
+                                                        setCategoryError("Please enter a custom category name or click 'List' to choose from existing categories.");
+                                                    }
+                                                }
+                                            }}
+                                            style={{
+                                                width: '100%',
+                                                padding: '0.75rem 3rem 0.75rem 0.75rem',
+                                                boxSizing: 'border-box',
+                                                borderRadius: '12px',
+                                                border: categoryError ? '1.5px solid #EF4444' : '1.5px solid #2563EB',
+                                                background: categoryError ? '#FEF2F2' : '#F8FAFC',
+                                                outline: 'none',
+                                                fontSize: '0.85rem',
+                                                fontWeight: 700,
+                                                color: '#0F172A'
+                                            }}
+                                            placeholder="Enter category name"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleSwitchToList}
+                                            title="Switch back to list"
+                                            style={{
+                                                position: 'absolute',
+                                                right: '6px',
+                                                background: '#E2E8F0',
+                                                border: 'none',
+                                                borderRadius: '8px',
+                                                padding: '0.25rem 0.45rem',
+                                                fontSize: '0.68rem',
+                                                fontWeight: 800,
+                                                color: '#475569',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            List
+                                        </button>
+                                    </div>
+                                    {categoryError && (
+                                        <span style={{ display: 'block', color: '#EF4444', fontSize: '0.7rem', marginTop: '4px', fontWeight: 600 }}>
+                                            {categoryError}
+                                        </span>
+                                    )}
                                 </div>
                             ) : (
                                 <select
@@ -1172,7 +1247,11 @@ export const QuickRegisterItemModal = ({
                                 </label>
                                 <button
                                     type="button"
-                                    onClick={() => setBarcode(generateEan13Barcode())}
+                                    onClick={() => {
+                                        setBarcode(generateEan13Barcode());
+                                        if (barcodeError) setBarcodeError('');
+                                        if (submitError) setSubmitError('');
+                                    }}
                                     style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1195,9 +1274,18 @@ export const QuickRegisterItemModal = ({
                                 type="text"
                                 placeholder="Scan, enter, or click Generate"
                                 value={barcode}
-                                onChange={(e) => setBarcode(e.target.value)}
-                                style={{ width: '100%', padding: '0.75rem', boxSizing: 'border-box', borderRadius: '12px', border: '1px solid #CBD5E1', outline: 'none', fontSize: '0.85rem', fontWeight: 600, background: 'white' }}
+                                onChange={(e) => {
+                                    setBarcode(e.target.value);
+                                    if (barcodeError) setBarcodeError('');
+                                    if (submitError) setSubmitError('');
+                                }}
+                                style={{ width: '100%', padding: '0.75rem', boxSizing: 'border-box', borderRadius: '12px', border: barcodeError ? '1.5px solid #EF4444' : '1px solid #CBD5E1', outline: 'none', fontSize: '0.85rem', fontWeight: 600, background: barcodeError ? '#FEF2F2' : 'white' }}
                             />
+                            {barcodeError && (
+                                <span style={{ display: 'block', color: '#EF4444', fontSize: '0.7rem', marginTop: '4px', fontWeight: 600 }}>
+                                    {barcodeError}
+                                </span>
+                            )}
                         </div>
                         <div>
                             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>SKU Code (Optional)</label>
@@ -1584,6 +1672,24 @@ export const QuickRegisterItemModal = ({
                                 </div>
                             )}
                         </div>
+
+                    {submitError && (
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '0.65rem 0.85rem',
+                            borderRadius: '10px',
+                            background: '#FEF2F2',
+                            border: '1px solid #FCA5A5',
+                            color: '#B91C1C',
+                            fontSize: '0.78rem',
+                            fontWeight: 700
+                        }}>
+                            <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+                            <span>{submitError}</span>
+                        </div>
+                    )}
 
                     <button
                         type="submit"
