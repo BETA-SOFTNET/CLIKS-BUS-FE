@@ -517,13 +517,13 @@ export const QuickRegisterItemModal = ({
             };
 
             // Requirement 4: Instant Update - push new product into active POS catalogue state
-            queryClient.setQueryData(['pos-catalog'], (old = []) => {
-                const list = Array.isArray(old) ? old : [];
-                const exists = list.some(item => (formattedProduct.id && item.id === formattedProduct.id) || (formattedProduct.sku && item.sku === formattedProduct.sku));
+            queryClient.setQueriesData({ queryKey: ['pos-catalog'] }, (old) => {
+                if (!Array.isArray(old)) return old;
+                const exists = old.some(item => (formattedProduct.id && item.id === formattedProduct.id) || (formattedProduct.sku && item.sku === formattedProduct.sku));
                 if (exists) {
-                    return list.map(item => ((formattedProduct.id && item.id === formattedProduct.id) || (formattedProduct.sku && item.sku === formattedProduct.sku)) ? { ...item, ...formattedProduct } : item);
+                    return old.map(item => ((formattedProduct.id && item.id === formattedProduct.id) || (formattedProduct.sku && item.sku === formattedProduct.sku)) ? { ...item, ...formattedProduct } : item);
                 }
-                return [formattedProduct, ...list];
+                return [formattedProduct, ...old];
             });
 
             queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
@@ -588,9 +588,9 @@ export const QuickRegisterItemModal = ({
         onSuccess: (resData, variables) => {
             const updated = variables?.data;
             if (updated) {
-                queryClient.setQueryData(['pos-catalog'], (old = []) => {
-                    const list = Array.isArray(old) ? old : [];
-                    return list.map(item => (item.id === variables.id ? { ...item, ...updated } : item));
+                queryClient.setQueriesData({ queryKey: ['pos-catalog'] }, (old) => {
+                    if (!Array.isArray(old)) return old;
+                    return old.map(item => (item.id === variables.id ? { ...item, ...updated } : item));
                 });
             }
             queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
@@ -649,7 +649,10 @@ export const QuickRegisterItemModal = ({
         const defaultSku = (sku || '').trim() || null;
         const defaultBarcode = (barcode || '').trim() || null;
 
-        if (defaultBarcode) {
+        const editingOriginalBarcode = (editingProduct?.barcode || '').trim().toLowerCase();
+        const isBarcodeChanged = !editingProduct || ((defaultBarcode || '').toLowerCase() !== editingOriginalBarcode);
+
+        if (defaultBarcode && isBarcodeChanged) {
             const normalizedTarget = defaultBarcode.toLowerCase();
             const posCatalog = queryClient.getQueryData(['pos-catalog']) || [];
             const cachedProducts = queryClient.getQueryData(['products']) || [];

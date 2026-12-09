@@ -568,8 +568,15 @@ const BusinessPOS = () => {
     const validateCustomerEmail = (val) => {
         if (!val || !val.trim()) return '';
         const clean = val.trim().toLowerCase();
-        if (!clean.endsWith('@bnxmail.com') || !/^[^\s@]+@bnxmail\.com$/.test(clean)) {
+        if (!clean.endsWith('@bnxmail.com')) {
             return 'Email must use the @bnxmail.com domain (e.g. name@bnxmail.com).';
+        }
+        const localPart = clean.slice(0, -'@bnxmail.com'.length);
+        if (localPart.length < 3) {
+            return 'BNXmail username must be at least 3 characters (e.g. name@bnxmail.com).';
+        }
+        if (!/^[a-z0-9._-]+$/.test(localPart)) {
+            return 'BNXmail username can only contain letters, numbers, dots, underscores, or hyphens.';
         }
         const existing = customers.find(c => {
             const em = String(c.email || '').trim().toLowerCase();
@@ -1702,6 +1709,9 @@ const BusinessPOS = () => {
                         tax_percentage: p.tax_percentage !== undefined && p.tax_percentage !== null ? parseFloat(p.tax_percentage) : 0,
                         source: 'products',
                         isUnlimited: isItemUnlimited,
+                        image_url: p.image_url || p.imageUrl || p.image || null,
+                        imageUrl: p.image_url || p.imageUrl || p.image || null,
+                        image: p.image || p.image_url || p.imageUrl || null,
                         rawProduct: p
                     };
                 });
@@ -2276,17 +2286,35 @@ const BusinessPOS = () => {
             }
 
             const payload = { name: stockTargetProduct?.name, stock: newStock, quantity: newStock };
-            if (source === 'inventory') {
+            if (source === 'stock') {
                 try {
-                    return await inventoryService.updateItem(id, payload);
-                } catch (e) {
-                    return await productsService.updateProduct(id, payload);
+                    return await stockService.updateStock(cleanId, payload);
+                } catch {
+                    try {
+                        return await productsService.updateProduct(cleanId, payload);
+                    } catch {
+                        return await inventoryService.updateItem(cleanId, payload);
+                    }
+                }
+            } else if (source === 'inventory') {
+                try {
+                    return await inventoryService.updateItem(cleanId, payload);
+                } catch {
+                    try {
+                        return await productsService.updateProduct(cleanId, payload);
+                    } catch {
+                        return await stockService.updateStock(cleanId, payload);
+                    }
                 }
             } else {
                 try {
-                    return await productsService.updateProduct(id, payload);
-                } catch (e) {
-                    return await inventoryService.updateItem(id, payload);
+                    return await productsService.updateProduct(cleanId, payload);
+                } catch {
+                    try {
+                        return await stockService.updateStock(cleanId, payload);
+                    } catch {
+                        return await inventoryService.updateItem(cleanId, payload);
+                    }
                 }
             }
         },
@@ -2306,7 +2334,7 @@ const BusinessPOS = () => {
         },
         onError: (err) => {
             console.error('Error updating stock:', err);
-            alert('Failed to update stock quantity.');
+            alert(err?.message || 'Failed to update stock quantity.');
         }
     });
 
@@ -2333,17 +2361,35 @@ const BusinessPOS = () => {
             }
 
             const payload = { name: stockTargetProduct?.name, stock: newStock, quantity: newStock };
-            if (source === 'inventory') {
+            if (source === 'stock') {
                 try {
-                    return await inventoryService.updateItem(id, payload);
-                } catch (e) {
-                    return await productsService.updateProduct(id, payload);
+                    return await stockService.updateStock(cleanId, payload);
+                } catch {
+                    try {
+                        return await productsService.updateProduct(cleanId, payload);
+                    } catch {
+                        return await inventoryService.updateItem(cleanId, payload);
+                    }
+                }
+            } else if (source === 'inventory') {
+                try {
+                    return await inventoryService.updateItem(cleanId, payload);
+                } catch {
+                    try {
+                        return await productsService.updateProduct(cleanId, payload);
+                    } catch {
+                        return await stockService.updateStock(cleanId, payload);
+                    }
                 }
             } else {
                 try {
-                    return await productsService.updateProduct(id, payload);
-                } catch (e) {
-                    return await inventoryService.updateItem(id, payload);
+                    return await productsService.updateProduct(cleanId, payload);
+                } catch {
+                    try {
+                        return await stockService.updateStock(cleanId, payload);
+                    } catch {
+                        return await inventoryService.updateItem(cleanId, payload);
+                    }
                 }
             }
         },
@@ -2363,7 +2409,7 @@ const BusinessPOS = () => {
         },
         onError: (err) => {
             console.error('Error updating stock:', err);
-            alert('Failed to update stock quantity.');
+            alert(err?.message || 'Failed to update stock quantity.');
         }
     });
 
@@ -3050,6 +3096,9 @@ const BusinessPOS = () => {
                         tax_percentage: p.tax_percentage !== undefined && p.tax_percentage !== null ? parseFloat(p.tax_percentage) : 0,
                         source: 'products',
                         isUnlimited: isItemUnlimited,
+                        image_url: p.image_url || p.imageUrl || p.image || null,
+                        imageUrl: p.image_url || p.imageUrl || p.image || null,
+                        image: p.image || p.image_url || p.imageUrl || null,
                         rawProduct: p
                     };
                 });
@@ -5580,7 +5629,7 @@ const BusinessPOS = () => {
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            navigate('/business-invoices');
+                                            navigate('/sales/invoice');
                                             setIsOrdersDropdownOpen(false);
                                         }}
                                         style={{
@@ -8576,7 +8625,7 @@ const BusinessPOS = () => {
                                         style={{ width: '100%', padding: '0.75rem', boxSizing: 'border-box', borderRadius: '12px', border: customerErrors.email ? '1.5px solid #EF4444' : '1px solid #E2E8F0', outline: 'none', fontSize: '0.85rem', fontWeight: 600 }}
                                         placeholder="customer@bnxmail.com"
                                     />
-                                    {customerErrors.email && (
+                                    {customerErrors.email ? (
                                         <div style={{ marginTop: '4px' }}>
                                             <p style={{ margin: '0 0 4px', fontSize: '0.72rem', color: '#EF4444', fontWeight: '700' }}>
                                                 {customerErrors.email}
@@ -8601,6 +8650,10 @@ const BusinessPOS = () => {
                                                 );
                                             })()}
                                         </div>
+                                    ) : (
+                                        <p style={{ margin: '4px 0 0', fontSize: '0.68rem', color: '#64748B', fontWeight: '600' }}>
+                                            Optional: min 3 characters before @bnxmail.com
+                                        </p>
                                     )}
                                 </div>
                             </div>
