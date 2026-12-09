@@ -129,6 +129,7 @@ const SimpleBilling = () => {
     
     // Existing catalog items & customers
     const [catalogProducts, setCatalogProducts] = useState([]);
+    const [catalogTotalCount, setCatalogTotalCount] = useState(0);
     const [catalogCustomers, setCatalogCustomers] = useState([]);
     const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
     
@@ -150,15 +151,16 @@ const SimpleBilling = () => {
         const loadCatalog = async () => {
             setIsLoadingCatalog(true);
             try {
-                const [prods, custs] = await Promise.all([
-                    productsService.getProducts().catch(() => []),
+                const [prodPageRes, custs] = await Promise.all([
+                    productsService.getProductsPaginated({ limit: 500 }).catch(() => ({ products: [], total: 0 })),
                     customerService.getCustomers().catch(() => [])
                 ]);
 
                 if (isMounted) {
-                    const cleanProds = Array.isArray(prods) ? prods : [];
+                    const cleanProds = Array.isArray(prodPageRes?.products) ? prodPageRes.products : [];
                     const cleanCusts = Array.isArray(custs) ? custs : [];
                     setCatalogProducts(cleanProds);
+                    setCatalogTotalCount(Number(prodPageRes?.total ?? cleanProds.length) || 0);
                     setCatalogCustomers(cleanCusts);
                 }
             } catch (err) {
@@ -395,6 +397,7 @@ const SimpleBilling = () => {
             setTimeout(() => setHighlightedRowId(null), 1200);
         }
 
+        setIsSearchFocused(false);
         setProductSearch('');
     };
 
@@ -491,6 +494,11 @@ const SimpleBilling = () => {
         if (!currentItem) return;
 
         let processedValue = value;
+
+        if (field === 'name' && currentItem.isCustom === false) {
+            showToast('⚠️ Catalog product name cannot be edited. Use "+ Custom Item" for custom items.');
+            return;
+        }
 
         // Restriction: Quantity modifications require a valid product name first!
         if (field === 'quantity') {
@@ -597,9 +605,9 @@ const SimpleBilling = () => {
         setProducts(products.filter((_, i) => i !== index));
     };
 
-    const handleResetBill = (skipConfirm = false) => {
+    const handleResetBill = async (skipConfirm = false) => {
         if (!skipConfirm && products.length > 0) {
-            if (!window.confirm('Clear all items and reset current bill?')) {
+            if (!(await window.confirm('Clear all items and reset current bill?'))) {
                 return;
             }
         }
@@ -608,6 +616,7 @@ const SimpleBilling = () => {
         setCustomerPhone('');
         setPaymentMode('Cash');
         setProducts([]);
+        setIsSearchFocused(false);
         setProductSearch('');
     };
 
@@ -811,6 +820,14 @@ const SimpleBilling = () => {
         });
 
         const currentOrderId = billingOrder.trim() || generateBillNumber();
+        const existingSavedBills = getSavedBillingRecords();
+        const isDuplicateBillNo = existingSavedBills.some(b =>
+            String(b.id || b.billingOrder || '').trim().toLowerCase() === currentOrderId.toLowerCase()
+        );
+        if (isDuplicateBillNo) {
+            alert(`Bill No "${currentOrderId}" already exists! Please enter a unique Bill No.`);
+            return;
+        }
 
         const newRecord = {
             id: currentOrderId,
@@ -851,8 +868,8 @@ const SimpleBilling = () => {
         setSubmittedRecord(newRecord);
         setShowReceiptModal(true);
 
-        // Reset inputs for next bill
-        handleResetBill();
+        // Reset inputs for next bill without confirmation popup
+        handleResetBill(true);
     };
 
     const handlePrintReceipt = () => {
@@ -1350,7 +1367,7 @@ const SimpleBilling = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             {catalogProducts.length > 0 && (
                                 <span style={{ fontSize: '0.75rem', color: '#166534', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '3px 10px', borderRadius: '20px', fontWeight: 800 }}>
-                                    {catalogProducts.length} items in catalog
+                                    {(catalogTotalCount || catalogProducts.length).toLocaleString()} items in catalog
                                 </span>
                             )}
                         </div>
