@@ -2507,8 +2507,8 @@ const BusinessPOS = () => {
         setIsDecreaseStockModalOpen(true);
     };
 
-    const handleDeleteProduct = (prod) => {
-        if (window.confirm(`Delete Item?\n\nAre you sure you want to delete "${prod.name}"?`)) {
+    const handleDeleteProduct = async (prod) => {
+        if (await window.confirm(`Delete Item?\n\nAre you sure you want to delete "${prod.name}"?`)) {
             deleteProductMutation.mutate({ id: prod.id, source: prod.source });
         }
     };
@@ -7487,8 +7487,8 @@ const BusinessPOS = () => {
                             className="no-print"
                             style={{
                                 position: 'absolute',
-                                top: '-12px',
-                                right: '-12px',
+                                top: '12px',
+                                right: '12px',
                                 width: '32px',
                                 height: '32px',
                                 borderRadius: '50%',
@@ -7500,7 +7500,7 @@ const BusinessPOS = () => {
                                 justifyContent: 'center',
                                 cursor: 'pointer',
                                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                                zIndex: 10,
+                                zIndex: 20,
                                 transition: 'all 0.2s ease'
                             }}
                             onMouseEnter={(e) => {
