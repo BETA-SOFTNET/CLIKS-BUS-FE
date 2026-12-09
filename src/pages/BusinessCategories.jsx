@@ -140,10 +140,10 @@ const BusinessCategories = () => {
         staleTime: 0
     });
 
-    // Fetch products list to enable assigning uncategorized & parent products during category creation
+    // Fetch products list (capped at 500) to enable assigning uncategorized & parent products during category creation
     const { data: rawProducts = [], isLoading: isLoadingProducts } = useQuery({
-        queryKey: ['products'],
-        queryFn: () => productsService.getProducts(),
+        queryKey: ['products', 'categories-catalog', 500],
+        queryFn: () => productsService.getProducts({ limit: 500 }),
         staleTime: 1000 * 60 * 2
     });
 

@@ -426,6 +426,14 @@ const BusinessInventory = () => {
     const totalProductsCount = productsPageData?.total ?? rawItems.length;
     const totalPages = productsPageData?.totalPages ?? 1;
 
+    // Full-catalog summary stats (for 700k+ catalogs, not limited to current 500-item page)
+    const { data: catalogSummary } = useQuery({
+        queryKey: ['products-dashboard-summary'],
+        queryFn: () => productsService.getDashboardSummary(),
+        staleTime: 5 * 60 * 1000,
+        refetchOnWindowFocus: false
+    });
+
     // Live categories and subcategories taxonomy
     const { data: dbCategoriesData } = useQuery({
         queryKey: ['product_categories'],
@@ -1183,13 +1191,13 @@ const BusinessInventory = () => {
                 </div>
             </div>
 
-            {/* Accent Stats Grid */}
+            {/* Accent Stats Grid (Full Catalog) */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.9rem', marginBottom: '1.25rem' }}>
                 {[
-                    { label: 'Stock Valuation (Cost)', value: formatCurrency(totalInventoryValue), icon: TrendingUp, color: '#059669', bg: '#ECFDF5' },
-                    { label: 'Low Stock SKU Alerts', value: lowStockCount, icon: AlertTriangle, color: '#EF4444', bg: '#FEF2F2' },
-                    { label: 'Total Catalog SKUs', value: items.length, icon: Layers, color: '#2563EB', bg: '#EFF6FF' },
-                    { label: 'Total Physical Units', value: Number(totalPhysicalUnits.toFixed(2)), icon: Package, color: '#7C3AED', bg: '#F5F3FF' }
+                    { label: 'Stock Valuation (Cost)', value: formatCurrency(catalogSummary?.total_inventory_value ?? totalInventoryValue), icon: TrendingUp, color: '#059669', bg: '#ECFDF5' },
+                    { label: 'Low Stock SKU Alerts', value: (catalogSummary?.low_stock_count ?? lowStockCount).toLocaleString(), icon: AlertTriangle, color: '#EF4444', bg: '#FEF2F2' },
+                    { label: 'Total Catalog SKUs', value: (catalogSummary?.product_count ?? totalProductsCount ?? items.length).toLocaleString(), icon: Layers, color: '#2563EB', bg: '#EFF6FF' },
+                    { label: 'Total Physical Units', value: Number((catalogSummary?.total_physical_units ?? totalPhysicalUnits).toFixed(2)).toLocaleString(), icon: Package, color: '#7C3AED', bg: '#F5F3FF' }
                 ].map((stat, idx) => (
                     <div key={idx} className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '0.9rem 1.15rem', borderRadius: '14px', border: '1px solid #E2E8F0', boxShadow: '0 2px 4px rgba(0,0,0,0.02)', cursor: 'default' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>

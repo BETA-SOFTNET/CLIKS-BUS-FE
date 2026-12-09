@@ -68,7 +68,7 @@ const BusinessReports = () => {
                 if (id === 2) {
                     const [salesByProduct, allProducts] = await Promise.all([
                         reportsService.getSalesByProduct().catch(() => []),
-                        productsService.getProducts().catch(() => [])
+                        productsService.getProducts({ limit: 500 }).catch(() => [])
                     ]);
                     const salesList = salesByProduct?.data || salesByProduct || [];
                     const productsList = Array.isArray(allProducts) ? allProducts : (allProducts?.data || allProducts?.products || []);
@@ -109,7 +109,7 @@ const BusinessReports = () => {
                 if ([4, 5, 16, 38].includes(id)) {
                     const [stocksRes, productsRes] = await Promise.all([
                         stockService.getStocks().catch(() => []),
-                        productsService.getProducts().catch(() => [])
+                        productsService.getProducts({ limit: 500 }).catch(() => [])
                     ]);
                     const rawStocks = stocksRes?.data || stocksRes || [];
                     const rawProducts = Array.isArray(productsRes) ? productsRes : (productsRes?.data || productsRes?.products || []);
@@ -728,7 +728,7 @@ const BusinessReports = () => {
                 if (id === 30) {
                     const [invoicesResponse, productsResponse] = await Promise.all([
                         reportsService.getInvoices().catch(() => []),
-                        productsService.getProducts().catch(() => [])
+                        productsService.getProducts({ limit: 500 }).catch(() => [])
                     ]);
                     const rawInvoices = invoicesResponse?.data || invoicesResponse || [];
                     const productsList = Array.isArray(productsResponse) ? productsResponse : (productsResponse?.data || productsResponse?.products || []);
@@ -824,7 +824,7 @@ const BusinessReports = () => {
 
                 // ── Sales Summary by HSN/SAC
                 if (id === 34) {
-                    const prods = await productsService.getProducts().catch(() => []);
+                    const prods = await productsService.getProducts({ limit: 500 }).catch(() => []);
                     const list = Array.isArray(prods) ? prods : (prods?.data || prods?.products || []);
                     const hsnGroups = {};
                     list.forEach(p => {
@@ -870,7 +870,7 @@ const BusinessReports = () => {
                 // ── Sales/Purchases by Category groups
                 if (id === 37) {
                     const [prods, sales, purchases] = await Promise.all([
-                        productsService.getProducts().catch(() => []),
+                        productsService.getProducts({ limit: 500 }).catch(() => []),
                         reportsService.getSales().catch(() => []),
                         purchasesService.getPurchases().catch(() => [])
                     ]);
@@ -901,7 +901,7 @@ const BusinessReports = () => {
 
                 // ── Stock Val by Category
                 if (id === 38) {
-                    const prods = await productsService.getProducts().catch(() => []);
+                    const prods = await productsService.getProducts({ limit: 500 }).catch(() => []);
                     const prodList = Array.isArray(prods) ? prods : (prods?.data || []);
 
                     const catMap = {};
