@@ -85,7 +85,7 @@ const BillingRecords = ({ onNavigateToCreate, onLoadBillToCreate }) => {
 
     const handleDeleteRecord = async (id, e) => {
         if (e) e.stopPropagation();
-        if (window.confirm(`Are you sure you want to delete bill #${id}?`)) {
+        if (await window.confirm(`Are you sure you want to delete bill #${id}?`)) {
             const updated = records.filter(r => r.id !== id);
             setRecords(updated);
             try {
@@ -102,7 +102,7 @@ const BillingRecords = ({ onNavigateToCreate, onLoadBillToCreate }) => {
 
     const handleClearAll = async () => {
         if (records.length === 0) return;
-        if (window.confirm('Are you sure you want to clear ALL billing records? This action cannot be undone.')) {
+        if (await window.confirm('Are you sure you want to clear ALL billing records? This action cannot be undone.')) {
             setRecords([]);
             try {
                 await billingService.clearSimpleRecords();

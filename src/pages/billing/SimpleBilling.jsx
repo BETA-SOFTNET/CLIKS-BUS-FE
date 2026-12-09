@@ -738,7 +738,7 @@ const SimpleBilling = () => {
     // Delete held cart (Backend Database-backed)
     const handleDeleteHeldCart = async (heldId, e) => {
         if (e) e.stopPropagation();
-        if (window.confirm('Delete this held bill permanently?')) {
+        if (await window.confirm('Delete this held bill permanently?')) {
             try {
                 await billingService.deleteSimpleHeldCart(heldId);
                 setHeldCarts(prev => prev.filter(c => c.id !== heldId));
@@ -753,7 +753,7 @@ const SimpleBilling = () => {
     // Clear all held carts (Backend Database-backed)
     const handleClearAllHeldCarts = async () => {
         if (heldCarts.length === 0) return;
-        if (window.confirm('Delete ALL held bills from the database permanently?')) {
+        if (await window.confirm('Delete ALL held bills from the database permanently?')) {
             try {
                 await billingService.clearSimpleHeldCarts();
                 setHeldCarts([]);
@@ -773,6 +773,28 @@ const SimpleBilling = () => {
         if (validProducts.length === 0) {
             alert('Please add at least one product with a name.');
             return;
+        }
+
+        // Out-of-stock validation against catalogProducts
+        for (const p of validProducts) {
+            const q = parseFloat(p.quantity) || 1;
+            const pNameLower = p.name.trim().toLowerCase();
+            const pSkuLower = (p.sku || '').trim().toLowerCase();
+            const matchedCatalog = catalogProducts.find(cp =>
+                (p.id && cp.id && String(cp.id) === String(p.id)) ||
+                (pSkuLower && cp.sku && String(cp.sku).trim().toLowerCase() === pSkuLower) ||
+                (cp.name && String(cp.name).trim().toLowerCase() === pNameLower)
+            );
+            if (matchedCatalog) {
+                const avail = parseFloat(matchedCatalog.quantity ?? matchedCatalog.stock);
+                const isUnlimited = matchedCatalog.product_type === 'service' || matchedCatalog.isUnlimited || matchedCatalog.is_unlimited || (!isNaN(avail) && avail >= 999000);
+                if (!isUnlimited && !isNaN(avail) && q > avail) {
+                    alert(avail <= 0
+                        ? `Out of Stock!\n\n"${p.name.trim()}" currently has 0 stock available.`
+                        : `Insufficient Stock!\n\nRequested quantity (${q}) for "${p.name.trim()}" exceeds available stock (${avail}).`);
+                    return;
+                }
+            }
         }
 
         const formattedProducts = validProducts.map(p => {
@@ -810,6 +832,19 @@ const SimpleBilling = () => {
         };
 
         saveBillingRecord(newRecord);
+        // Optimistically deduct stock in local catalogProducts so UI updates immediately
+        setCatalogProducts(prev => prev.map(cp => {
+            const billed = formattedProducts.find(fp =>
+                (fp.id && cp.id && String(cp.id) === String(fp.id)) ||
+                (fp.sku && cp.sku && String(cp.sku).trim().toLowerCase() === String(fp.sku).trim().toLowerCase()) ||
+                (cp.name && String(cp.name).trim().toLowerCase() === fp.name.toLowerCase())
+            );
+            if (!billed) return cp;
+            const curQty = parseFloat(cp.quantity ?? cp.stock);
+            if (isNaN(curQty) || curQty >= 999000 || cp.product_type === 'service') return cp;
+            const nextQty = Math.max(0, curQty - billed.quantity);
+            return { ...cp, quantity: nextQty, stock: nextQty };
+        }));
         billingService.saveSimpleRecord(newRecord).catch(() => {});
         billingService.clearSimpleCartSession().catch(() => {});
         setPastRecordsCount(prev => prev + 1);
