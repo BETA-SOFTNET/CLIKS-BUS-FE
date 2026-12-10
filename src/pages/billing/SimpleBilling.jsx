@@ -129,6 +129,7 @@ const SimpleBilling = () => {
     
     // Existing catalog items & customers
     const [catalogProducts, setCatalogProducts] = useState([]);
+    const [catalogTotalCount, setCatalogTotalCount] = useState(0);
     const [catalogCustomers, setCatalogCustomers] = useState([]);
     const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
     
@@ -150,15 +151,16 @@ const SimpleBilling = () => {
         const loadCatalog = async () => {
             setIsLoadingCatalog(true);
             try {
-                const [prods, custs] = await Promise.all([
-                    productsService.getProducts().catch(() => []),
+                const [prodPageRes, custs] = await Promise.all([
+                    productsService.getProductsPaginated({ limit: 500 }).catch(() => ({ products: [], total: 0 })),
                     customerService.getCustomers().catch(() => [])
                 ]);
 
                 if (isMounted) {
-                    const cleanProds = Array.isArray(prods) ? prods : [];
+                    const cleanProds = Array.isArray(prodPageRes?.products) ? prodPageRes.products : [];
                     const cleanCusts = Array.isArray(custs) ? custs : [];
                     setCatalogProducts(cleanProds);
+                    setCatalogTotalCount(Number(prodPageRes?.total ?? cleanProds.length) || 0);
                     setCatalogCustomers(cleanCusts);
                 }
             } catch (err) {
@@ -395,6 +397,7 @@ const SimpleBilling = () => {
             setTimeout(() => setHighlightedRowId(null), 1200);
         }
 
+        setIsSearchFocused(false);
         setProductSearch('');
     };
 
@@ -491,6 +494,11 @@ const SimpleBilling = () => {
         if (!currentItem) return;
 
         let processedValue = value;
+
+        if (field === 'name' && currentItem.isCustom === false) {
+            showToast('⚠️ Catalog product name cannot be edited. Use "+ Custom Item" for custom items.');
+            return;
+        }
 
         // Restriction: Quantity modifications require a valid product name first!
         if (field === 'quantity') {
@@ -597,9 +605,9 @@ const SimpleBilling = () => {
         setProducts(products.filter((_, i) => i !== index));
     };
 
-    const handleResetBill = (skipConfirm = false) => {
+    const handleResetBill = async (skipConfirm = false) => {
         if (!skipConfirm && products.length > 0) {
-            if (!window.confirm('Clear all items and reset current bill?')) {
+            if (!(await window.confirm('Clear all items and reset current bill?'))) {
                 return;
             }
         }
@@ -608,6 +616,7 @@ const SimpleBilling = () => {
         setCustomerPhone('');
         setPaymentMode('Cash');
         setProducts([]);
+        setIsSearchFocused(false);
         setProductSearch('');
     };
 
@@ -738,7 +747,7 @@ const SimpleBilling = () => {
     // Delete held cart (Backend Database-backed)
     const handleDeleteHeldCart = async (heldId, e) => {
         if (e) e.stopPropagation();
-        if (window.confirm('Delete this held bill permanently?')) {
+        if (await window.confirm('Delete this held bill permanently?')) {
             try {
                 await billingService.deleteSimpleHeldCart(heldId);
                 setHeldCarts(prev => prev.filter(c => c.id !== heldId));
@@ -753,7 +762,7 @@ const SimpleBilling = () => {
     // Clear all held carts (Backend Database-backed)
     const handleClearAllHeldCarts = async () => {
         if (heldCarts.length === 0) return;
-        if (window.confirm('Delete ALL held bills from the database permanently?')) {
+        if (await window.confirm('Delete ALL held bills from the database permanently?')) {
             try {
                 await billingService.clearSimpleHeldCarts();
                 setHeldCarts([]);
@@ -775,6 +784,28 @@ const SimpleBilling = () => {
             return;
         }
 
+        // Out-of-stock validation against catalogProducts
+        for (const p of validProducts) {
+            const q = parseFloat(p.quantity) || 1;
+            const pNameLower = p.name.trim().toLowerCase();
+            const pSkuLower = (p.sku || '').trim().toLowerCase();
+            const matchedCatalog = catalogProducts.find(cp =>
+                (p.id && cp.id && String(cp.id) === String(p.id)) ||
+                (pSkuLower && cp.sku && String(cp.sku).trim().toLowerCase() === pSkuLower) ||
+                (cp.name && String(cp.name).trim().toLowerCase() === pNameLower)
+            );
+            if (matchedCatalog) {
+                const avail = parseFloat(matchedCatalog.quantity ?? matchedCatalog.stock);
+                const isUnlimited = matchedCatalog.product_type === 'service' || matchedCatalog.isUnlimited || matchedCatalog.is_unlimited || (!isNaN(avail) && avail >= 999000);
+                if (!isUnlimited && !isNaN(avail) && q > avail) {
+                    alert(avail <= 0
+                        ? `Out of Stock!\n\n"${p.name.trim()}" currently has 0 stock available.`
+                        : `Insufficient Stock!\n\nRequested quantity (${q}) for "${p.name.trim()}" exceeds available stock (${avail}).`);
+                    return;
+                }
+            }
+        }
+
         const formattedProducts = validProducts.map(p => {
             const r = parseFloat(p.rate) || 0;
             const q = parseFloat(p.quantity) || 1;
@@ -789,6 +820,14 @@ const SimpleBilling = () => {
         });
 
         const currentOrderId = billingOrder.trim() || generateBillNumber();
+        const existingSavedBills = getSavedBillingRecords();
+        const isDuplicateBillNo = existingSavedBills.some(b =>
+            String(b.id || b.billingOrder || '').trim().toLowerCase() === currentOrderId.toLowerCase()
+        );
+        if (isDuplicateBillNo) {
+            alert(`Bill No "${currentOrderId}" already exists! Please enter a unique Bill No.`);
+            return;
+        }
 
         const newRecord = {
             id: currentOrderId,
@@ -810,14 +849,27 @@ const SimpleBilling = () => {
         };
 
         saveBillingRecord(newRecord);
+        // Optimistically deduct stock in local catalogProducts so UI updates immediately
+        setCatalogProducts(prev => prev.map(cp => {
+            const billed = formattedProducts.find(fp =>
+                (fp.id && cp.id && String(cp.id) === String(fp.id)) ||
+                (fp.sku && cp.sku && String(cp.sku).trim().toLowerCase() === String(fp.sku).trim().toLowerCase()) ||
+                (cp.name && String(cp.name).trim().toLowerCase() === fp.name.toLowerCase())
+            );
+            if (!billed) return cp;
+            const curQty = parseFloat(cp.quantity ?? cp.stock);
+            if (isNaN(curQty) || curQty >= 999000 || cp.product_type === 'service') return cp;
+            const nextQty = Math.max(0, curQty - billed.quantity);
+            return { ...cp, quantity: nextQty, stock: nextQty };
+        }));
         billingService.saveSimpleRecord(newRecord).catch(() => {});
         billingService.clearSimpleCartSession().catch(() => {});
         setPastRecordsCount(prev => prev + 1);
         setSubmittedRecord(newRecord);
         setShowReceiptModal(true);
 
-        // Reset inputs for next bill
-        handleResetBill();
+        // Reset inputs for next bill without confirmation popup
+        handleResetBill(true);
     };
 
     const handlePrintReceipt = () => {
@@ -1315,7 +1367,7 @@ const SimpleBilling = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             {catalogProducts.length > 0 && (
                                 <span style={{ fontSize: '0.75rem', color: '#166534', background: '#F0FDF4', border: '1px solid #BBF7D0', padding: '3px 10px', borderRadius: '20px', fontWeight: 800 }}>
-                                    {catalogProducts.length} items in catalog
+                                    {(catalogTotalCount || catalogProducts.length).toLocaleString()} items in catalog
                                 </span>
                             )}
                         </div>

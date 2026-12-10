@@ -2296,8 +2296,8 @@ const BusinessPeople = () => {
                                                     </button>
                                                     {group.my_role === 'admin' && (
                                                         <button
-                                                            onClick={() => {
-                                                                if (window.confirm(`Delete "${group.name}"? All group records and balances will be removed.`)) {
+                                                            onClick={async () => {
+                                                                if (await window.confirm(`Delete "${group.name}"? All group records and balances will be removed.`)) {
                                                                     deleteGroupMutation.mutate(group.id);
                                                                 }
                                                             }}
@@ -4212,8 +4212,30 @@ const BusinessPeople = () => {
                             <form onSubmit={(e) => {
                                 e.preventDefault();
                                 if (!newGroupForm.name.trim()) return alert('Please enter a group name');
+
+                                let finalMembers = [...newGroupForm.members];
+                                const pendingEmail = (tempMemberInput.email || '').trim().toLowerCase();
+                                if (pendingEmail) {
+                                    if (!/^[a-zA-Z0-9._%+-]+@bnxmail\.com$/.test(pendingEmail)) {
+                                        setTempMemberEmailError('Only official @bnxmail.com domain emails are permitted.');
+                                        return;
+                                    }
+                                    if (!tempMemberInput.name.trim()) {
+                                        setTempMemberEmailError('Please enter the partner name or click Add.');
+                                        return;
+                                    }
+                                    if (!finalMembers.some(m => m.email.toLowerCase() === pendingEmail)) {
+                                        finalMembers.push({
+                                            name: tempMemberInput.name.trim(),
+                                            email: pendingEmail,
+                                            role: tempMemberInput.role || 'member'
+                                        });
+                                    }
+                                }
+
                                 createGroupMutation.mutate({
                                     ...newGroupForm,
+                                    members: finalMembers,
                                     target_amount: Number(newGroupForm.target_amount) || 0
                                 });
                             }} style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>

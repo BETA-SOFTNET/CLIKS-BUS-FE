@@ -319,6 +319,10 @@ const BusinessPayments = ({
             queryClient.invalidateQueries({ queryKey: ['invoices'] });
             queryClient.invalidateQueries({ queryKey: ['billingInvoices'] });
             queryClient.invalidateQueries({ queryKey: ['customersList'] });
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            queryClient.invalidateQueries({ queryKey: ['pos-orders'] });
+            queryClient.invalidateQueries({ queryKey: ['pos-order-history'] });
+            queryClient.invalidateQueries({ queryKey: ['overdues'] });
             if (typeof refetchReports === 'function') refetchReports();
 
             if (variables) {
@@ -409,6 +413,7 @@ const BusinessPayments = ({
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
             queryClient.invalidateQueries({ queryKey: ['purchases'] });
             queryClient.invalidateQueries({ queryKey: ['suppliersList'] });
+            queryClient.invalidateQueries({ queryKey: ['suppliers'] });
             setSupplierForm(prev => ({ ...prev, total_amount: '', paid_amount: '' }));
             setIsSupplierModalOpen(false);
             alert('Supplier payment authorized and processed.');
@@ -1220,9 +1225,10 @@ const BusinessPayments = ({
             o.customer_name && o.customer_name.trim().toLowerCase() === cLower
         );
         if (matchedOverdue) {
+            const dueVal = matchedOverdue.pending_amount ?? matchedOverdue.due_amount ?? matchedOverdue.total_amount ?? '';
             return {
                 invoice_id: matchedOverdue.invoice_id || (matchedOverdue.id ? `INV-${matchedOverdue.id}` : ''),
-                total_amount: String(matchedOverdue.total_amount || matchedOverdue.pending_amount || '')
+                total_amount: String(dueVal)
             };
         }
 
@@ -1235,8 +1241,8 @@ const BusinessPayments = ({
 
         if (matchedCust) {
             const invId = matchedCust.invoice_id || matchedCust.invoice_number || (matchedCust.id ? `INV-2026-${String(matchedCust.id).slice(-3).padStart(3, '0')}` : null);
-            const tot = matchedCust.total_amount || matchedCust.total_outstanding || matchedCust.outstanding_balance || matchedCust.running_balance || matchedCust.balance;
-            if (invId && tot) {
+            const tot = matchedCust.total_outstanding ?? matchedCust.outstanding_balance ?? matchedCust.running_balance ?? matchedCust.balance ?? matchedCust.total_amount;
+            if (invId && tot !== undefined && tot !== null && Number(tot) > 0) {
                 return {
                     invoice_id: String(invId),
                     total_amount: String(tot)
@@ -1249,9 +1255,14 @@ const BusinessPayments = ({
             (inv.client_name && inv.client_name.trim().toLowerCase() === cLower)
         );
         if (matchedInv) {
+            const invTotal = parseFloat(matchedInv.total_amount || matchedInv.amount) || 0;
+            const invPaid = parseFloat(matchedInv.paid_amount) || 0;
+            const invDue = matchedInv.due_amount !== undefined && matchedInv.due_amount !== null
+                ? parseFloat(matchedInv.due_amount)
+                : Math.max(0, invTotal - invPaid);
             return {
                 invoice_id: matchedInv.invoice_number || `INV-${matchedInv.id}`,
-                total_amount: String(matchedInv.total_amount || matchedInv.amount || '')
+                total_amount: String(invDue > 0 ? invDue : invTotal)
             };
         }
 
@@ -1278,11 +1289,17 @@ const BusinessPayments = ({
             (s.company && s.company.trim().toLowerCase() === sLower)
         );
 
-        // Find linked purchase bill if any
-        const matchedPurchase = purchasesList?.find(p => 
+        // Find linked unpaid purchase bill first, or fallback to latest purchase for supplier
+        const supplierPurchases = (purchasesList || []).filter(p =>
             (p.supplier_name && p.supplier_name.trim().toLowerCase() === sLower) ||
             (matchedSupplier?.id && (p.supplier_id === matchedSupplier.id || p.supplierId === matchedSupplier.id))
         );
+        const matchedPurchase = supplierPurchases.find(p => {
+            const gt = parseFloat(p.grand_total || p.total_amount || 0);
+            const pd = parseFloat(p.paid_amount || 0);
+            const due = p.due_amount !== undefined && p.due_amount !== null ? parseFloat(p.due_amount) : Math.max(0, gt - pd);
+            return due > 0 && String(p.status || '').toLowerCase() !== 'paid';
+        }) || supplierPurchases[0];
 
         let purchaseId = '';
         if (matchedPurchase && (matchedPurchase.purchase_number || matchedPurchase.id)) {

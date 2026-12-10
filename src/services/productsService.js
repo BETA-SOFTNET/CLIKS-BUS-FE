@@ -18,6 +18,28 @@ export const productsService = {
         });
     },
 
+    getProductsPaginated: (params) => {
+        const cleanParams = params && !params.queryKey ? { ...params, include_meta: '1' } : { include_meta: '1' };
+        return apiClient.get('/products', { params: cleanParams }).then(res => {
+            const raw = res.data?.data ?? res.data;
+            if (Array.isArray(raw)) {
+                return { products: raw, total: raw.length, page: Number(cleanParams.page) || 1, limit: Number(cleanParams.limit) || 500, totalPages: 1, hasMore: false };
+            }
+            const products = Array.isArray(raw?.products) ? raw.products : (Array.isArray(raw?.rows) ? raw.rows : (Array.isArray(raw?.items) ? raw.items : []));
+            return {
+                products,
+                total: Number(raw?.total ?? products.length) || 0,
+                page: Number(raw?.page ?? cleanParams.page) || 1,
+                limit: Number(raw?.limit ?? cleanParams.limit) || 500,
+                totalPages: Number(raw?.totalPages) || 1,
+                hasMore: Boolean(raw?.hasMore)
+            };
+        }).catch(err => {
+            console.error('[Products Service Error]', err);
+            return { products: [], total: 0, page: 1, limit: 500, totalPages: 1, hasMore: false };
+        });
+    },
+
     createProduct: (data) => apiClient.post('/products', data).then(res => res.data.data || res.data),
     backfillBarcodes: () => apiClient.post('/products/backfill-barcodes').then(res => res.data.data || res.data),
 

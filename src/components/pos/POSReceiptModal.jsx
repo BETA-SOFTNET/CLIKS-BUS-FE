@@ -245,8 +245,8 @@ const POSReceiptModal = ({
                     className="no-print"
                     style={{
                         position: 'absolute',
-                        top: '-12px',
-                        right: '-12px',
+                        top: '12px',
+                        right: '12px',
                         width: '32px',
                         height: '32px',
                         borderRadius: '50%',
@@ -258,7 +258,7 @@ const POSReceiptModal = ({
                         justifyContent: 'center',
                         cursor: 'pointer',
                         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                        zIndex: 10,
+                        zIndex: 20,
                         transition: 'all 0.2s ease'
                     }}
                     onMouseEnter={(e) => {
