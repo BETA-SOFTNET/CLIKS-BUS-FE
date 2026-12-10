@@ -111,10 +111,13 @@ export const productsService = {
 
     // Import / Export
     importProducts: (data) => apiClient.post('/products/import', data).then(res => res.data.data || res.data),
-    importProductsFile: (file, columnMap) => {
+    importProductsFile: (file, columnMap, defaults) => {
         const formData = new FormData();
         formData.append('file', file);
         formData.append('columnMap', JSON.stringify(columnMap || {}));
+        if (defaults) {
+            formData.append('defaults', JSON.stringify(defaults));
+        }
         return apiClient.post('/products/import-file', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
             timeout: 120000
