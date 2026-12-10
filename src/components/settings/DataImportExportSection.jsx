@@ -375,7 +375,7 @@ const BULK_MODULES = [
         queryKeys: [['products']],
         exportFn: () => productsService.exportProducts(),
         importFn: (records) => productsService.importProducts({ products: records }),
-        importFileFn: (file, columnMap) => productsService.importProductsFile(file, columnMap),
+        importFileFn: (file, columnMap, defaults) => productsService.importProductsFile(file, columnMap, defaults),
         getJobStatusFn: (jobId) => productsService.getImportJobStatus(jobId)
     },
     {
