@@ -4393,7 +4393,7 @@ const BusinessPOS = () => {
                                                             marginLeft: '6px',
                                                             flexShrink: 0
                                                         }}>
-                                                            {count}
+                                                            {cat === 'All' ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
                                                         </span>
                                                     </div>
                                                 );
@@ -11432,7 +11432,7 @@ const BusinessPOS = () => {
                                                                 fontWeight: '800',
                                                                 flexShrink: 0
                                                             }}>
-                                                                {count}
+                                                                {cat === 'All' ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
                                                             </span>
                                                         </button>
                                                     );
@@ -11577,7 +11577,7 @@ const BusinessPOS = () => {
                                                                     color: isSel ? '#FFFFFF' : (isSpecialOffersTab ? '#9A3412' : '#64748B'),
                                                                     fontWeight: '800'
                                                                 }}>
-                                                                    {count}
+                                                                    {cat === 'All' ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
                                                                 </span>
                                                             </button>
                                                         );
