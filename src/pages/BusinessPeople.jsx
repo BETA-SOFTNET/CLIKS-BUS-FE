@@ -4787,7 +4787,7 @@ const BusinessPeople = () => {
                                                                 <td style={{ padding: '1rem 1.25rem', textAlign: 'center' }}>
                                                                     <button
                                                                         onClick={async () => {
-                                                                            if (window.confirm('Delete this entry?')) {
+                                                                            if (await window.confirm('Delete this entry?')) {
                                                                                 await peopleService.deleteGroupTransaction(selectedGroupId, tx.id);
                                                                                 refetchGroupDetails();
                                                                             }
@@ -4924,7 +4924,7 @@ const BusinessPeople = () => {
                                                         {selectedGroupDetails.my_membership?.role === 'admin' && m.role !== 'admin' && (
                                                             <button
                                                                 onClick={async () => {
-                                                                    if (window.confirm(`Remove ${m.name} from this group?`)) {
+                                                                    if (await window.confirm(`Remove ${m.name} from this group?`)) {
                                                                         await peopleService.removeGroupMember(selectedGroupId, m.id);
                                                                         refetchGroupDetails();
                                                                     }
@@ -5235,8 +5235,8 @@ const BusinessPeople = () => {
                                     {selectedGroupDetails?.members?.find(m => m.id === privateNoteModalData.member_id)?.private_note && (
                                         <button 
                                             type="button" 
-                                            onClick={() => {
-                                                if (window.confirm('Remove this private note?')) {
+                                            onClick={async () => {
+                                                if (await window.confirm('Remove this private note?')) {
                                                     deletePrivateNoteMutation.mutate(privateNoteModalData.member_id);
                                                 }
                                             }} 
