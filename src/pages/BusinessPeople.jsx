@@ -733,11 +733,15 @@ const BusinessPeople = () => {
     });
 
     const deleteTxMutation = useMutation({
-        mutationFn: (txn) => peopleService.deleteTransaction(txn.person_id, txn.id),
+        mutationFn: (txn) => peopleService.deleteTransaction(txn.person_id || txn.contact_id || '0', txn.id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['people-transactions-all'] });
             queryClient.invalidateQueries({ queryKey: ['people-list'] });
             alert('Transaction removed.');
+        },
+        onError: (err) => {
+            console.error('Delete transaction error:', err);
+            alert(err?.message || 'Failed to delete transaction.');
         }
     });
 
@@ -2619,7 +2623,11 @@ const BusinessPeople = () => {
                                         </td>
                                         <td style={{ padding: '1.5rem 2rem', textAlign: 'right' }}>
                                             <button 
-                                                onClick={() => deleteTxMutation.mutate(t)}
+                                                onClick={async () => {
+                                                    if (await window.confirm(`Delete this transaction (${t.person_name || 'Entry'})?`)) {
+                                                        deleteTxMutation.mutate(t);
+                                                    }
+                                                }}
                                                 style={{ background: 'none', border: 'none', color: '#94A3B8', cursor: 'pointer' }}
                                                 title="Delete transaction"
                                             >
