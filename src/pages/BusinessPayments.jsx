@@ -413,6 +413,7 @@ const BusinessPayments = ({
             queryClient.invalidateQueries({ queryKey: ['accounts'] });
             queryClient.invalidateQueries({ queryKey: ['purchases'] });
             queryClient.invalidateQueries({ queryKey: ['suppliersList'] });
+            queryClient.invalidateQueries({ queryKey: ['suppliers'] });
             setSupplierForm(prev => ({ ...prev, total_amount: '', paid_amount: '' }));
             setIsSupplierModalOpen(false);
             alert('Supplier payment authorized and processed.');
@@ -1288,11 +1289,17 @@ const BusinessPayments = ({
             (s.company && s.company.trim().toLowerCase() === sLower)
         );
 
-        // Find linked purchase bill if any
-        const matchedPurchase = purchasesList?.find(p => 
+        // Find linked unpaid purchase bill first, or fallback to latest purchase for supplier
+        const supplierPurchases = (purchasesList || []).filter(p =>
             (p.supplier_name && p.supplier_name.trim().toLowerCase() === sLower) ||
             (matchedSupplier?.id && (p.supplier_id === matchedSupplier.id || p.supplierId === matchedSupplier.id))
         );
+        const matchedPurchase = supplierPurchases.find(p => {
+            const gt = parseFloat(p.grand_total || p.total_amount || 0);
+            const pd = parseFloat(p.paid_amount || 0);
+            const due = p.due_amount !== undefined && p.due_amount !== null ? parseFloat(p.due_amount) : Math.max(0, gt - pd);
+            return due > 0 && String(p.status || '').toLowerCase() !== 'paid';
+        }) || supplierPurchases[0];
 
         let purchaseId = '';
         if (matchedPurchase && (matchedPurchase.purchase_number || matchedPurchase.id)) {
