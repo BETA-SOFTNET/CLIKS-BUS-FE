@@ -905,14 +905,21 @@ const BusinessPayments = ({
                 status: editAccountForm.status || 'Active'
             };
 
+            let savedToBackend = false;
             try {
                 await bankAccountService.updateBankAccount(targetId, payload);
+                savedToBackend = true;
             } catch (err1) {
                 try {
                     await accountingService.updateAccount(targetId, payload);
+                    savedToBackend = true;
                 } catch (err2) {
-                    // Preserved locally in session state
+                    console.error('Failed to update account on backend:', err1, err2);
+                    throw err2;
                 }
+            }
+            if (savedToBackend && typeof refetchReports === 'function') {
+                refetchReports();
             }
 
             setEditedAccounts(prev => ({
@@ -946,7 +953,7 @@ const BusinessPayments = ({
     };
 
     const handleDeleteAccount = async (acc) => {
-        const confirmDelete = window.confirm(`Are you sure you want to delete account "${acc.bank_account_name}"? This action cannot be undone.`);
+        const confirmDelete = await window.confirm(`Are you sure you want to delete account "${acc.bank_account_name}"? This action cannot be undone.`);
         if (!confirmDelete) return;
 
         try {
@@ -957,8 +964,12 @@ const BusinessPayments = ({
                 try {
                     await accountingService.deleteAccount(targetId);
                 } catch (err2) {
-                    // Fallback to local deletion
+                    console.error('Failed to delete account on backend:', err1, err2);
+                    throw err2;
                 }
+            }
+            if (typeof refetchReports === 'function') {
+                refetchReports();
             }
 
             setDeletedAccountIds(prev => new Set([...prev, acc.bank_account_id, acc.id]));

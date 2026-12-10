@@ -36,6 +36,11 @@ const CsvBulkImportModal = ({
     const [isPreviewTruncated, setIsPreviewTruncated] = useState(false);
     const [activeJob, setActiveJob] = useState(null);
     const [isUploadingFile, setIsUploadingFile] = useState(false);
+    const [defaultGst, setDefaultGst] = useState('18');
+    const [defaultSellingPrice, setDefaultSellingPrice] = useState('');
+    const [defaultStockMode, setDefaultStockMode] = useState('0'); // '0' | 'unlimited'
+
+    const hasProductDefaults = systemFields.some((f) => f.key === 'tax_percentage' || f.key === 'selling_price' || f.key === 'quantity');
 
     useEffect(() => {
         if (!isOpen || step !== 'progress' || !activeJob?.jobId || !getImportJobStatus) return;
@@ -133,7 +138,16 @@ const CsvBulkImportModal = ({
 
                 if (f.type === 'number') {
                     if (val === '') {
-                        obj[f.key] = f.defaultNum !== undefined ? f.defaultNum : '';
+                        if (hasProductDefaults && f.key === 'tax_percentage') {
+                            obj[f.key] = Number(defaultGst);
+                        } else if (hasProductDefaults && f.key === 'selling_price' && defaultSellingPrice !== '') {
+                            const customPrice = parseFloat(defaultSellingPrice);
+                            obj[f.key] = Number.isNaN(customPrice) ? 0 : customPrice;
+                        } else if (hasProductDefaults && f.key === 'quantity') {
+                            obj[f.key] = defaultStockMode === 'unlimited' ? 999999 : 0;
+                        } else {
+                            obj[f.key] = f.defaultNum !== undefined ? f.defaultNum : '';
+                        }
                     } else {
                         const parsed = parseFloat(val);
                         obj[f.key] = Number.isNaN(parsed) ? '' : parsed;
@@ -167,7 +181,12 @@ const CsvBulkImportModal = ({
         if (onImportFile && selectedFile) {
             try {
                 setIsUploadingFile(true);
-                const job = await onImportFile(selectedFile, columnMap);
+                const defaultsPayload = hasProductDefaults ? {
+                    tax_percentage: Number(defaultGst),
+                    selling_price: defaultSellingPrice !== '' ? Number(defaultSellingPrice) : undefined,
+                    stock_mode: defaultStockMode
+                } : undefined;
+                const job = await onImportFile(selectedFile, columnMap, defaultsPayload);
                 setActiveJob(job);
                 setStep('progress');
             } catch (err) {
@@ -277,6 +296,53 @@ const CsvBulkImportModal = ({
                             </div>
                         </div>
 
+                        {hasProductDefaults && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.85rem', background: '#F0FDF4', padding: '1rem', borderRadius: '14px', border: '1px solid #BBF7D0' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#065F46', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                        Default GST (%)
+                                    </label>
+                                    <select
+                                        value={defaultGst}
+                                        onChange={(e) => setDefaultGst(e.target.value)}
+                                        style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none' }}
+                                    >
+                                        <option value="0">0% GST</option>
+                                        <option value="5">5% GST</option>
+                                        <option value="12">12% GST</option>
+                                        <option value="18">18% GST</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#065F46', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                        Default Selling Price
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="any"
+                                        placeholder="Custom price (optional)"
+                                        value={defaultSellingPrice}
+                                        onChange={(e) => setDefaultSellingPrice(e.target.value)}
+                                        style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none', boxSizing: 'border-box' }}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#065F46', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                        Default Stock (If Empty)
+                                    </label>
+                                    <select
+                                        value={defaultStockMode}
+                                        onChange={(e) => setDefaultStockMode(e.target.value)}
+                                        style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none' }}
+                                    >
+                                        <option value="0">0 (No Stock)</option>
+                                        <option value="unlimited">∞ Unlimited Stock (999999)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        )}
+
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <button type="button" onClick={() => setStep('upload')} style={{ padding: '0.65rem 1.25rem', borderRadius: '10px', background: '#F1F5F9', color: '#475569', border: '1px solid #E2E8F0', fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer' }}>
                                 Back
@@ -322,6 +388,53 @@ const CsvBulkImportModal = ({
                                 </tbody>
                             </table>
                         </div>
+
+                        {hasProductDefaults && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.85rem', background: '#F0FDF4', padding: '1rem', borderRadius: '14px', border: '1px solid #BBF7D0' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#065F46', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                        Default GST (%)
+                                    </label>
+                                    <select
+                                        value={defaultGst}
+                                        onChange={(e) => setDefaultGst(e.target.value)}
+                                        style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none' }}
+                                    >
+                                        <option value="0">0% GST</option>
+                                        <option value="5">5% GST</option>
+                                        <option value="12">12% GST</option>
+                                        <option value="18">18% GST</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#065F46', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                        Default Selling Price
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="any"
+                                        placeholder="Custom price (optional)"
+                                        value={defaultSellingPrice}
+                                        onChange={(e) => setDefaultSellingPrice(e.target.value)}
+                                        style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none', boxSizing: 'border-box' }}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#065F46', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                        Default Stock (If Empty)
+                                    </label>
+                                    <select
+                                        value={defaultStockMode}
+                                        onChange={(e) => setDefaultStockMode(e.target.value)}
+                                        style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none' }}
+                                    >
+                                        <option value="0">0 (No Stock)</option>
+                                        <option value="unlimited">∞ Unlimited Stock (999999)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        )}
 
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <button type="button" onClick={() => setStep('mapping')} style={{ padding: '0.65rem 1.25rem', borderRadius: '10px', background: '#F1F5F9', color: '#475569', border: '1px solid #E2E8F0', fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer' }}>
