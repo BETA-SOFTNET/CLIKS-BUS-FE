@@ -4395,7 +4395,7 @@ const BusinessPOS = () => {
                                                             marginLeft: '6px',
                                                             flexShrink: 0
                                                         }}>
-                                                            {cat === 'All' ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
+                                                            {(cat === 'All' || (cat === 'General' && categories.length <= 2)) ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
                                                         </span>
                                                     </div>
                                                 );
@@ -8103,8 +8103,6 @@ const BusinessPOS = () => {
                             flexShrink: 0
                         }}>
                             {scanNotification.type === 'success' ? <CheckCircle2 size={18} color="#A7F3D0" /> : <CircleAlert size={18} color="#FECACA" />}
-                        </div>
-                        <div>
                             {(scanNotification.type === 'success' || scanNotification.type === 'warning') ? (
                                 <div>
                                     <div style={{ fontSize: '0.9rem', fontWeight: '800', letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -11439,7 +11437,7 @@ const BusinessPOS = () => {
                                                                 fontWeight: '800',
                                                                 flexShrink: 0
                                                             }}>
-                                                                {cat === 'All' ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
+                                                                {(cat === 'All' || (cat === 'General' && categories.length <= 2)) ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
                                                             </span>
                                                         </button>
                                                     );
@@ -11584,7 +11582,7 @@ const BusinessPOS = () => {
                                                                     color: isSel ? '#FFFFFF' : (isSpecialOffersTab ? '#9A3412' : '#64748B'),
                                                                     fontWeight: '800'
                                                                 }}>
-                                                                    {cat === 'All' ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
+                                                                    {(cat === 'All' || (cat === 'General' && categories.length <= 2)) ? Math.max(posCatalogMeta.total || 0, count).toLocaleString() : count}
                                                                 </span>
                                                             </button>
                                                         );
