@@ -780,7 +780,12 @@ const BusinessPeople = () => {
     const deleteReminderMutation = useMutation({
         mutationFn: (rem) => peopleService.deleteReminder(rem.person_id || rem.personId || rem.contact_id || rem.id, rem.id),
         onSuccess: (_, variables) => {
+            queryClient.setQueryData(['people-reminders-all'], (old) => {
+                if (!Array.isArray(old)) return old;
+                return old.filter(r => String(r.id) !== String(variables?.id));
+            });
             queryClient.invalidateQueries({ queryKey: ['people-reminders-all'] });
+            queryClient.refetchQueries({ queryKey: ['people-reminders-all'] });
             const pId = variables?.person_id || variables?.personId || variables?.contact_id;
             if (pId) {
                 queryClient.invalidateQueries({ queryKey: ['person-reminders', pId] });
@@ -2135,27 +2140,6 @@ const BusinessPeople = () => {
                                         Collaborative ledgers, joint business pools, and shared credit circles with verified @bnxmail.com partners.
                                     </p>
                                 </div>
-                                <div style={{ display: 'flex', gap: '0.75rem' }}>
-                                    <button
-                                        onClick={() => setIsCreateGroupModalOpen(true)}
-                                        style={{
-                                            padding: '0.65rem 1.25rem',
-                                            borderRadius: '12px',
-                                            background: '#064E3B',
-                                            color: 'white',
-                                            border: 'none',
-                                            fontWeight: '800',
-                                            fontSize: '0.85rem',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px',
-                                            boxShadow: '0 4px 12px rgba(6, 78, 59, 0.2)'
-                                        }}
-                                    >
-                                        <Plus size={16} /> Create Group
-                                    </button>
-                                </div>
                             </div>
 
                             {groupsList.length === 0 ? (
@@ -2188,7 +2172,15 @@ const BusinessPeople = () => {
                                 </div>
                             ) : (
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '1.5rem' }}>
-                                    {groupsList.map(group => {
+                                    {groupsList.filter(group => {
+                                        const q = (searchTerm || '').trim().toLowerCase();
+                                        if (!q) return true;
+                                        return (
+                                            (group.name || '').toLowerCase().includes(q) ||
+                                            (group.description || '').toLowerCase().includes(q) ||
+                                            (group.group_type || '').toLowerCase().includes(q)
+                                        );
+                                    }).map(group => {
                                         const typeColor = 
                                             group.group_type === 'syndicate' ? { bg: '#EFF6FF', text: '#1E40AF', border: '#DBEAFE' } :
                                             group.group_type === 'pool' ? { bg: '#ECFDF5', text: '#065F46', border: '#A7F3D0' } :
@@ -4224,8 +4216,9 @@ const BusinessPeople = () => {
                                 let finalMembers = [...newGroupForm.members];
                                 const pendingEmail = (tempMemberInput.email || '').trim().toLowerCase();
                                 if (pendingEmail) {
-                                    if (!/^[a-zA-Z0-9._%+-]+@bnxmail\.com$/.test(pendingEmail)) {
-                                        setTempMemberEmailError('Only official @bnxmail.com domain emails are permitted.');
+                                    const localPart = pendingEmail.endsWith('@bnxmail.com') ? pendingEmail.slice(0, -'@bnxmail.com'.length) : '';
+                                    if (!pendingEmail.endsWith('@bnxmail.com') || localPart.length < 3 || !/^[a-z0-9._-]+$/.test(localPart)) {
+                                        setTempMemberEmailError('Only valid @bnxmail.com emails (min 3 characters before @) are permitted.');
                                         return;
                                     }
                                     if (!tempMemberInput.name.trim()) {
@@ -5051,13 +5044,13 @@ const BusinessPeople = () => {
                             <form onSubmit={(e) => {
                                 e.preventDefault();
                                 const email = (inviteMemberForm.email || '').trim().toLowerCase();
-                                const bnxRegex = /^[a-zA-Z0-9._%+-]+@bnxmail\.com$/i;
+                                const localPart = email.endsWith('@bnxmail.com') ? email.slice(0, -'@bnxmail.com'.length) : '';
                                 if (!email) {
                                     setInviteMemberEmailError('Email address is required');
                                     return;
                                 }
-                                if (!bnxRegex.test(email)) {
-                                    setInviteMemberEmailError('Only official @bnxmail.com domain addresses are accepted');
+                                if (!email.endsWith('@bnxmail.com') || localPart.length < 3 || !/^[a-z0-9._-]+$/.test(localPart)) {
+                                    setInviteMemberEmailError('Only valid @bnxmail.com addresses (min 3 characters before @) are accepted');
                                     return;
                                 }
                                 const isEnrolled = people.some(p => p.email && p.email.trim().toLowerCase() === email);

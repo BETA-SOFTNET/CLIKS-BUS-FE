@@ -126,6 +126,8 @@ const BusinessPOS = () => {
     const [searchTarget, setSearchTarget] = useState('all');
     const [alphabetLetterFilter, setAlphabetLetterFilter] = useState('');
     const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
+    const [isHardwareScannerActive, setIsHardwareScannerActive] = useState(false);
+    const hardwareScannerDetectedRef = React.useRef(false);
     const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
     const [barcodeModalProduct, setBarcodeModalProduct] = useState(null);
     const [scanNotification, setScanNotification] = useState(null);
@@ -5438,36 +5440,41 @@ const BusinessPOS = () => {
                             <span>Add</span>
                         </button>
 
-                        {/* Orders Dropdown Button (Placed Next to Add Button) */}
+                        {/* Barcode Scanner Button (Placed Next to Add Customer Button) */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (hardwareScannerDetectedRef.current || isHardwareScannerActive) {
+                                    setIsHardwareScannerActive(prev => !prev);
+                                } else {
+                                    setIsCameraScannerOpen(true);
+                                }
+                            }}
+                            title={isHardwareScannerActive ? 'Hardware Barcode Scanner Active (Click to deactivate)' : 'Scan Barcode'}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '4px',
+                                padding: '0.38rem 0.6rem',
+                                borderRadius: '8px',
+                                border: isHardwareScannerActive ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                                background: isHardwareScannerActive ? '#ECFDF5' : '#FFFFFF',
+                                color: isHardwareScannerActive ? '#047857' : '#334155',
+                                fontWeight: '750',
+                                fontSize: '0.75rem',
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                transition: 'all 0.15s ease',
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
+                            }}
+                        >
+                            <Barcode size={16} color={isHardwareScannerActive ? '#059669' : '#475569'} />
+                            {isHardwareScannerActive && <span>Active</span>}
+                        </button>
+
                         <div style={{ position: 'relative', flexShrink: 0 }}>
-                            <button
-                                type="button"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setIsOrdersDropdownOpen(prev => !prev);
-                                }}
-                                title="Orders Menu"
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '0.38rem 0.65rem',
-                                    borderRadius: '8px',
-                                    border: '1px solid #E2E8F0',
-                                    background: isOrdersDropdownOpen ? '#F1F5F9' : '#FFFFFF',
-                                    color: '#334155',
-                                    fontWeight: '750',
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer',
-                                    whiteSpace: 'nowrap',
-                                    transition: 'all 0.15s ease',
-                                    boxShadow: '0 1px 2px rgba(0,0,0,0.04)'
-                                }}
-                            >
-                                <ShoppingBag size={14} color="#475569" />
-                                <span>Orders</span>
-                                <ChevronDown size={13} style={{ transform: isOrdersDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
-                            </button>
 
                             {isOrdersDropdownOpen && (
                                 <div
