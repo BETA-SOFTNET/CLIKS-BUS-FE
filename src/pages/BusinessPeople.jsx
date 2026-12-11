@@ -2140,27 +2140,6 @@ const BusinessPeople = () => {
                                         Collaborative ledgers, joint business pools, and shared credit circles with verified @bnxmail.com partners.
                                     </p>
                                 </div>
-                                <div style={{ display: 'flex', gap: '0.75rem' }}>
-                                    <button
-                                        onClick={() => setIsCreateGroupModalOpen(true)}
-                                        style={{
-                                            padding: '0.65rem 1.25rem',
-                                            borderRadius: '12px',
-                                            background: '#064E3B',
-                                            color: 'white',
-                                            border: 'none',
-                                            fontWeight: '800',
-                                            fontSize: '0.85rem',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px',
-                                            boxShadow: '0 4px 12px rgba(6, 78, 59, 0.2)'
-                                        }}
-                                    >
-                                        <Plus size={16} /> Create Group
-                                    </button>
-                                </div>
                             </div>
 
                             {groupsList.length === 0 ? (
@@ -5065,13 +5044,13 @@ const BusinessPeople = () => {
                             <form onSubmit={(e) => {
                                 e.preventDefault();
                                 const email = (inviteMemberForm.email || '').trim().toLowerCase();
-                                const bnxRegex = /^[a-zA-Z0-9._%+-]+@bnxmail\.com$/i;
+                                const localPart = email.endsWith('@bnxmail.com') ? email.slice(0, -'@bnxmail.com'.length) : '';
                                 if (!email) {
                                     setInviteMemberEmailError('Email address is required');
                                     return;
                                 }
-                                if (!bnxRegex.test(email)) {
-                                    setInviteMemberEmailError('Only official @bnxmail.com domain addresses are accepted');
+                                if (!email.endsWith('@bnxmail.com') || localPart.length < 3 || !/^[a-z0-9._-]+$/.test(localPart)) {
+                                    setInviteMemberEmailError('Only valid @bnxmail.com addresses (min 3 characters before @) are accepted');
                                     return;
                                 }
                                 const isEnrolled = people.some(p => p.email && p.email.trim().toLowerCase() === email);
