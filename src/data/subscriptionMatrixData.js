@@ -1,5 +1,9 @@
-// Cliks Business — Complete 5-Tier Subscription Feature Allocation Matrix
-// Master dataset accurately reflecting the official Subscription Allocation Document
+// Cliks Business — Complete 5-Tier Subscription Feature Allocation Matrix & Add-Ons
+// Tier 1: Starter (₹250/mo | ₹3,000/yr)
+// Tier 2: Micro (₹583/mo | ₹6,996/yr)
+// Tier 3: Standard (₹899/mo | ₹10,788/yr)
+// Tier 4: Growth (₹1,499/mo | ₹17,988/yr)
+// Tier 5: Elite (₹2,499/mo | ₹29,988/yr)
 
 export const FULL_SUBSCRIPTION_MATRIX = [
     {
@@ -7,14 +11,10 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'core',
         icon: 'Layers',
         features: [
-            { name: "Sub ID's Roles", micro: '❌ Locked', starter: "2 ID's", standard: "5 ID's", growth: "10 ID's", elite: "20 ID's" },
-            { name: "Internal Showrooms / Godowns (Owned)", micro: "1 branch", starter: "1 branch", standard: "2 branch", growth: "5 branch", elite: "15 branch" },
-            { name: "External Franchise / Partner Branches", micro: "❌ Locked", starter: "❌ Locked", standard: "❌ Locked", growth: "Upto 2 External", elite: "Upto 10 External" },
-            { name: "Sales Invoice Limit", micro: "1,000", starter: "5,000", standard: "10,000", growth: "25,000", elite: "100,000" },
-            { name: "Bill Limit", micro: "1,000", starter: "5,000", standard: "10,000", growth: "25,000", elite: "100,000" },
-            { name: "Active Stock SKUs", micro: "1,000", starter: "5,000", standard: "10,000", growth: "50,000", elite: "Unlimited" },
-            { name: "Cloud Storage Tracker", micro: "1 GB", starter: "5 GB", standard: "10 GB", growth: "20 GB", elite: "50 GB" },
-            { name: "Auto-Backup", micro: "❌ Locked", starter: "Monthly", standard: "Weekly", growth: "Daily", elite: "Daily" }
+            { name: "Sub ID's Roles", starter: '❌ Locked (0)', micro: "2 ID's", standard: "5 ID's", growth: "10 ID's", elite: "20 ID's" },
+            { name: "Yearly Sales Invoice Limit", starter: "5,000 /year", micro: "15,000 /year", standard: "30,000 /year", growth: "50,000 /year", elite: "1,00,000 /year" },
+            { name: "Yearly Purchase Bill Limit", starter: "2,500 /year", micro: "7,500 /year", standard: "15,000 /year", growth: "25,000 /year", elite: "Unlimited" },
+            { name: "Active Stock SKUs (Products)", starter: "Yes", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" }
         ]
     },
     {
@@ -22,11 +22,9 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'gst',
         icon: 'FileCheck',
         features: [
-            { name: "Live E-Invoicing (IRN/QR)", micro: "❌ Excluded (0/day)", starter: "Up to 5/day (150/mo)", standard: "Up to 10/day (300/mo)", growth: "Up to 20/day (600/mo)", elite: "Up to 30/day (900/mo)" },
-            { name: "Live E-Way Bills", micro: "❌ Excluded (0/day)", starter: "Up to 2/day (60/mo)", standard: "Up to 3/day (90/mo)", growth: "Up to 5/day (150/mo)", elite: "Up to 10/day (300/mo)" },
-            { name: "GSTIN Validation API", micro: "❌ Excluded", starter: "1/day", standard: "2/day", growth: "3/day", elite: "5/day" },
-            { name: "GST Tax Summary & Day Book", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "GSTR Reports (1, 2B, 3B)", micro: "❌ Locked", starter: "Offline CSV/PDF", standard: "GSTR-1 & 3B Reports", growth: "GSTR-1, 2B, 3B + IMS", elite: "Full GSTR + JSON Export" }
+            { name: "Live E-Invoicing (IRN/QR)", starter: "❌ Excluded (0/day)", micro: "❌ Excluded (0/day)", standard: "Up to 10/day (300/mo)", growth: "Up to 20/day (600/mo)", elite: "Up to 30/day (900/mo)" },
+            { name: "Live E-Way Bills", starter: "❌ Excluded (0/day)", micro: "❌ Excluded (0/day)", standard: "Up to 3/day (90/mo)", growth: "Up to 5/day (150/mo)", elite: "Up to 10/day (300/mo)" },
+            { name: "GSTIN Validation API", starter: "❌ Excluded", micro: "1/day", standard: "2/day", growth: "3/day", elite: "5/day" }
         ]
     },
     {
@@ -34,23 +32,16 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'accounting',
         icon: 'BarChart3',
         features: [
-            { name: "Business Overview Dashboard", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Quick Action Center", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Multi-Showroom Toggle", micro: "❌ Locked", starter: "❌ Locked", standard: "Yes (2 Branches)", growth: "Yes (5 Branches)", elite: "Yes (10 Branches)" },
-            { name: "P&L & Balance Sheet", micro: "❌ Locked", starter: "P&L Only", standard: "Full Statements", growth: "Full Statements", elite: "Full + Branch Level" },
-            { name: "Receivables & Payables", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Expense Breakdown", micro: "❌ Locked", starter: "Basic Groups", standard: "Full Breakdown", growth: "Full Breakdown", elite: "Sub-accounts & Cost Centers" },
-            { name: "Cash & Bank Ledger", micro: "❌ Locked", starter: "Bank Statement CSV", standard: "Bank Rec (BRS)", growth: "BRS Rules", elite: "Multi-Bank + Auto-Rules" },
-            { name: "Audit Center", micro: "❌ Locked", starter: "❌ Locked", standard: "Basic Auditor Role", growth: "Transaction Locking", elite: "Full Activity Audit Log" },
-            { name: "Custom Chart of Accounts", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Item-wise Expenses", micro: "Basic", starter: "Basic", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Dashboard Customization", micro: "❌ Locked", starter: "❌ Locked", standard: "❌ Locked", growth: "Yes", elite: "Yes" },
-            { name: "Advanced Voucher Audit & Voucher Modification History", micro: "❌ Locked", starter: "❌ Locked", standard: "❌ Locked", growth: "5 limit/day", elite: "15 limit/day" },
-            { name: "Sales & Revenue Reports Download (8)", micro: "3 Reports", starter: "5 Reports", standard: "6 Reports", growth: "8 Reports", elite: "8 Reports" },
-            { name: "Purchase Reports Download (6)", micro: "2 Reports", starter: "3 Reports", standard: "4 Reports", growth: "6 Reports", elite: "6 Reports" },
-            { name: "Stock & Inventory Reports Download (6)", micro: "2 Reports", starter: "3 Reports", standard: "4 Reports", growth: "5 Reports", elite: "6 Reports" },
-            { name: "CRM & Parties Reports Download (5)", micro: "2 Reports", starter: "3 Reports", standard: "4 Reports", growth: "5 Reports", elite: "5 Reports" },
-            { name: "Finance & Tax Reports Download (17)", micro: "3 Reports", starter: "5 Reports", standard: "8 Reports", growth: "13 Reports", elite: "17 Reports" }
+            { name: "Business Overview Dashboard", starter: "Basic Overview", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Quick Action Center", starter: "Yes", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Finance - P&L & Balance Sheet", starter: "❌ Locked", micro: "P&L Only", standard: "Full Statements", growth: "Full Statements", elite: "Full + Branch Level" },
+            { name: "Finance - Receivables & Payables", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Finance - Expense Breakdown", starter: "❌ Locked", micro: "Basic Groups", standard: "Full Breakdown", growth: "Full Breakdown", elite: "Sub-accounts & Cost Centers" },
+            { name: "Finance - Bank Accounts", starter: "❌ Locked", micro: "1 Primary", standard: "3", growth: "5", elite: "10" },
+            { name: "Finance - Cash & Bank Ledger", starter: "❌ Locked", micro: "Bank Statement CSV", standard: "Bank Rec (BRS)", growth: "BRS Rules", elite: "Multi-Bank + Auto-Rules" },
+            { name: "Finance - Audit Center", starter: "❌ Locked", micro: "❌ Locked", standard: "Basic Auditor Role", growth: "Transaction Locking", elite: "Full Activity Audit Log" },
+            { name: "Finance - GST Tax Summary & Day Book", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Finance - GSTR Reports (1, 2B, 3B)", starter: "❌ Locked", micro: "Offline CSV/PDF", standard: "GSTR-1 & 3B Reports", growth: "GSTR-1, 2B, 3B + IMS", elite: "Full GSTR + JSON Export" }
         ]
     },
     {
@@ -58,15 +49,11 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'purchases',
         icon: 'ShoppingBag',
         features: [
-            { name: "Purchases Hub Dashboard", micro: "Full Dashboard", starter: "Full Dashboard", standard: "Full Dashboard", growth: "Full Dashboard", elite: "Full Dashboard" },
-            { name: "Request Stock", micro: "❌ Locked", starter: "❌ Locked", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Purchase Orders (PO)", micro: "Basic POs", starter: "Basic POs", standard: "Full POs", growth: "POs + Landed Cost", elite: "POs + Custom Workflows" },
-            { name: "Purchase Bills & Invoices", micro: "Basic", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes + Vendor Portal" },
-            { name: "Purchase Returns", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Supplier Directory", micro: "Basic", starter: "Basic", standard: "Advance + Credit terms", growth: "Advance", elite: "Advance + Multi-Currency" },
-            { name: "Advance Payments Tracker", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Landed Cost Allocation", micro: "❌ Locked", starter: "❌ Locked", standard: "Basic", growth: "Advanced", elite: "Multi-Currency Landed Cost" },
-            { name: "Voucher Scan", micro: "❌ Locked", starter: "❌ Locked", standard: "10 scans", growth: "50 scans", elite: "200 scans" }
+            { name: "Request Stock", starter: "❌ Locked", micro: "❌ Locked", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Purchase Orders (PO)", starter: "❌ Locked", micro: "Basic POs", standard: "Full POs", growth: "POs + Landed Cost", elite: "POs + Custom Workflows" },
+            { name: "Purchase Bills & Invoice", starter: "Basic", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes + Vendor Portal" },
+            { name: "Suppliers Profiles", starter: "50", micro: "500", standard: "2,500", growth: "7,500", elite: "15,000" },
+            { name: "Purchase Returns (Debit Notes)", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" }
         ]
     },
     {
@@ -74,16 +61,16 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'sales',
         icon: 'Receipt',
         features: [
-            { name: "Billing Center Dashboard", micro: "Full Dashboard", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Generate Invoice", micro: "Fixed Basic Templates", starter: "Cust. Templates", standard: "Advanced Templates", growth: "Advanced Templates", elite: "Unlimited White-label" },
-            { name: "Sales Orders List", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Sales Returns", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Delivery Challan", micro: "❌ Locked", starter: "❌ Locked", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Loyalty Points Tracker", micro: "❌ Locked", starter: "❌ Locked", standard: "Basic Tracking", growth: "Auto-Redemption", elite: "Advanced Loyalty Rules" },
-            { name: "Customer CRM Directory", micro: "100 Customers", starter: "1,000 Customers", standard: "5,000 Customers", growth: "15,000 Customers", elite: "25,000 Customers" },
-            { name: "Multi-Series Invoice Numbering", micro: "❌ Locked", starter: "Single Prefix", standard: "2 Prefixes", growth: "5 Prefixes", elite: "Unlimited Custom Series" },
-            { name: "Remove Branding / White-Label", micro: "❌ Locked", starter: "❌ Locked", standard: "❌ Locked", growth: "Yes", elite: "Full White-Label" },
-            { name: "Marketing Campaigns", micro: "5 limit/day", starter: "10 limit/day", standard: "15 limit/day", growth: "20 limit/day", elite: "40 limit/day" }
+            { name: "Generate Invoice", starter: "Fixed Basic Templates", micro: "Cust. Templates", standard: "Advanced Templates", growth: "Advanced Templates", elite: "Unlimited White-label" },
+            { name: "Sales Orders", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Sales Returns (Credit Notes)", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Delivery Challan", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Customer CRM Directory", starter: "100 Customers", micro: "1,000 Customers", standard: "5,000 Customers", growth: "15,000 Customers", elite: "Unlimited" },
+            { name: "Multi-Series Invoice Numbering", starter: "❌ Locked", micro: "Single Prefix", standard: "2 Prefixes", growth: "5 Prefixes", elite: "Unlimited Custom Series" },
+            { name: "Remove Branding / White-Label", starter: "❌ Locked", micro: "❌ Locked", standard: "❌ Locked", growth: "Yes", elite: "Full White-Label" },
+            { name: "Warranty Replacements", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Loyalty Points", starter: "❌ Locked", micro: "Basic rules", standard: "VIP Tiers", growth: "Yes (Full access)", elite: "Yes (Full Access)" },
+            { name: "Marketing Campaigns", starter: "❌ Locked", micro: "5 limit/day", standard: "10 limit/day", growth: "20 limit/day (Automated Triggers)", elite: "40 limit/day (Triggers & ROI Reports)" }
         ]
     },
     {
@@ -91,29 +78,27 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'inventory',
         icon: 'Package',
         features: [
-            { name: "Stock Valuation Dashboard", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Low Stock SKU Alerts", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Categories & Subcategories", micro: "Basic", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Bulk Import (CSV)", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Product Master Management", micro: "Basic Profiles", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Godown / Warehouse Mapping", micro: "❌ Locked", starter: "❌ Locked", standard: "1 Godowns", growth: "5 Godowns", elite: "10 Godowns" },
-            { name: "Price Lists", micro: "❌ Locked", starter: "❌ Locked", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Batch, Expiry & Serial Tracking", micro: "❌ Locked", starter: "❌ Locked", standard: "❌ Locked", growth: "Basic Batching", elite: "Full Batch/Expiry/Serial" },
-            { name: "FMCG Distribution", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" }
+            { name: "Stock Valuation Dashboard & Stock Items", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Low Stock SKU Alerts", starter: "Yes", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Categories & Subcategories", starter: "❌ Locked", micro: "Categories only (no Subcategories)", standard: "Full access", growth: "Full access", elite: "Full access" },
+            { name: "Bulk Import & Export (CSV)", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Product Master Management (HSN/Barcode)", starter: "Yes", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Warehouse Locations", starter: "❌ Locked", micro: "❌ Locked", standard: "1 Godown", growth: "3 Godowns", elite: "10 Godowns" }
         ]
     },
     {
-        category: '7. POS (Point of Sale)',
+        category: '7. POS (Point of Sale), Simple Billing & Reports',
         id: 'pos',
-        icon: 'Store',
+        icon: 'MonitorSmartphone',
         features: [
-            { name: "POS Checkout Interface", micro: "Basic PDF Only", starter: "1 Counter (Thermal)", standard: "2 Counters", growth: "5 Counters + Basic Kiosk Mode", elite: "15 Counters + Customizable Kiosk Mode" },
-            { name: "Batch, Expiry & Serial Tracking in POS", micro: "❌ Locked", starter: "Basic Support", standard: "Yes", growth: "Yes", elite: "Yes + Mobile App Scanning" },
-            { name: "Sold by Weight Toggle", micro: "Basic", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes + Weigh Scale Sync" },
-            { name: "Hold / Clear Cart", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Payment Split", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Thermal Receipt Printing", micro: "❌ PDF Only", starter: "1 Format", standard: "2 Formats", growth: "Custom Layouts", elite: "Custom Layouts + Logo" },
-            { name: "Simple Billing", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" }
+            { name: "POS Checkout Interface", starter: "❌ Locked", micro: "Basic POS Terminal", standard: "POS Terminal + Loyalty Points", growth: "Advanced POS + Basic Kiosk Mode", elite: "Advanced POS + Customizable Kiosk Mode" },
+            { name: "Sold by Weight Toggle", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes + Weigh Scale Sync" },
+            { name: "Hold / Clear Cart", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Payment Split (Cash/UPI/Card)", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Thermal Receipt Printing", starter: "❌ Locked", micro: "1 Format", standard: "2 Formats", growth: "Custom Layouts", elite: "Custom Layouts + Logo" },
+            { name: "Simple Billing", starter: "Yes", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Barcode Generation", starter: "❌ Locked", micro: "Basic support", standard: "Yes (Full access)", growth: "Yes (Full access)", elite: "Yes (Full access)" },
+            { name: "Reports Department", starter: "Monthly only (up to 3)", micro: "Monthly only (up to 5)", standard: "Custom Date Reports (8)", growth: "Yes (Full access)", elite: "Yes (Full access)" }
         ]
     },
     {
@@ -121,64 +106,121 @@ export const FULL_SUBSCRIPTION_MATRIX = [
         id: 'hr',
         icon: 'Users',
         features: [
-            { name: "HR & Employees Database", micro: "❌ Locked", starter: "Basic (2 Staff)", standard: "Basic (5 Staff)", growth: "Advanced (25 Staff)", elite: "Elite (100 Staff)" },
-            { name: "Active Headcount & Payroll", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Leaves & Shifts Rosters", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Staff Reimbursements", micro: "❌ Locked", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Automated Payroll Processing", micro: "❌ Locked", starter: "❌ Locked", standard: "Yes", growth: "Yes", elite: "Full Sync to Accounts" }
+            { name: "HR & Employees Database", starter: "❌ Locked", micro: "Basic (5 Staff)", standard: "Basic (10 Staff)", growth: "Advanced (25 Staff)", elite: "Elite (100 Staff)" },
+            { name: "Leaves & Shift Rosters", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Staff Reimbursements", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Active Payroll", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Automated Payroll Processing", starter: "❌ Locked", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Full Sync to Accounts" }
         ]
     },
     {
-        category: '9. Payments & Escrow',
+        category: '9. Payments Section',
         id: 'payments',
         icon: 'Wallet',
         features: [
-            { name: "People Network & Escrow", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "To Receive / To Pay Dashboard", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Financial Groups", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Global Ledger", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Repayment Alerts", micro: "Yes", starter: "Yes", standard: "Basic Alerts", growth: "Custom Alerts", elite: "Custom SMS/Email" },
-            { name: "Contact Classification", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Net Exposure Tracking", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Payments & Cash Flow Engine", micro: "Manual", starter: "Basic", standard: "Full", growth: "Full", elite: "Full" },
-            { name: "Outstanding Receivables Tracker", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Combined Balances View", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Efficiency Rate Metric", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Total Inward & Outward Flow", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Log Transaction (Inward/Outward)", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Segregation Goals", micro: "Upto 5 Goals", starter: "Upto 10 Goals", standard: "Upto 20 Goals", growth: "Upto 30 Goals", elite: "Yes (Unlimited)" },
-            { name: "Total Isolated Funds Tracker", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Splitwise & Collect", micro: "Upto 5 splits", starter: "Upto 10 splits", standard: "Upto 20 splits", growth: "Upto 30 splits", elite: "Yes (Unlimited)" },
-            { name: "Group Expense Tickets", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Members & Balances Tracking", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Invite Member & Admin Rights", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Payment Planner", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Automated Reminders", micro: "❌ Locked", starter: "❌ Locked", standard: "10 limit", growth: "20 limit/day", elite: "40 limit/day" },
-            { name: "Payment Reminders", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Import Bank and Credit Card Statements", micro: "Yes", starter: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
-            { name: "Late Fees", micro: "❌ Locked", starter: "❌ Locked", standard: "❌ Locked", growth: "Yes", elite: "Yes" }
+            { name: "Transactions Console (Inflow & Outflow)", starter: "Unlimited (View & Basic Search)", micro: "Unlimited (View & Basic Search)", standard: "Unlimited + CSV Export", growth: "Manual RECON & PDF/Excel Export", elite: "Auto-RECON, Bulk Audit & CA Export" },
+            { name: "Bank & Cash Registers", starter: "❌ Locked", micro: "❌ Locked", standard: "Cash Register + Up to 2 Banks", growth: "Cash + Up to 5 Banks + Alerts", elite: "Cash + 10 Banks + Multi-Bank Auto-Recon" },
+            { name: "People Network Contacts", starter: "No Connection Requests", micro: "No Connection Requests", standard: "Financial Groups only", growth: "Connected features with colleagues", elite: "All features" },
+            { name: "Financial Groups & Requests", starter: "Up to 2 Active Groups", micro: "Up to 2 Active Groups", standard: "Up to 15 Active Groups", growth: "Unlimited Groups", elite: "Unlimited Groups" },
+            { name: "Split & Collect", starter: "No Connection / 15 Splits", micro: "No Connection / 15 Splits", standard: "Unlimited Splits", growth: "Connected + Unlimited Splits", elite: "Doc Upload + Reminder Feature" },
+            { name: "Financial Planner", starter: "Yes", micro: "Yes", standard: "Yes", growth: "Yes", elite: "Yes" },
+            { name: "Financial Tools Hub & Toolkit Previews", starter: "Preview + 2 Basic Calculators", micro: "Preview + 2 Basic Calculators", standard: "All 4 Calculators + Search", growth: "Full 6-Workspace Hub", elite: "Full 6-Workspace Hub + Download Doc" },
+            { name: "Fund Segregation Wallets", starter: "Up to 5 Active Wallets", micro: "Up to 5 Active Wallets", standard: "Up to 15 Wallets + Goal ETA", growth: "Unlimited Wallets", elite: "Unlimited Wallets" }
         ]
     }
 ];
 
-export const CLIKS_OPTIONAL_ADDONS = [
-    { name: "Extra Sub IDs", pricingMonth: "₹199 / user / mo", pricingYear: "₹2,388 / user / yr", desc: "Add more user logins with custom role permissions (Billing, Stock, Accountant)" },
-    { name: "Extra Branches", pricingMonth: "₹399 / branch / mo", pricingYear: "₹4,788 / branch / yr", desc: "Expand to additional showrooms with isolated stock & consolidated HQ reports" },
-    { name: "Cloud Storage", pricingMonth: "₹149 / mo (50 GB)", pricingYear: "₹1,788 / yr", desc: "Additional 50 GB secure cloud storage for receipts, invoices & documents" },
-    { name: "E-Way Bill Packs", pricingMonth: "₹299 / pack (500 APIs)", pricingYear: "₹299 / pack (500 APIs)", desc: "On-demand credit packs for NIC live E-Way Bill generation" },
-    { name: "Sales E-Invoice", pricingMonth: "₹299 / pack (500 APIs)", pricingYear: "₹299 / pack (500 APIs)", desc: "On-demand credit packs for government IRP portal E-Invoicing (IRN & QR)" },
-    { name: "Priority Support", pricingMonth: "₹799 / mo", pricingYear: "₹9,588 / yr", desc: "Dedicated support queue with prioritized ticketing and fast response SLA" },
-    { name: "Advanced Analytics", pricingMonth: "₹599 / mo", pricingYear: "₹7,188 / yr", desc: "AI-powered cohort analytics, cashflow forecasts, and margin intelligence" },
-    { name: "Custom Domain Portals", pricingMonth: "₹999 / mo", pricingYear: "₹11,988 / yr", desc: "Run your customer billing and supplier portal on your own company domain" },
-    { name: "Employees (HR Headcount)", pricingMonth: "₹60 / employee / mo", pricingYear: "₹720 / employee / yr", desc: "Scale employee database and automated payroll processing capacity" }
+export const SUBSCRIPTION_ADDONS = [
+    {
+        id: 'extra_sub_ids',
+        name: 'Extra Sub IDs',
+        description: 'Adds staff logins with custom role permissions for billing clerks, salesmen, and warehouse managers.',
+        targetAudience: 'Growing teams needing more logins without upgrading the core plan.',
+        monthlyPrice: '₹119 / user / mo',
+        yearlyPrice: '₹1,428 / user / yr',
+        minTier: 'Tier 2 (Micro) onwards'
+    },
+    {
+        id: 'extra_branches_external',
+        name: 'Extra Branches (External)',
+        description: 'Independent GSTINs, buys stock from central hub as B2B sales (not simple transfers), and maintains separate books.',
+        targetAudience: 'Franchises, partners, or sister firms with a different GSTIN.',
+        monthlyPrice: '60% of subscription tier',
+        yearlyPrice: '60% of subscription tier',
+        minTier: 'Tier 4 & 5 (Growth & Elite)'
+    },
+    {
+        id: 'extra_branches_internal',
+        name: 'Extra Branches (Internal)',
+        description: 'Showroom or godown locations with isolated stock tracking, local tax filing, and unique billing prefixes.',
+        targetAudience: 'Multi-location retail chains, regional stockists, and expanding wholesalers.',
+        monthlyPrice: '₹720 / branch / mo',
+        yearlyPrice: '₹600 / branch / mo (billed annually)',
+        minTier: 'Tier 4 & 5 (Growth & Elite)'
+    },
+    {
+        id: 'cloud_storage',
+        name: 'Cloud Storage',
+        description: 'Stores purchase bills, vendor receipts, delivery challans, and item images for digital audit trails and CA compliance.',
+        targetAudience: 'High-volume trading firms maintaining digital audit trails.',
+        monthlyPrice: '₹149/mo (10 GB) | ₹499/mo (50 GB)',
+        yearlyPrice: '₹1,788/yr (10 GB) | ₹5,988/yr (50 GB) + usage',
+        minTier: 'All plans'
+    },
+    {
+        id: 'eway_bill_packs',
+        name: 'E-Way Bill Packs',
+        description: 'Top-up for generating transport permits and e-invoices when the daily quota is exceeded.',
+        targetAudience: 'Wholesalers, manufacturers, and interstate logistics traders.',
+        monthlyPrice: '₹299 / pack (500 API credits)',
+        yearlyPrice: '₹299 / pack (500 API credits)',
+        minTier: 'Tier 3 (Standard) onwards'
+    },
+    {
+        id: 'priority_support',
+        name: 'Priority Support',
+        description: 'Dedicated phone hotline with under 30-minute SLA, dedicated CA account manager, and screen-share assistance.',
+        targetAudience: 'High-throughput retail stores and enterprise teams.',
+        monthlyPrice: '₹799 / mo',
+        yearlyPrice: '₹9,588 / yr',
+        minTier: 'Tier 3 (Standard) onwards'
+    },
+    {
+        id: 'sales_einvoice_packs',
+        name: 'Sales E-Invoice Packs',
+        description: 'Extra sales E-Invoice (IRN generation) API calls for businesses needing non-stop e-invoicing.',
+        targetAudience: 'Medium-tier businesses exceeding daily IRN limits.',
+        monthlyPrice: '₹299 / pack (500 API credits)',
+        yearlyPrice: '₹299 / pack (500 API credits)',
+        minTier: 'Tier 3 (Standard) onwards'
+    },
+    {
+        id: 'extra_warehouses',
+        name: 'Extra Warehouses',
+        description: 'Adds new warehouses for dynamic storage management and detailed product allocation.',
+        targetAudience: 'Large businesses needing multi-godown product allocation.',
+        monthlyPrice: '₹399 / warehouse / mo',
+        yearlyPrice: '₹4,788 / warehouse / yr (billed annually)',
+        minTier: 'Tier 3 (Standard) onwards'
+    },
+    {
+        id: 'extra_employees',
+        name: 'Extra Employees',
+        description: 'Adds employees beyond the plan default and manages their payroll, personal details, and IT declarations.',
+        targetAudience: 'Growing teams needing additional staff payroll seats.',
+        monthlyPrice: '₹60 / employee / mo',
+        yearlyPrice: '₹720 / employee / yr',
+        minTier: 'Tier 2 (Micro) onwards'
+    }
 ];
 
-export const ZOHO_CLIKS_COMPARISON = [
-    { name: "Expense Claim (user)", zohoPrice: "₹1,788 / user / yr", cliksBenefit: "Staff reimbursements & claims are native in Cliks HR & Payroll at ₹0 extra cost; extra logins are full-access Sub IDs (₹199/mo)." },
-    { name: "Billpay", zohoPrice: "₹35,988 / yr", cliksBenefit: "Core vendor management, POs, bills, and payment logs are native in Cliks at ₹0 extra fee vs Zoho's ₹35,988/yr add-on." },
-    { name: "Users", zohoPrice: "₹1,800 / user / yr", cliksBenefit: "Cliks offers Extra Sub IDs at ₹199/user/mo with granular role permissions (Billing, POS, Stock) without annual lock-in." },
-    { name: "Location / Branch", zohoPrice: "₹7,200 / location / yr", cliksBenefit: "Cliks Extra Branches are ₹399/mo (~₹4,788/yr, 33% cheaper) with stock isolation, branch toggle, and custom prefixes." },
-    { name: "API (call)", zohoPrice: "₹9,990 / yr", cliksBenefit: "Cliks avoids annual API lock-ins; compliance APIs use flexible on-demand credit packs (₹299 for 500 E-Way Bill calls)." },
-    { name: "Document AutoScan (scans)", zohoPrice: "₹5,028 / yr", cliksBenefit: "Cliks provides 50 GB Cloud Storage (₹149/mo) for digital bills without charging steep per-scan OCR fees (~₹8.38/scan in Zoho)." },
-    { name: "SMS Credits", zohoPrice: "₹75 / credit pack", cliksBenefit: "Cliks leverages official WhatsApp Business API (₹499/mo) for invoice PDFs and alerts with 95%+ open rates over SMS." }
-];
+export const CLIKS_OPTIONAL_ADDONS = SUBSCRIPTION_ADDONS.map((a) => ({
+    addon: a.name,
+    desc: a.description,
+    audience: a.targetAudience,
+    price: a.monthlyPrice,
+    yearlyPrice: a.yearlyPrice,
+    minTier: a.minTier
+}));
+
+export const ZOHO_CLIKS_COMPARISON = [];

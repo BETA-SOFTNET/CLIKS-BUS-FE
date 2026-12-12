@@ -55,7 +55,8 @@ import { customConfirm } from '../utils/customConfirm';
 import { useCurrency, useAuth } from '../context';
 import { caService, profileService } from '../services';
 import { 
-    FULL_SUBSCRIPTION_MATRIX, 
+    FULL_SUBSCRIPTION_MATRIX,
+    SUBSCRIPTION_ADDONS, 
     CLIKS_OPTIONAL_ADDONS, 
     ZOHO_CLIKS_COMPARISON 
 } from '../data/subscriptionMatrixData';
@@ -214,41 +215,37 @@ const BusinessSubscription = () => {
     const allTiers = {
         business: [
             {
-                name: 'Micro Plan',
+                name: 'Starter Plan',
                 priceAnnually: 3000,
                 originalPrice: 4999,
-                desc: 'Micro subscription for single-branch stores & small enterprises.',
+                desc: 'Starter subscription for micro shops & single-branch stores.',
                 icon: Store,
                 color: '#059669',
-                badge: 'Tier 1: Micro (₹250/mo)',
+                badge: 'Tier 1: Starter (₹250/mo)',
                 features: [
-                    '1 Branch / Godown',
-                    '1,000 Sales Invoices & 1,000 Bills / year',
-                    '1,000 Active Stock SKUs',
-                    '100 Customers CRM & 50 Vendors',
-                    '1 GB Cloud Storage Tracker',
-                    'Full Billing & Purchases Dashboards',
-                    'POS Checkout (PDF Only) & Hold/Split Payments',
-                    'Custom Chart of Accounts & Item-wise Expenses'
+                    '5,000 Sales Invoices & 2,500 Purchase Bills / year',
+                    '100 Customers CRM & 50 Suppliers',
+                    'Simple Billing & Product Master (HSN/Barcode)',
+                    'Low Stock SKU Alerts & Monthly Reports (up to 3)',
+                    'Unlimited Transaction Entries & Financial Planner',
+                    'Up to 2 Financial Groups & 5 Wallets'
                 ]
             },
             {
-                name: 'Starter Plan',
+                name: 'Micro Plan',
                 priceAnnually: 6996,
                 originalPrice: 9999,
                 desc: 'Ideal for emerging single-branch retail & growing SMBs.',
                 icon: ShieldCheck,
                 color: '#16A34A',
-                badge: 'Tier 2: Starter (₹583/mo)',
+                badge: 'Tier 2: Micro (₹583/mo)',
                 features: [
-                    '2 Sub IDs / Roles & 1 Branch',
-                    '5,000 Invoices & 5,000 Bills / year',
-                    '5,000 Active Stock SKUs & 1,000 Customers',
-                    '2 Staff (HR Profiles, Attendance & Shifts)',
-                    'Live E-Invoicing (5/day) & E-Way Bills (2/day)',
-                    'P&L Statements, GST Day Book & Tax Summary',
-                    '5 GB Cloud Storage & Monthly Auto-Backup',
-                    'POS 1 Counter Thermal Printing (1 Format)'
+                    '2 Sub IDs / Roles & 1 Primary Bank Account',
+                    '15,000 Invoices & 7,500 Purchase Bills / year',
+                    '1,000 Customers CRM & 500 Suppliers',
+                    'Basic HR (5 Staff), Attendance & Automated Payroll',
+                    'GSTIN Validation (1/day), P&L & Offline GSTR',
+                    'Basic POS Terminal, Sold by Weight & 1 Thermal Format'
                 ]
             },
             {
@@ -2170,12 +2167,12 @@ const BusinessSubscription = () => {
                                             </div>
                                         </th>
 
-                                        {/* Column 2: Micro Plan */}
+                                        {/* Column 2: Starter Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#059669', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Micro</div>
+                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
                                             <div style={{ fontSize: '1rem', fontWeight: '800' }}>₹3,000<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
                                             <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹250 / mo</div>
-                                            {selectedTier === 'Micro Plan' ? (
+                                            {selectedTier === 'Starter Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
                                                 </div>
@@ -2195,17 +2192,17 @@ const BusinessSubscription = () => {
                                                         width: '100%'
                                                     }}
                                                 >
-                                                    Select Micro
+                                                    Select Starter
                                                 </button>
                                             )}
                                         </th>
 
-                                        {/* Column 3: Starter Plan */}
+                                        {/* Column 3: Micro Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#16A34A', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
+                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Micro</div>
                                             <div style={{ fontSize: '1rem', fontWeight: '800' }}>₹6,996<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
                                             <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹583 / mo</div>
-                                            {selectedTier === 'Starter Plan' ? (
+                                            {selectedTier === 'Micro Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
                                                 </div>
@@ -2225,7 +2222,7 @@ const BusinessSubscription = () => {
                                                         width: '100%'
                                                     }}
                                                 >
-                                                    Select Starter
+                                                    Select Micro
                                                 </button>
                                             )}
                                         </th>
@@ -2430,14 +2427,14 @@ const BusinessSubscription = () => {
                                                             </div>
                                                         </td>
 
-                                                        {/* Micro */}
-                                                        <td style={{ padding: '0.85rem 0.75rem' }}>
-                                                            {renderCellValue(feat.micro)}
-                                                        </td>
-
                                                         {/* Starter */}
                                                         <td style={{ padding: '0.85rem 0.75rem' }}>
                                                             {renderCellValue(feat.starter)}
+                                                        </td>
+
+                                                        {/* Micro */}
+                                                        <td style={{ padding: '0.85rem 0.75rem' }}>
+                                                            {renderCellValue(feat.micro)}
                                                         </td>
 
                                                         {/* Standard */}
