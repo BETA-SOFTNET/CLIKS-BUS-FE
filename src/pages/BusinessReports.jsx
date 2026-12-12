@@ -150,8 +150,30 @@ const BusinessReports = () => {
 
                 // Warehouse Module
                 if (id === 15) {
-                    const wh = await warehouseService.getWarehouses();
-                    return wh?.data || wh || [];
+                    const [wh, prodRes] = await Promise.all([
+                        warehouseService.getWarehouses(),
+                        productsService.getProducts({ limit: 500 })
+                    ]);
+                    const warehouses = wh?.data || wh || [];
+                    const products = Array.isArray(prodRes) ? prodRes : (prodRes?.data || prodRes?.products || []);
+                    return warehouses.map(w => {
+                        const wId = String(w.id || '');
+                        const wCode = String(w.code || '').toLowerCase();
+                        const wName = String(w.name || '').toLowerCase();
+                        const totalQty = products.reduce((sum, p) => {
+                            const pWhId = String(p.warehouse_id || '');
+                            const pWhName = String(p.warehouse_name || p.warehouse || p.location || '').toLowerCase();
+                            const pWhCode = String(p.warehouse_code || '').toLowerCase();
+                            const matches = (wId && pWhId === wId) || (wCode && pWhCode === wCode) || (wName && pWhName === wName);
+                            if (!matches) return sum;
+                            const qty = parseFloat(p.stock_quantity ?? p.stock ?? p.quantity ?? 0);
+                            return sum + (Number.isFinite(qty) ? qty : 0);
+                        }, 0);
+                        return {
+                            ...w,
+                            total_quantity: totalQty || parseFloat(w.total_quantity || w.used_capacity || 0)
+                        };
+                    });
                 }
 
                 // CRM & Parties Module
@@ -1722,7 +1744,7 @@ const BusinessReports = () => {
                             </div>
 
                             {/* Right Column: Tabular View Table (Visible in 'table' or 'both' mode) */}
-                            <div style={{ height: '100%', minHeight: 0, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px', background: 'white', display: (viewMode === 'table' || viewMode === 'both') ? 'block' : 'none' }}>
+                            <div style={{ height: '100%', maxHeight: viewMode === 'table' ? '62vh' : undefined, minHeight: 0, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px', background: 'white', display: (viewMode === 'table' || viewMode === 'both') ? 'block' : 'none' }}>
                                 {isReportLoading ? (
                                     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '160px', color: '#BE185D', fontWeight: '700' }}>
                                         Loading dynamic report data...
