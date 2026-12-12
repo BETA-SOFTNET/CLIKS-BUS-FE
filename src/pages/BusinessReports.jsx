@@ -120,6 +120,7 @@ const BusinessReports = () => {
                     let combinedList = rawProducts.length > 0 ? rawProducts.map(p => ({
                         product_name: p.name || p.product_name,
                         name: p.name || p.product_name,
+                        date: p.updated_at || p.created_at || null,
                         sku: p.sku || `SKU-${p.id || 100}`,
                         quantity: parseFloat(p.stock_quantity || p.quantity || 0),
                         min_stock: parseFloat(p.min_stock || 10),
@@ -1692,7 +1693,9 @@ const BusinessReports = () => {
                                                 { label: 'Cash Inflow', total_sales: (reportDetails?.inflow || []).reduce((acc, i) => acc + (parseFloat(i.amount) || 0), 0) },
                                                 { label: 'Cash Outflow', total_sales: (reportDetails?.outflow || []).reduce((acc, o) => acc + (parseFloat(o.amount) || 0), 0) }
                                             ]
-                                            : selectedReport.id === 35
+                                            : selectedReport.id === 30
+                                                ? (Array.isArray(reportDetails) ? reportDetails.map(r => ({ ...r, amount: parseFloat(r.profit || 0), total_sales: parseFloat(r.profit || 0) })) : [])
+                                                : selectedReport.id === 35
                                                 ? (Array.isArray(reportDetails) ? reportDetails.map(r => ({ ...r, amount: parseFloat(r.disc || 0), total_sales: parseFloat(r.disc || 0) })) : [])
                                                 : ((selectedReport.id === 22 || selectedReport.id === 23) ? (reportDetails?.chartData || []) : reportDetails)
                                     }
@@ -1702,7 +1705,9 @@ const BusinessReports = () => {
                                                 { label: 'Cash Inflow', total_sales: (rawReportDetails?.inflow || []).reduce((acc, i) => acc + (parseFloat(i.amount) || 0), 0) },
                                                 { label: 'Cash Outflow', total_sales: (rawReportDetails?.outflow || []).reduce((acc, o) => acc + (parseFloat(o.amount) || 0), 0) }
                                             ]
-                                            : selectedReport.id === 35
+                                            : selectedReport.id === 30
+                                                ? (Array.isArray(rawReportDetails) ? rawReportDetails.map(r => ({ ...r, amount: parseFloat(r.profit || 0), total_sales: parseFloat(r.profit || 0) })) : [])
+                                                : selectedReport.id === 35
                                                 ? (Array.isArray(rawReportDetails) ? rawReportDetails.map(r => ({ ...r, amount: parseFloat(r.disc || 0), total_sales: parseFloat(r.disc || 0) })) : [])
                                                 : ((selectedReport.id === 22 || selectedReport.id === 23) ? (rawReportDetails?.chartData || []) : rawReportDetails)
                                     }
