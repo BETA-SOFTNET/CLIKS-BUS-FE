@@ -409,6 +409,13 @@ const BusinessDashboard = () => {
         retry: false
     });
 
+    const { data: customInvoicesData = [] } = useQuery({
+        queryKey: ['customInvoicesDashboard', activeBranchId],
+        queryFn: () => reportsService.getInvoices({ branch_id: activeBranchId, limit: 1000 }).then(res => Array.isArray(res) ? res : (res?.data || res?.invoices || [])).catch(() => []),
+        enabled: dashboardPeriod === 'custom',
+        retry: false
+    });
+
     const { data: purchasesData } = useQuery({
         queryKey: ['purchases', activeBranchId],
         queryFn: () => purchasesService.getPurchases(activeBranchId),
@@ -430,27 +437,63 @@ const BusinessDashboard = () => {
         acc + (parseFloat(p.grand_total ?? p.total_amount ?? p.total ?? p.amount ?? 0) || 0), 0);
 
     // Read period-scoped breakdown or fall back to total
+    const isCustomDateMatch = (dateVal) => {
+        if (!dateVal || !customFromDate || !customToDate) return false;
+        const dStr = String(dateVal).slice(0, 10);
+        return dStr >= customFromDate && dStr <= customToDate;
+    };
+
+    const customSalesAggregate = dashboardPeriod === 'custom'
+        ? customInvoicesData.reduce((acc, inv) => {
+            const d = inv.invoice_date || inv.date || inv.created_at;
+            if (!isCustomDateMatch(d)) return acc;
+            return acc + (parseFloat(inv.grand_total ?? inv.total_amount ?? inv.total ?? inv.amount ?? 0) || 0);
+        }, 0)
+        : 0;
+
+    const customPurchasesAggregate = dashboardPeriod === 'custom'
+        ? rawPurchases.reduce((acc, p) => {
+            const d = p.purchase_date || p.bill_date || p.date || p.created_at;
+            if (!isCustomDateMatch(d)) return acc;
+            return acc + (parseFloat(p.grand_total ?? p.total_amount ?? p.total ?? p.amount ?? 0) || 0);
+        }, 0)
+        : 0;
+
+    const customExpensesAggregate = dashboardPeriod === 'custom'
+        ? (Array.isArray(allExpensesData) ? allExpensesData : (allExpensesData?.data || [])).reduce((acc, e) => {
+            const d = e.expense_date || e.date || e.created_at;
+            if (!isCustomDateMatch(d)) return acc;
+            return acc + (parseFloat(e.amount ?? e.total_amount ?? e.total ?? 0) || 0);
+        }, 0)
+        : 0;
+
     const activeBreakdown = dashboardSummary?.breakdown?.[dashboardPeriod];
 
-    const totalPurchasesAmount = activeBreakdown?.purchases !== undefined
-        ? Number(activeBreakdown.purchases)
-        : ((dashboardSummary?.total_purchases !== undefined && dashboardSummary?.total_purchases !== null && !isNaN(Number(dashboardSummary.total_purchases)))
-            ? Number(dashboardSummary.total_purchases)
-            : (purchasesAggregate || 0));
+    const totalPurchasesAmount = dashboardPeriod === 'custom'
+        ? (activeBreakdown?.purchases && Number(activeBreakdown.purchases) > 0 ? Number(activeBreakdown.purchases) : customPurchasesAggregate)
+        : (activeBreakdown?.purchases !== undefined
+            ? Number(activeBreakdown.purchases)
+            : ((dashboardSummary?.total_purchases !== undefined && dashboardSummary?.total_purchases !== null && !isNaN(Number(dashboardSummary.total_purchases)))
+                ? Number(dashboardSummary.total_purchases)
+                : (purchasesAggregate || 0)));
 
-    const totalSalesAmount = activeBreakdown?.sales !== undefined
-        ? Number(activeBreakdown.sales)
-        : ((dashboardSummary?.total_sales !== undefined && dashboardSummary?.total_sales !== null && !isNaN(Number(dashboardSummary.total_sales)))
-            ? Number(dashboardSummary.total_sales)
-            : (Number(salesOverview?.total_sales ?? salesOverview?.data?.total_sales) || 0));
+    const totalSalesAmount = dashboardPeriod === 'custom'
+        ? (activeBreakdown?.sales && Number(activeBreakdown.sales) > 0 ? Number(activeBreakdown.sales) : customSalesAggregate)
+        : (activeBreakdown?.sales !== undefined
+            ? Number(activeBreakdown.sales)
+            : ((dashboardSummary?.total_sales !== undefined && dashboardSummary?.total_sales !== null && !isNaN(Number(dashboardSummary.total_sales)))
+                ? Number(dashboardSummary.total_sales)
+                : (Number(salesOverview?.total_sales ?? salesOverview?.data?.total_sales) || 0)));
 
-    const totalExpensesAmount = activeBreakdown?.expenses !== undefined
-        ? Number(activeBreakdown.expenses)
-        : ((dashboardSummary?.total_expenses !== undefined && dashboardSummary?.total_expenses !== null && !isNaN(Number(dashboardSummary.total_expenses)))
-            ? Number(dashboardSummary.total_expenses)
-            : ((expensesCategoryReport && expensesCategoryReport.length > 0)
-                ? expensesCategoryReport.reduce((acc, e) => acc + (parseFloat(e.total_amount || e.total || 0)), 0)
-                : 0));
+    const totalExpensesAmount = dashboardPeriod === 'custom'
+        ? (activeBreakdown?.expenses && Number(activeBreakdown.expenses) > 0 ? Number(activeBreakdown.expenses) : customExpensesAggregate)
+        : (activeBreakdown?.expenses !== undefined
+            ? Number(activeBreakdown.expenses)
+            : ((dashboardSummary?.total_expenses !== undefined && dashboardSummary?.total_expenses !== null && !isNaN(Number(dashboardSummary.total_expenses)))
+                ? Number(dashboardSummary.total_expenses)
+                : ((expensesCategoryReport && expensesCategoryReport.length > 0)
+                    ? expensesCategoryReport.reduce((acc, e) => acc + (parseFloat(e.total_amount || e.total || 0)), 0)
+                    : 0)));
 
     const estimatedNetProfit = totalSalesAmount - totalExpensesAmount;
 
@@ -945,7 +988,7 @@ const BusinessDashboard = () => {
                                             </div>
 
                                             {!isSalesGraphCollapsed && (
-                                                <div style={{ position: 'relative', width: '100%', overflowX: 'auto' }}>
+                                                <div style={{ position: 'relative', width: '100%', overflow: 'visible' }}>
                                                 <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} width="100%" style={{ display: 'block', overflow: 'visible', height: 'auto', maxHeight: '140px' }}>
                                                     <defs>
                                                         <linearGradient id="salesAreaGradient" x1="0" y1="0" x2="0" y2="1">
@@ -1032,12 +1075,16 @@ const BusinessDashboard = () => {
                                                     ))}
                                                 </svg>
 
-                                                {hoveredSalesPoint && (
+                                                {hoveredSalesPoint && (() => {
+                                                    const isNearTop = (hoveredSalesPoint.y / svgHeight) < 0.35;
+                                                    return (
                                                     <div style={{
                                                         position: 'absolute',
-                                                        top: `${(hoveredSalesPoint.y / svgHeight) * 100 - 14}%`,
+                                                        top: isNearTop
+                                                            ? `${(hoveredSalesPoint.y / svgHeight) * 100 + 10}%`
+                                                            : `${(hoveredSalesPoint.y / svgHeight) * 100 - 14}%`,
                                                         left: `${(hoveredSalesPoint.x / svgWidth) * 100}%`,
-                                                        transform: 'translate(-50%, -100%)',
+                                                        transform: isNearTop ? 'translate(-50%, 0%)' : 'translate(-50%, -100%)',
                                                         background: '#0F172A',
                                                         color: 'white',
                                                         padding: '6px 10px',
@@ -1052,7 +1099,8 @@ const BusinessDashboard = () => {
                                                         <div style={{ color: '#34D399', fontSize: '8.5px', textTransform: 'uppercase', marginBottom: '2px' }}>{hoveredSalesPoint.month} Sales</div>
                                                         <div>{formatCurrency(hoveredSalesPoint.val)}</div>
                                                     </div>
-                                                )}
+                                                    );
+                                                })()}
                                             </div>
                                             )}
                                         </div>
