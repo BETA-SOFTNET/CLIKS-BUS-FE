@@ -112,18 +112,10 @@ export default function BusinessLoyalty() {
     });
 
     // Local form state initialized from fetched settings
-    // Local form state initialized from fetched settings or local cache
-    const [formData, setFormData] = useState(() => {
-        try {
-            const local = localStorage.getItem('cliks_loyalty_settings');
-            if (local) {
-                const parsed = JSON.parse(local);
-                if (parsed && typeof parsed === 'object') return parsed;
-            }
-        } catch (_) {}
-        return {
-            loyaltyEnabled: true,
-            customProgramName: (typeof localStorage !== 'undefined' && localStorage.getItem('cliks_loyalty_program_name')) || '',
+    // Local form state initialized with defaults and hydrated from backend
+    const [formData, setFormData] = useState({
+        loyaltyEnabled: true,
+        customProgramName: '',
             loyaltyRsPer1Point: 100,
             pointValueCurrency: 1.0,
             minOrderSpend: 0,
@@ -140,7 +132,6 @@ export default function BusinessLoyalty() {
             printShowLoyalty: false,
             printShowPointsEarned: true,
             smsNotificationsEnabled: false
-        };
     });
 
     const [hasLoadedServer, setHasLoadedServer] = useState(false);
@@ -149,7 +140,7 @@ export default function BusinessLoyalty() {
         if (settingsData && typeof settingsData === 'object' && !Array.isArray(settingsData) && !hasLoadedServer) {
             const resolved = {
                 loyaltyEnabled: settingsData.loyaltyEnabled ?? true,
-                customProgramName: settingsData.customProgramName !== undefined ? settingsData.customProgramName : (localStorage.getItem('cliks_loyalty_program_name') || ''),
+                customProgramName: settingsData.customProgramName ?? '',
                 loyaltyRsPer1Point: settingsData.loyaltyRsPer1Point ?? 100,
                 pointValueCurrency: settingsData.pointValueCurrency ?? 1.0,
                 minOrderSpend: settingsData.minOrderSpend !== undefined ? settingsData.minOrderSpend : 0,
@@ -168,12 +159,6 @@ export default function BusinessLoyalty() {
                 smsNotificationsEnabled: settingsData.smsNotificationsEnabled ?? false
             };
             setFormData(resolved);
-            try {
-                localStorage.setItem('cliks_loyalty_settings', JSON.stringify(resolved));
-                if (resolved.customProgramName) {
-                    localStorage.setItem('cliks_loyalty_program_name', resolved.customProgramName);
-                }
-            } catch (_) {}
             setHasLoadedServer(true);
         }
     }, [settingsData, hasLoadedServer]);
@@ -191,12 +176,6 @@ export default function BusinessLoyalty() {
                     loyaltyRsPer1Point: savedData.loyaltyRsPer1Point !== undefined ? savedData.loyaltyRsPer1Point : prev?.loyaltyRsPer1Point,
                     minOrderSpend: savedData.minOrderSpend !== undefined ? savedData.minOrderSpend : prev?.minOrderSpend
                 }));
-                try {
-                    localStorage.setItem('cliks_loyalty_settings', JSON.stringify({
-                        ...(formData || {}),
-                        ...savedData
-                    }));
-                } catch (_) {}
             }
             queryClient.invalidateQueries({ queryKey: ['loyalty-program-settings'] });
             queryClient.invalidateQueries({ queryKey: ['loyalty-stats'] });
@@ -245,10 +224,6 @@ export default function BusinessLoyalty() {
                 multiplier: t.multiplier === '' ? 1 : Math.max(1, Number(t.multiplier) || 1)
             }))
         };
-        try {
-            localStorage.setItem('cliks_loyalty_settings', JSON.stringify(sanitized));
-            localStorage.setItem('cliks_loyalty_program_name', sanitized.customProgramName);
-        } catch (_) {}
         setFormData(sanitized);
         saveMutation.mutate(sanitized);
     };
@@ -276,10 +251,6 @@ export default function BusinessLoyalty() {
                 smsNotificationsEnabled: false
             };
             setFormData(defaults);
-            try {
-                localStorage.setItem('cliks_loyalty_settings', JSON.stringify(defaults));
-                localStorage.setItem('cliks_loyalty_program_name', '');
-            } catch (_) {}
             showBanner('Reset to default rules. Click "Save All Customizations" to apply.', 'info');
         }
     };
