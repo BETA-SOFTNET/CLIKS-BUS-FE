@@ -134,58 +134,58 @@ export const SUBSCRIPTION_ADDONS = [
     {
         id: 'extra_sub_ids',
         name: 'Extra Sub IDs',
-        description: 'Adds staff logins with custom role permissions for billing clerks, salesmen, and warehouse managers.',
-        monthlyPrice: '₹119 / user / mo',
-        yearlyPrice: '₹1,428 / user / yr',
-        minTier: 'Tier 2 (Micro) onwards'
+        description: 'Add additional staff logins with custom role permissions for billing clerks, salesmen, and warehouse managers.',
+        monthlyPrice: '₹119 / user / month',
+        yearlyPrice: '₹1,428 / user / year',
+        minTier: '2nd plan (Tier 2 Micro and above)'
     },
     {
         id: 'extra_branches',
         name: 'Extra Branches',
         description: 'Add dedicated showroom or godown locations with isolated stock tracking, local tax filing, and unique billing prefixes. Operates with independent GSTINs, purchases stock from your central hub as B2B sales (rather than simple inventory transfers), and maintains separate books.',
-        monthlyPrice: '₹600 / branch / mo',
-        yearlyPrice: '₹7,200 / branch / yr (billed annually)',
-        minTier: 'Tier 4 & 5 (Growth & Elite)'
+        monthlyPrice: '₹600 / branch / month',
+        yearlyPrice: '₹7,200 / branch / year (if billed annually)',
+        minTier: 'Last two plans (Tier 4 Growth and Tier 5 Elite)'
     },
     {
         id: 'cloud_storage',
         name: 'Cloud Storage',
         description: 'Expand cloud document storage to store purchase bills, vendor receipts, delivery challans, and item images.',
-        monthlyPrice: '₹149/mo (10 GB) | ₹349/mo (25 GB) | ₹599/mo (50 GB)',
-        yearlyPrice: '₹1,788/yr (10 GB) | ₹4,188/yr (25 GB) | ₹7,188/yr (50 GB) + usage',
+        monthlyPrice: '10 GB: ₹149 / mo | 25 GB: ₹349 / mo | 50 GB: ₹599 / mo',
+        yearlyPrice: '10 GB: ₹1,788 / yr + usage | 25 GB: ₹4,188 / yr + usage | 50 GB: ₹7,188 / yr + usage',
         minTier: 'All plans'
     },
     {
         id: 'eway_bill_packs',
         name: 'E-Way Bill Packs',
-        description: 'Top-up for generating transport permits and e-invoices when the daily quota is exceeded.',
-        monthlyPrice: '₹299 / pack (500 API credits)',
-        yearlyPrice: '₹299 / pack (500 API credits)',
-        minTier: 'Tier 3 (Standard) onwards'
+        description: 'Top-up pack of 500 direct GST portal API credits for generating transport permits and signed e-invoices instantly.',
+        monthlyPrice: '₹299 / pack (500 APIs)',
+        yearlyPrice: '₹299 / pack (500 APIs)',
+        minTier: '3rd plan (Tier 3 Standard and above)'
     },
     {
         id: 'priority_support',
         name: 'Priority Support',
-        description: 'Dedicated phone hotline with under 30-minute SLA, dedicated CA account manager, and screen-share assistance.',
-        monthlyPrice: '₹799 / mo',
-        yearlyPrice: '₹9,588 / yr',
-        minTier: 'Tier 3 (Standard) onwards'
+        description: 'Access dedicated phone hotline with under 30-minute SLA, dedicated CA account manager, and screen-share assistance.',
+        monthlyPrice: '₹799 / month',
+        yearlyPrice: '₹9,588 / year',
+        minTier: '3rd plan (Tier 3 Standard and above)'
     },
     {
         id: 'sales_einvoice_packs',
         name: 'Sales E-Invoice Packs',
-        description: 'Extra sales E-Invoice (IRN generation) API calls for businesses needing non-stop e-invoicing.',
-        monthlyPrice: '₹299 / pack (500 API credits)',
-        yearlyPrice: '₹299 / pack (500 API credits)',
-        minTier: 'Tier 3 (Standard) onwards'
+        description: 'Dedicated sales E-invoice APIs, can be extended with this add-on, giving instant access to higher usability of IRN generation.',
+        monthlyPrice: '₹299 / pack (500 APIs)',
+        yearlyPrice: '₹299 / pack (500 APIs)',
+        minTier: '3rd plan (Tier 3 Standard and above)'
     },
     {
-        id: 'extra_employees',
-        name: 'Extra Employees',
-        description: 'Adds employees beyond the plan default and manages their payroll, personal details, and IT declarations.',
-        monthlyPrice: '₹60 / employee / mo',
-        yearlyPrice: '₹720 / employee / yr',
-        minTier: 'Tier 2 (Micro) onwards'
+        id: 'employees',
+        name: 'Employees',
+        description: 'Use the Employee add-on to add more employees and manage their payroll, personal details, and IT declarations efficiently.',
+        monthlyPrice: '₹60 / employee / month',
+        yearlyPrice: '₹720 / employee / year',
+        minTier: '2nd plan (Tier 2 Micro and above)'
     }
 ];
 
