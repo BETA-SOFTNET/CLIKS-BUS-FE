@@ -162,7 +162,20 @@ const SCANNABLE_COLOR_PRESETS = [
 const BusinessBarcode = () => {
     const { currency } = useCurrency();
     const [selectedPreset, setSelectedPreset] = useState('standard');
-    const [showCustomPreset, setShowCustomPreset] = useState(true);
+    const [showCustomPreset, setShowCustomPresetState] = useState(() => {
+        try {
+            const saved = localStorage.getItem('cliks_barcode_show_custom_preset');
+            return saved === null ? true : saved !== 'false';
+        } catch {
+            return true;
+        }
+    });
+    const setShowCustomPreset = (val) => {
+        setShowCustomPresetState(val);
+        try {
+            localStorage.setItem('cliks_barcode_show_custom_preset', String(Boolean(val)));
+        } catch {}
+    };
     const [customTemplateConfig, setCustomTemplateConfig] = useState({
         borderStyle: 'solid', // 'solid', 'dashed', 'double', 'none'
         borderWidth: 2,
@@ -2417,14 +2430,14 @@ const BusinessBarcode = () => {
 
                         {/* Multiple Custom Keys & Values Section */}
                         <div style={{ borderTop: '1px dashed #e2e8f0', marginTop: '1.5rem', paddingTop: '1.25rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                                <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'nowrap', gap: '0.75rem' }}>
+                                <div style={{ minWidth: 0, flex: 1 }}>
                                     <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '800', color: '#1e293b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                                         Custom Keys & Values ({activeCustomFields.length} / 25 Assigned)
                                     </label>
                                     <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Assign multiple custom attributes to render on the barcode canvas.</span>
                                 </div>
-                                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
                                     {/* SINGLE STRETCH CLEAR ALL BUTTON */}
                                     {customFields.length > 0 && (
                                         <button 
