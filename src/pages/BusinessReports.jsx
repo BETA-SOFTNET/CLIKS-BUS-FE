@@ -78,10 +78,13 @@ const BusinessReports = () => {
                         salesList.forEach(s => {
                             const name = s.name || s.product_name || 'Unnamed Product';
                             if (!consolidatedMap[name]) {
-                                consolidatedMap[name] = { name, total_quantity: 0, total_sales: 0 };
+                                consolidatedMap[name] = { name, total_quantity: 0, total_sales: 0, date: s.date || null };
                             }
                             consolidatedMap[name].total_quantity += parseFloat(s.total_quantity || s.quantity || 0);
                             consolidatedMap[name].total_sales += parseFloat(s.total_sales || s.total || 0);
+                            if (s.date && (!consolidatedMap[name].date || s.date > consolidatedMap[name].date)) {
+                                consolidatedMap[name].date = s.date;
+                            }
                         });
                         return Object.values(consolidatedMap);
                     }
@@ -332,8 +335,24 @@ const BusinessReports = () => {
                 }
 
                 if (id === 9) {
-                    const cust = await crmService.getCustomers();
-                    return cust?.data || cust || [];
+                    const [cust, payReports] = await Promise.all([
+                        crmService.getCustomers().catch(() => []),
+                        paymentService.getReports().catch(() => ({}))
+                    ]);
+                    const custList = Array.isArray(cust) ? cust : (cust?.data || []);
+                    const overdueList = Array.isArray(payReports?.overdueInvoices) ? payReports.overdueInvoices : [];
+                    const dueByCustomer = {};
+                    overdueList.forEach(inv => {
+                        const cName = String(inv.client_name || inv.customer_name || '').trim().toLowerCase();
+                        if (!cName) return;
+                        const dueVal = parseFloat(inv.due_amount !== undefined && inv.due_amount !== null ? inv.due_amount : Math.max(0, (parseFloat(inv.total_amount || inv.amount) || 0) - (parseFloat(inv.paid_amount) || 0))) || 0;
+                        dueByCustomer[cName] = (dueByCustomer[cName] || 0) + dueVal;
+                    });
+                    return custList.map(c => {
+                        const key = String(c.name || c.customer_name || '').trim().toLowerCase();
+                        const liveDue = dueByCustomer[key] !== undefined ? dueByCustomer[key] : parseFloat(c.outstanding_balance || 0);
+                        return { ...c, outstanding_balance: liveDue };
+                    });
                 }
                 if (id === 17) {
                     const supp = await suppliersService.getSuppliers();
