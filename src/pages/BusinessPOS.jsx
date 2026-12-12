@@ -2762,6 +2762,27 @@ const BusinessPOS = () => {
         fetchProductAnalytics(prod, productSalesRange, productSalesFromDate, productSalesToDate);
     };
 
+    const { data: posCategoryMeta } = useQuery({
+        queryKey: ['product_categories'],
+        queryFn: () => productsService.getCategories().catch(() => ({})),
+        staleTime: 60000
+    });
+
+    const categoryImageMap = React.useMemo(() => {
+        const map = {};
+        const allCats = [
+            ...(posCategoryMeta?.categories || []),
+            ...(posCategoryMeta?.groups || []),
+            ...(posCategoryMeta?.subgroups || [])
+        ];
+        allCats.forEach(c => {
+            if (c?.category_name && c?.image_url) {
+                map[String(c.category_name).trim().toLowerCase()] = c.image_url;
+            }
+        });
+        return map;
+    }, [posCategoryMeta]);
+
     // Derived Categories - Case-insensitively deduplicated & sorted
     const categories = React.useMemo(() => {
         const raw = inventory.map(i => i.category).filter(Boolean);
@@ -4373,6 +4394,13 @@ const BusinessPOS = () => {
                                                                 <Check size={14} color="#059669" strokeWidth={2.5} style={{ flexShrink: 0 }} />
                                                             ) : (
                                                                 <div style={{ width: 14, flexShrink: 0 }} />
+                                                            )}
+                                                            {cat !== 'All' && categoryImageMap[cat.toLowerCase()] && (
+                                                                <img
+                                                                    src={categoryImageMap[cat.toLowerCase()]}
+                                                                    alt={cat}
+                                                                    style={{ width: '18px', height: '18px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }}
+                                                                />
                                                             )}
                                                             <span style={{
                                                                 fontSize: '0.8rem',
