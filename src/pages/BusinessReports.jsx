@@ -99,7 +99,7 @@ const BusinessReports = () => {
                 }
                 if (id === 3) return await reportsService.getSalesByCustomer();
                 if (id === 10) return await reportsService.getProfitLoss();
-                if (id === 11) return await reportsService.getBalanceSheet();
+                if (id === 11) return await accountingService.getBalanceSheet();
 
                 // Stock & Inventory Module
                 if (id === 6) {
@@ -1667,8 +1667,26 @@ const BusinessReports = () => {
                             {/* Left Column: Visual Graph (Visible in 'graph' or 'both' mode) */}
                             <div style={{ height: '100%', minHeight: 0, overflowY: 'auto', display: (viewMode === 'graph' || viewMode === 'both') ? 'block' : 'none', paddingRight: '0.25rem' }}>
                                 <UniversalReportChart
-                                    reportData={(selectedReport.id === 20 || selectedReport.id === 22 || selectedReport.id === 23) ? (reportDetails?.chartData || []) : reportDetails}
-                                    fullReportData={(selectedReport.id === 20 || selectedReport.id === 22 || selectedReport.id === 23) ? (rawReportDetails?.chartData || []) : rawReportDetails}
+                                    reportData={
+                                        selectedReport.id === 20
+                                            ? [
+                                                { label: 'Cash Inflow', total_sales: (reportDetails?.inflow || []).reduce((acc, i) => acc + (parseFloat(i.amount) || 0), 0) },
+                                                { label: 'Cash Outflow', total_sales: (reportDetails?.outflow || []).reduce((acc, o) => acc + (parseFloat(o.amount) || 0), 0) }
+                                            ]
+                                            : selectedReport.id === 35
+                                                ? (Array.isArray(reportDetails) ? reportDetails.map(r => ({ ...r, amount: parseFloat(r.disc || 0), total_sales: parseFloat(r.disc || 0) })) : [])
+                                                : ((selectedReport.id === 22 || selectedReport.id === 23) ? (reportDetails?.chartData || []) : reportDetails)
+                                    }
+                                    fullReportData={
+                                        selectedReport.id === 20
+                                            ? [
+                                                { label: 'Cash Inflow', total_sales: (rawReportDetails?.inflow || []).reduce((acc, i) => acc + (parseFloat(i.amount) || 0), 0) },
+                                                { label: 'Cash Outflow', total_sales: (rawReportDetails?.outflow || []).reduce((acc, o) => acc + (parseFloat(o.amount) || 0), 0) }
+                                            ]
+                                            : selectedReport.id === 35
+                                                ? (Array.isArray(rawReportDetails) ? rawReportDetails.map(r => ({ ...r, amount: parseFloat(r.disc || 0), total_sales: parseFloat(r.disc || 0) })) : [])
+                                                : ((selectedReport.id === 22 || selectedReport.id === 23) ? (rawReportDetails?.chartData || []) : rawReportDetails)
+                                    }
                                     startDate={startDate}
                                     endDate={endDate}
                                     selectedReport={selectedReport}
