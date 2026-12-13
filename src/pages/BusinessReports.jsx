@@ -78,10 +78,13 @@ const BusinessReports = () => {
                         salesList.forEach(s => {
                             const name = s.name || s.product_name || 'Unnamed Product';
                             if (!consolidatedMap[name]) {
-                                consolidatedMap[name] = { name, total_quantity: 0, total_sales: 0 };
+                                consolidatedMap[name] = { name, total_quantity: 0, total_sales: 0, date: s.date || null };
                             }
                             consolidatedMap[name].total_quantity += parseFloat(s.total_quantity || s.quantity || 0);
                             consolidatedMap[name].total_sales += parseFloat(s.total_sales || s.total || 0);
+                            if (s.date && (!consolidatedMap[name].date || s.date > consolidatedMap[name].date)) {
+                                consolidatedMap[name].date = s.date;
+                            }
                         });
                         return Object.values(consolidatedMap);
                     }
@@ -99,7 +102,7 @@ const BusinessReports = () => {
                 }
                 if (id === 3) return await reportsService.getSalesByCustomer();
                 if (id === 10) return await reportsService.getProfitLoss();
-                if (id === 11) return await reportsService.getBalanceSheet();
+                if (id === 11) return await accountingService.getBalanceSheet();
 
                 // Stock & Inventory Module
                 if (id === 6) {
@@ -117,6 +120,7 @@ const BusinessReports = () => {
                     let combinedList = rawProducts.length > 0 ? rawProducts.map(p => ({
                         product_name: p.name || p.product_name,
                         name: p.name || p.product_name,
+                        date: p.updated_at || p.created_at || null,
                         sku: p.sku || `SKU-${p.id || 100}`,
                         quantity: parseFloat(p.stock_quantity || p.quantity || 0),
                         min_stock: parseFloat(p.min_stock || 10),
@@ -146,8 +150,30 @@ const BusinessReports = () => {
 
                 // Warehouse Module
                 if (id === 15) {
-                    const wh = await warehouseService.getWarehouses();
-                    return wh?.data || wh || [];
+                    const [wh, prodRes] = await Promise.all([
+                        warehouseService.getWarehouses(),
+                        productsService.getProducts({ limit: 500 })
+                    ]);
+                    const warehouses = wh?.data || wh || [];
+                    const products = Array.isArray(prodRes) ? prodRes : (prodRes?.data || prodRes?.products || []);
+                    return warehouses.map(w => {
+                        const wId = String(w.id || '');
+                        const wCode = String(w.code || '').toLowerCase();
+                        const wName = String(w.name || '').toLowerCase();
+                        const totalQty = products.reduce((sum, p) => {
+                            const pWhId = String(p.warehouse_id || '');
+                            const pWhName = String(p.warehouse_name || p.warehouse || p.location || '').toLowerCase();
+                            const pWhCode = String(p.warehouse_code || '').toLowerCase();
+                            const matches = (wId && pWhId === wId) || (wCode && pWhCode === wCode) || (wName && pWhName === wName);
+                            if (!matches) return sum;
+                            const qty = parseFloat(p.stock_quantity ?? p.stock ?? p.quantity ?? 0);
+                            return sum + (Number.isFinite(qty) ? qty : 0);
+                        }, 0);
+                        return {
+                            ...w,
+                            total_quantity: totalQty || parseFloat(w.total_quantity || w.used_capacity || 0)
+                        };
+                    });
                 }
 
                 // CRM & Parties Module
@@ -332,8 +358,24 @@ const BusinessReports = () => {
                 }
 
                 if (id === 9) {
-                    const cust = await crmService.getCustomers();
-                    return cust?.data || cust || [];
+                    const [cust, payReports] = await Promise.all([
+                        crmService.getCustomers().catch(() => []),
+                        paymentService.getReports().catch(() => ({}))
+                    ]);
+                    const custList = Array.isArray(cust) ? cust : (cust?.data || []);
+                    const overdueList = Array.isArray(payReports?.overdueInvoices) ? payReports.overdueInvoices : [];
+                    const dueByCustomer = {};
+                    overdueList.forEach(inv => {
+                        const cName = String(inv.client_name || inv.customer_name || '').trim().toLowerCase();
+                        if (!cName) return;
+                        const dueVal = parseFloat(inv.due_amount !== undefined && inv.due_amount !== null ? inv.due_amount : Math.max(0, (parseFloat(inv.total_amount || inv.amount) || 0) - (parseFloat(inv.paid_amount) || 0))) || 0;
+                        dueByCustomer[cName] = (dueByCustomer[cName] || 0) + dueVal;
+                    });
+                    return custList.map(c => {
+                        const key = String(c.name || c.customer_name || '').trim().toLowerCase();
+                        const liveDue = dueByCustomer[key] !== undefined ? dueByCustomer[key] : parseFloat(c.outstanding_balance || 0);
+                        return { ...c, outstanding_balance: liveDue };
+                    });
                 }
                 if (id === 17) {
                     const supp = await suppliersService.getSuppliers();
@@ -1667,8 +1709,30 @@ const BusinessReports = () => {
                             {/* Left Column: Visual Graph (Visible in 'graph' or 'both' mode) */}
                             <div style={{ height: '100%', minHeight: 0, overflowY: 'auto', display: (viewMode === 'graph' || viewMode === 'both') ? 'block' : 'none', paddingRight: '0.25rem' }}>
                                 <UniversalReportChart
-                                    reportData={(selectedReport.id === 20 || selectedReport.id === 22 || selectedReport.id === 23) ? (reportDetails?.chartData || []) : reportDetails}
-                                    fullReportData={(selectedReport.id === 20 || selectedReport.id === 22 || selectedReport.id === 23) ? (rawReportDetails?.chartData || []) : rawReportDetails}
+                                    reportData={
+                                        selectedReport.id === 20
+                                            ? [
+                                                { label: 'Cash Inflow', total_sales: (reportDetails?.inflow || []).reduce((acc, i) => acc + (parseFloat(i.amount) || 0), 0) },
+                                                { label: 'Cash Outflow', total_sales: (reportDetails?.outflow || []).reduce((acc, o) => acc + (parseFloat(o.amount) || 0), 0) }
+                                            ]
+                                            : selectedReport.id === 30
+                                                ? (Array.isArray(reportDetails) ? reportDetails.map(r => ({ ...r, amount: parseFloat(r.profit || 0), total_sales: parseFloat(r.profit || 0) })) : [])
+                                                : selectedReport.id === 35
+                                                ? (Array.isArray(reportDetails) ? reportDetails.map(r => ({ ...r, amount: parseFloat(r.disc || 0), total_sales: parseFloat(r.disc || 0) })) : [])
+                                                : ((selectedReport.id === 22 || selectedReport.id === 23) ? (reportDetails?.chartData || []) : reportDetails)
+                                    }
+                                    fullReportData={
+                                        selectedReport.id === 20
+                                            ? [
+                                                { label: 'Cash Inflow', total_sales: (rawReportDetails?.inflow || []).reduce((acc, i) => acc + (parseFloat(i.amount) || 0), 0) },
+                                                { label: 'Cash Outflow', total_sales: (rawReportDetails?.outflow || []).reduce((acc, o) => acc + (parseFloat(o.amount) || 0), 0) }
+                                            ]
+                                            : selectedReport.id === 30
+                                                ? (Array.isArray(rawReportDetails) ? rawReportDetails.map(r => ({ ...r, amount: parseFloat(r.profit || 0), total_sales: parseFloat(r.profit || 0) })) : [])
+                                                : selectedReport.id === 35
+                                                ? (Array.isArray(rawReportDetails) ? rawReportDetails.map(r => ({ ...r, amount: parseFloat(r.disc || 0), total_sales: parseFloat(r.disc || 0) })) : [])
+                                                : ((selectedReport.id === 22 || selectedReport.id === 23) ? (rawReportDetails?.chartData || []) : rawReportDetails)
+                                    }
                                     startDate={startDate}
                                     endDate={endDate}
                                     selectedReport={selectedReport}
@@ -1680,7 +1744,7 @@ const BusinessReports = () => {
                             </div>
 
                             {/* Right Column: Tabular View Table (Visible in 'table' or 'both' mode) */}
-                            <div style={{ height: '100%', minHeight: 0, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px', background: 'white', display: (viewMode === 'table' || viewMode === 'both') ? 'block' : 'none' }}>
+                            <div style={{ height: '100%', maxHeight: viewMode === 'table' ? '62vh' : undefined, minHeight: 0, overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px', background: 'white', display: (viewMode === 'table' || viewMode === 'both') ? 'block' : 'none' }}>
                                 {isReportLoading ? (
                                     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '160px', color: '#BE185D', fontWeight: '700' }}>
                                         Loading dynamic report data...

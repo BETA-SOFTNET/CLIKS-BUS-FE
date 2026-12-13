@@ -521,9 +521,23 @@ export const calculateDaysRemaining = (expiryDate) => {
  * @param {string} planName 
  * @returns {number} duration in days
  */
-export const getPlanDuration = (planName, trialDays = 15) => {
+export const getTrialDaysFromToken = () => {
+    try {
+        if (typeof window === 'undefined') return 14;
+        const token = localStorage.getItem('bnx_auth_token') || localStorage.getItem('books_auth_token');
+        if (!token || !token.includes('.')) return 14;
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64));
+        if (payload?.is_primary === true || payload?.isPrimary === true) return 14;
+        if (payload?.is_primary === false || payload?.isPrimary === false) return 3;
+    } catch (e) {}
+    return 14;
+};
+
+export const getPlanDuration = (planName, trialDays = getTrialDaysFromToken()) => {
     if (!planName || planName === 'Free Plan') return 0;
-    if (String(planName).toLowerCase().includes('trial')) return Number(trialDays) || 15;
+    if (String(planName).toLowerCase().includes('trial')) return Number(trialDays) || getTrialDaysFromToken();
     const annualPlans = ['Micro Plan', 'Starter Plan', 'Standard Plan', 'Growth Plan', 'Elite Suite', 'Yearly Founder'];
     const key = normalizePlanKey(planName);
     return annualPlans.includes(key) ? 365 : 30;

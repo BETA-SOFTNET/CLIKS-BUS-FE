@@ -675,7 +675,7 @@ const Topbar = ({ onToggleSidebar, isSidebarOpen, activePanel, setActivePanel })
 
             {/* Center: Navigation (New Lamp Style) - Hidden for Platform Control / Sales Representative desks */}
             {!isAdminOrSales && (
-                <div className="top-nav-links">
+                <div className="top-nav-links" style={{ position: 'static', transform: 'none', margin: '0 auto' }}>
                 <div className="top-nav-lamp-container">
                     {navItems.map((item) => {
                         const Icon = item.icon;

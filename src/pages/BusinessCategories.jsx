@@ -101,6 +101,7 @@ const BusinessCategories = () => {
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [modalError, setModalError] = useState('');
     const [editingCategory, setEditingCategory] = useState(null);
     const [isUploadingImage, setIsUploadingImage] = useState(false);
     const [showUrlInput, setShowUrlInput] = useState(false);
@@ -321,11 +322,27 @@ const BusinessCategories = () => {
     // Create / Update mutation
     const saveCategoryMutation = useMutation({
         mutationFn: async (payload) => {
+            setModalError('');
+            let res;
             if (editingCategory?.id) {
-                return await productsService.updateCategory(editingCategory.id, payload);
+                res = await productsService.updateCategory(editingCategory.id, payload);
             } else {
-                return await productsService.createCategory(payload);
+                res = await productsService.createCategory(payload);
             }
+            const savedId = res?.data?.id || res?.id || editingCategory?.id;
+            if (payload.product_ids?.length > 0 && savedId) {
+                const parentCat = payload.parent_id ? groups.find(g => Number(g.id) === Number(payload.parent_id)) : null;
+                const catName = parentCat ? parentCat.category_name : payload.category_name;
+                await Promise.allSettled(
+                    payload.product_ids.map(pid =>
+                        productsService.updateProduct(pid, {
+                            category: catName,
+                            category_id: savedId
+                        })
+                    )
+                );
+            }
+            return res;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['product_categories'] });
@@ -340,6 +357,7 @@ const BusinessCategories = () => {
         },
         onError: (err) => {
             const msg = err.response?.data?.message || err.message || 'Operation failed';
+            setModalError(msg);
             showBanner(msg, 'error');
         }
     });
@@ -1095,8 +1113,8 @@ const BusinessCategories = () => {
                                                                     </button>
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => {
-                                                                            if (window.confirm(`Delete subcategory "${sc.category_name}"?`)) {
+                                                                        onClick={async () => {
+                                                                            if (await window.confirm(`Delete subcategory "${sc.category_name}"?`)) {
                                                                                 deleteCategoryMutation.mutate(sc.id);
                                                                             }
                                                                         }}
@@ -1339,8 +1357,8 @@ const BusinessCategories = () => {
                                                 </button>
                                                 <button 
                                                     type="button" 
-                                                    onClick={() => { 
-                                                        if (window.confirm(`Delete subcategory "${sc.category_name}"?`)) {
+                                                    onClick={async () => { 
+                                                        if (await window.confirm(`Delete subcategory "${sc.category_name}"?`)) {
                                                             if (sc.id) deleteCategoryMutation.mutate(sc.id);
                                                         }
                                                     }} 
@@ -1387,6 +1405,19 @@ const BusinessCategories = () => {
 
                         {/* Modal Form */}
                         <form onSubmit={handleFormSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                            {modalError && (
+                                <div style={{
+                                    padding: '0.75rem 1rem',
+                                    borderRadius: '10px',
+                                    background: '#FEF2F2',
+                                    border: '1px solid #FECACA',
+                                    color: '#B91C1C',
+                                    fontSize: '0.82rem',
+                                    fontWeight: '700'
+                                }}>
+                                    {modalError}
+                                </div>
+                            )}
                             {/* Hierarchy Level: Parent Category Selection */}
                             <div>
                                 <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '800', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: '0.4rem' }}>
