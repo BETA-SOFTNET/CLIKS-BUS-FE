@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getTrialDaysFromToken } from '../utils/subscriptionUtils';
 import { 
     CreditCard, 
     Check, 
@@ -69,7 +70,8 @@ const BusinessSubscription = () => {
     const [betaSubCategory, setBetaSubCategory] = useState('investor'); 
     const [isProcessing, setIsProcessing] = useState(false);
     const [trialStarting, setTrialStarting] = useState(false);
-    const [trialConfig, setTrialConfig] = useState({ default_trial_days: 15, trial_enabled: true });
+    const tokenTrialDays = getTrialDaysFromToken();
+    const [trialConfig, setTrialConfig] = useState({ default_trial_days: tokenTrialDays, trial_enabled: true });
     const [firmMembersCount, setFirmMembersCount] = useState(3);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
 
@@ -79,7 +81,7 @@ const BusinessSubscription = () => {
                 const cfg = res?.data || res;
                 if (cfg && (cfg.default_trial_days || cfg.trial_enabled !== undefined)) {
                     setTrialConfig({
-                        default_trial_days: parseInt(cfg.default_trial_days || 15, 10),
+                        default_trial_days: tokenTrialDays,
                         trial_enabled: cfg.trial_enabled !== false && cfg.trial_enabled !== 'false'
                     });
                 }
