@@ -41,6 +41,7 @@ jobs:
           COOLIFY_UUID: ${{ secrets.COOLIFY_UUID_PROD }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN_PROD }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL_PROD || secrets.VITE_API_BASE_URL }}
+          VITE_API_SUB_BASE_URL: ${{ secrets.VITE_API_SUB_BASE_URL_PROD || secrets.VITE_API_SUB_BASE_URL }}
         run: |
           set -e
           : "${COOLIFY_URL:?COOLIFY_URL secret is empty}"
