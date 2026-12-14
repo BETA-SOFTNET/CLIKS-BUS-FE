@@ -917,6 +917,8 @@ const BusinessStock = () => {
                 qty: transQty,
                 reference: transferForm.reference?.trim() || `TRF-${Date.now().toString().slice(-6)}`
             });
+        } else {
+            alert('Please select both Source and Destination warehouses.');
         }
     };
 
@@ -1106,14 +1108,20 @@ const BusinessStock = () => {
         { key: 'product_name', label: 'Product Description', placeholder: 'Name' },
         { key: 'warehouse', label: 'Warehouse Location', placeholder: 'Location' },
         { key: 'current_stock', label: 'Current Stock', placeholder: 'e.g. 100' },
-        { key: 'available_stock', label: 'Available Stock', placeholder: 'e.g. 80' },
         { key: 'damaged', label: 'Damaged / Expired', placeholder: 'e.g. 5' },
         { key: 'avg_cost', label: 'Avg Cost', placeholder: 'e.g. 500' },
         { key: 'valuation', label: 'Total Valuation', placeholder: 'e.g. 50000' }
     ]} onFilterChange={setColFilters} />
                             <tbody>
-                                {filteredStocks.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((st) => {
-                                    const valuation = Math.round(st.current_stock * (st.average_cost || 0));
+                                {filteredStocks
+                                    .map(st => ({
+                                        ...st,
+                                        avg_cost: st.average_cost || 0,
+                                        valuation: Math.round(st.current_stock * (st.average_cost || 0))
+                                    }))
+                                    .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
+                                    .map((st) => {
+                                    const valuation = st.valuation;
                                     return (
                                         <tr 
                                             key={st.stock_id} 
@@ -1141,9 +1149,6 @@ const BusinessStock = () => {
                                                 )}
                                             </td>
                                             <td style={{ padding: '1.5rem 2rem', fontWeight: '750', color: '#1E293B' }}>{st.current_stock} pcs</td>
-                                            <td style={{ padding: '1.5rem 2rem', fontWeight: '800', color: st.available_stock > 0 ? '#10B981' : '#64748B' }}>
-                                                {st.available_stock} pcs {st.is_damaged_facility && <span style={{ fontSize: '0.72rem', color: '#EF4444', fontWeight: '800' }}>(0 Sellable)</span>}
-                                            </td>
                                             <td style={{ padding: '1.5rem 2rem' }}>
                                                 <span style={{ color: '#EF4444', fontWeight: '700' }}>{st.damaged_stock} Dmg</span> / <span style={{ color: '#B45309', fontWeight: '700' }}>{st.expired_stock || 0} Exp</span>
                                             </td>

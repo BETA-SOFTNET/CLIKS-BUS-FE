@@ -34,12 +34,12 @@ import {
 import '../App.css';
 import { useCurrency, useAuth } from '../context';
 
-export const BNX_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+export const BNX_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@bnxmail\.com$/i;
 
 export const validateBnxEmail = (email) => {
     if (!email || !email.trim()) return null;
     if (!BNX_EMAIL_REGEX.test(email.trim())) {
-        return "Please enter a valid official email address";
+        return "Please enter a valid BNXMail address (e.g., name@bnxmail.com)";
     }
     return null;
 };
@@ -949,7 +949,7 @@ const BusinessWarehouse = () => {
 
         const cleanEmail = (editWarehouseForm.email || '').trim().toLowerCase();
         if (cleanEmail && !BNX_EMAIL_REGEX.test(cleanEmail)) {
-            alert("Please enter a valid official email address.");
+            alert("Please enter a valid BNXMail address (e.g., name@bnxmail.com).");
             return;
         }
 
