@@ -929,7 +929,10 @@ const BusinessStock = () => {
 
     // Compute live inventory valuations
     const totalInventoryValue = stocks.reduce((sum, s) => sum + (s.current_stock * (s.average_cost || 0)), 0);
-    const lowStockAlertsCount = stocks.filter(s => s.current_stock <= s.reorder_level).length;
+    const lowStockAlertsCount = stocks.filter(s => {
+        const threshold = parseFloat(s.reorder_level ?? s.min_stock ?? s.low_stock_threshold ?? 5) || 5;
+        return (parseFloat(s.current_stock) || 0) <= threshold;
+    }).length;
     const activeInTransitTransfers = transfers.filter(t => t.status === 'In Transit' || t.status === 'Pending' || t.status === 'Dispatched');
     const totalInTransitQty = activeInTransitTransfers.reduce((sum, t) => sum + (parseFloat(t.qty) || 0), 0);
 

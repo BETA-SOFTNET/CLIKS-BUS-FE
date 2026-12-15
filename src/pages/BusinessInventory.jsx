@@ -1196,7 +1196,7 @@ const BusinessInventory = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.9rem', marginBottom: '1.25rem' }}>
                 {[
                     { label: 'Stock Valuation (Cost)', value: formatCurrency(catalogSummary?.total_inventory_value ?? totalInventoryValue), icon: TrendingUp, color: '#059669', bg: '#ECFDF5' },
-                    { label: 'Low Stock SKU Alerts', value: (catalogSummary?.low_stock_count ?? lowStockCount).toLocaleString(), icon: AlertTriangle, color: '#EF4444', bg: '#FEF2F2' },
+                    { label: 'Low Stock SKU Alerts', value: lowStockCount.toLocaleString(), icon: AlertTriangle, color: '#EF4444', bg: '#FEF2F2' },
                     { label: 'Total Catalog SKUs', value: (catalogSummary?.product_count ?? totalProductsCount ?? items.length).toLocaleString(), icon: Layers, color: '#2563EB', bg: '#EFF6FF' },
                     { label: 'Total Physical Units', value: Number(Number(catalogSummary?.total_physical_units ?? totalPhysicalUnits ?? 0).toFixed(2)).toLocaleString(), icon: Package, color: '#7C3AED', bg: '#F5F3FF' }
                 ].map((stat, idx) => (
