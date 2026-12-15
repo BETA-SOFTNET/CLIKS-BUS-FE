@@ -263,7 +263,7 @@ const BusinessSubscription = () => {
                     '10,000 Invoices & 10,000 Bills / year',
                     '10,000 Active Stock SKUs & 5,000 Customers',
                     '5 Staff (HR Database & Automated Payroll)',
-                    'Live E-Invoicing (10/day) & E-Way Bills (3/day)',
+                    'Live E-Invoicing (3,600/yr) & E-Way Bills (1,080/yr)',
                     'Full Statements (P&L + Balance Sheet) & BRS',
                     'Delivery Challan & Loyalty Points Tracking',
                     '10 GB Cloud Storage & Weekly Auto-Backup',
@@ -284,7 +284,7 @@ const BusinessSubscription = () => {
                     '25,000 Invoices & 25,000 Bills / year',
                     '50,000 Products & 15,000 Customers',
                     '25 Staff (Advanced HR & Payroll)',
-                    'Live E-Invoicing (20/day) & E-Way Bills (5/day)',
+                    'Live E-Invoicing (7,200/yr) & E-Way Bills (1,800/yr)',
                     '5 Godowns & Multi-Tier Landed Cost',
                     'API & Webhooks Access',
                     '20 GB Cloud Storage & Daily Auto-Backup',
@@ -304,7 +304,7 @@ const BusinessSubscription = () => {
                     '100,000 Invoices & 100,000 Bills / year',
                     'Unlimited Active Stock SKUs & 25,000 Customers',
                     '100 Staff (HR & Full Sync Payroll)',
-                    'Live E-Invoicing (30/day) & E-Way Bills (10/day)',
+                    'Live E-Invoicing (10,800/yr) & E-Way Bills (3,600/yr)',
                     '10 Godowns & Full White-Labeling',
                     '50 GB Cloud Storage & Daily Auto-Backup',
                     'POS 15 Counters + Customizable Kiosk Mode'
@@ -522,8 +522,8 @@ const BusinessSubscription = () => {
         { feature: 'Customers (CRM)', icon: Users, micro: '100', starter: '1,000', standard: '5,000', growth: '15,000', elite: '25,000' },
         { feature: 'Vendors / Suppliers', icon: UserCheck, micro: '50', starter: 'Basic', standard: 'Advance + Terms', growth: 'Advance', elite: 'Advance' },
         { feature: 'Staff (HR & Payroll)', icon: UserPlus, micro: '❌', starter: '2 Staff', standard: '5 Staff', growth: '25 Staff', elite: '100 Staff' },
-        { feature: 'Live E-Invoicing (IRN/QR)', icon: FileCheck, micro: '❌', starter: '5/day (150/mo)', standard: '10/day (300/mo)', growth: '20/day', elite: '30/day' },
-        { feature: 'Live E-Way Bills', icon: FileCheck, micro: '❌', starter: '2/day (60/mo)', standard: '3/day (90/mo)', growth: '5/day', elite: '10/day' },
+        { feature: 'Live E-Invoicing (IRN/QR)', icon: FileCheck, micro: '❌', starter: '❌', standard: '3,600/year', growth: '7,200/year', elite: '10,800/year' },
+        { feature: 'Live E-Way Bills', icon: FileCheck, micro: '❌', starter: '❌', standard: '1,080/year', growth: '1,800/year', elite: '3,600/year' },
         { feature: 'Accounting & Statements', icon: BookOpen, micro: 'Basic (COA)', starter: 'P&L Only', standard: 'Full Statements', growth: 'Full Statements', elite: 'Full + Branch' },
         { feature: 'GST Day Book & Reports', icon: FileCheck, micro: '❌', starter: 'Offline CSV/PDF', standard: 'GSTR-1 & 3B', growth: 'GSTR-1, 2B, 3B', elite: 'Full + JSON' },
         { feature: 'Delivery Challan', icon: FileText, micro: '❌', starter: '❌', standard: '✅', growth: '✅', elite: '✅' },
@@ -2494,16 +2494,21 @@ const BusinessSubscription = () => {
                                         {CLIKS_OPTIONAL_ADDONS.map((addon, aIdx) => (
                                             <tr key={aIdx} className={`cmp-row ${aIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}>
                                                 <td style={{ padding: '0.9rem 1.5rem', fontWeight: '800', fontSize: '0.9rem', color: '#064E3B' }}>
-                                                    {addon.name}
+                                                    {addon.name || addon.addon}
                                                 </td>
                                                 <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#1E293B' }}>
-                                                    {addon.pricingMonth}
+                                                    {addon.pricingMonth || addon.price}
                                                 </td>
                                                 <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#2563EB' }}>
-                                                    {addon.pricingYear}
+                                                    {addon.pricingYear || addon.yearlyPrice}
                                                 </td>
                                                 <td style={{ padding: '0.9rem 1.5rem', fontSize: '0.84rem', color: '#64748B', fontWeight: '500' }}>
-                                                    {addon.desc}
+                                                    <div>{addon.desc || addon.description}</div>
+                                                    {addon.minTier && (
+                                                        <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#059669', marginTop: '0.25rem' }}>
+                                                            Available from: {addon.minTier}
+                                                        </div>
+                                                    )}
                                                 </td>
                                             </tr>
                                         ))}
@@ -2513,54 +2518,6 @@ const BusinessSubscription = () => {
                         </div>
                     </div>
 
-                    {/* Section 3: Cliks vs Zoho Books Cost & Feature Advantage */}
-                    <div style={{ marginTop: '3.5rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                            <div className="cmp-header-icon-wrap" style={{ width: '36px', height: '36px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <TrendingUp size={20} />
-                            </div>
-                            <div>
-                                <h4 style={{ fontSize: '1.25rem', fontWeight: '850', margin: 0 }}>
-                                    Why Indian Businesses Choose Cliks Over Zoho Books
-                                </h4>
-                                <p style={{ fontSize: '0.84rem', color: '#64748B', margin: '0.2rem 0 0 0', fontWeight: '500' }}>
-                                    Zoho Books charges extra recurring fees for Billpay, Expense Claims, extra Branches, and Document Scans. Cliks includes native capabilities right in your plan.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="cmp-table-inner-wrap" style={{ borderRadius: '20px', overflow: 'hidden', border: '1px solid #E2E8F0' }}>
-                            <div style={{ overflowX: 'auto' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontFamily: "'Inter', sans-serif" }}>
-                                    <thead style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0' }}>
-                                        <tr>
-                                            <th style={{ width: '22%', padding: '1rem 1.5rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>Feature / Module</th>
-                                            <th style={{ width: '22%', padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#EF4444' }}>Zoho Books Extra Add-on Pricing</th>
-                                            <th style={{ width: '56%', padding: '1rem 1.5rem', fontSize: '0.84rem', fontWeight: '800', color: '#16A34A' }}>Cliks Business Native Benefit</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {ZOHO_CLIKS_COMPARISON.map((cmp, cIdx) => (
-                                            <tr key={cIdx} className={`cmp-row ${cIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}>
-                                                <td style={{ padding: '0.9rem 1.5rem', fontWeight: '800', fontSize: '0.9rem', color: '#1E293B' }}>
-                                                    {cmp.name}
-                                                </td>
-                                                <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#DC2626' }}>
-                                                    {cmp.zohoPrice}
-                                                </td>
-                                                <td style={{ padding: '0.9rem 1.5rem', fontSize: '0.85rem', color: '#064E3B', fontWeight: '600' }}>
-                                                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                                                        <Check size={16} style={{ color: '#16A34A', flexShrink: 0, marginTop: '0.15rem' }} />
-                                                        <span>{cmp.cliksBenefit}</span>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             )}
 
