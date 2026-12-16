@@ -1488,8 +1488,8 @@ const BusinessPurchases = () => {
                                         </td>
                                         <td className="align-top" style={{ width: '18%', minWidth: '170px', padding: '0.85rem 1rem', verticalAlign: 'top' }}>
                                             {Array.isArray(po.items) && po.items.length > 0 ? (
-                                                <div className="max-h-24 overflow-y-auto" style={{ maxHeight: '5.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.3rem', paddingRight: '0.25rem' }}>
-                                                    {po.items.map((item, idx) => (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                                    {po.items.slice(0, 1).map((item, idx) => (
                                                         <div key={idx} style={{ background: '#F8FAFC', padding: '0.3rem 0.5rem', borderRadius: '7px', border: '1px solid #F1F5F9', fontSize: '0.78rem' }}>
                                                             <p style={{ fontWeight: '700', color: '#334155', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.product_name || item.name || 'Product'}</p>
                                                             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: '0.7rem', marginTop: '1px' }}>
@@ -1498,6 +1498,11 @@ const BusinessPurchases = () => {
                                                             </div>
                                                         </div>
                                                     ))}
+                                                    {po.items.length > 1 && (
+                                                        <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#4F46E5', background: '#EEF2FF', padding: '0.15rem 0.45rem', borderRadius: '6px', alignSelf: 'flex-start' }}>
+                                                            +{po.items.length - 1} more item{po.items.length - 1 > 1 ? 's' : ''}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             ) : (
                                                 <span style={{ color: '#94A3B8', fontSize: '0.76rem', fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -2110,6 +2115,62 @@ const BusinessPurchases = () => {
                                                                 {bill.status === 'Completed' ? 'COMPLETED' : 'PAID'}
                                                             </span>
                                                         )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenPaymentModal(bill)}
+                                                            title="View History & Payments"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Eye size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const text = `Purchase Bill ${bill.bill_number || bill.po_number || bill.id} | Supplier: ${bill.supplier_name || 'N/A'} | Total: ${formatCurrency(finalTotal)}`;
+                                                                if (navigator.share) {
+                                                                    navigator.share({ title: 'Purchase Bill', text }).catch(() => {});
+                                                                } else if (navigator.clipboard) {
+                                                                    navigator.clipboard.writeText(text);
+                                                                    alert('Purchase bill summary copied to clipboard!');
+                                                                }
+                                                            }}
+                                                            title="Share Purchase Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#2563EB', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Share2 size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => window.print()}
+                                                            title="Print Purchase Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Printer size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenPaymentModal(bill)}
+                                                            title="Edit / Update Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#D97706', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Edit size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={async () => {
+                                                                if (!(await window.confirm(`Delete purchase bill ${bill.bill_number || bill.po_number || bill.id}?`))) return;
+                                                                try {
+                                                                    await purchasesService.deletePurchase(bill.id);
+                                                                    queryClient.invalidateQueries({ queryKey: ['purchases'] });
+                                                                } catch (err) {
+                                                                    alert(err?.response?.data?.message || err?.message || 'Failed to delete purchase bill.');
+                                                                }
+                                                            }}
+                                                            title="Delete Purchase Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #FEE2E2', background: '#FEF2F2', color: '#DC2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
                                                 );
                                             })()}
