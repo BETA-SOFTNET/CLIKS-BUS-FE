@@ -477,7 +477,7 @@ const BusinessPurchases = () => {
 
     const { data: suppliersList = [] } = useQuery({
         queryKey: ['suppliers'],
-        queryFn: () => suppliersService.getSuppliers()
+        queryFn: () => suppliersService.getSuppliers(activeBranchId)
     });
 
     const { data: networkSuppliers = [] } = useQuery({
@@ -1853,6 +1853,62 @@ const BusinessPurchases = () => {
                                                         </button>
                                                     );
                                                 })()}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenPaymentModal(po)}
+                                                    title="View History & Payments"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Eye size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const text = `Purchase Order ${po.po_number || po.bill_number || po.id} | Supplier: ${po.supplier_name || 'N/A'} | Total: ${formatCurrency(po.grand_total || 0)}`;
+                                                        if (navigator.share) {
+                                                            navigator.share({ title: 'Purchase Order', text }).catch(() => {});
+                                                        } else if (navigator.clipboard) {
+                                                            navigator.clipboard.writeText(text);
+                                                            alert('Purchase order summary copied to clipboard!');
+                                                        }
+                                                    }}
+                                                    title="Share Purchase Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#2563EB', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Share2 size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => window.print()}
+                                                    title="Print Purchase Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Printer size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenPaymentModal(po)}
+                                                    title="Edit / Update Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#D97706', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Edit size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        if (!(await window.confirm(`Delete purchase order ${po.po_number || po.bill_number || po.id}?`))) return;
+                                                        try {
+                                                            await purchasesService.deletePurchase(po.id);
+                                                            queryClient.invalidateQueries({ queryKey: ['purchases'] });
+                                                        } catch (err) {
+                                                            alert(err?.response?.data?.message || err?.message || 'Failed to delete purchase order.');
+                                                        }
+                                                    }}
+                                                    title="Delete Purchase Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #FEE2E2', background: '#FEF2F2', color: '#DC2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
