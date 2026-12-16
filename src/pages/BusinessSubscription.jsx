@@ -90,6 +90,11 @@ const BusinessSubscription = () => {
     }, []);
 
     const handleStartTrial = async () => {
+        if (!user) {
+            localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'trial' }));
+            window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
+            return;
+        }
         try {
             setTrialStarting(true);
             await startTrial();
@@ -143,6 +148,11 @@ const BusinessSubscription = () => {
     };
 
     const handleUpgrade = async (tier) => {
+        if (!user) {
+            localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'upgrade', tierId: tier?.id || tier?.name, billingCycle }));
+            window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
+            return;
+        }
         if (tier.name === selectedTier) return;
 
         // Institutional ICAI Verification Guard for FIN-PRO Suite
