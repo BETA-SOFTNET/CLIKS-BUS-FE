@@ -81,6 +81,7 @@ const BusinessInventory = () => {
     const [adjustType, setAdjustType] = useState('in'); // 'in' or 'out'
     const [adjustAmount, setAdjustAmount] = useState(1);
     const [selectedItem, setSelectedItem] = useState(null);
+    const [selectedProductIds, setSelectedProductIds] = useState([]);
     const [editingItem, setEditingItem] = useState(null);
     const [activeTab, setActiveTab] = useState('list'); // 'list', 'movement', 'reports'
     const [filterCategory, setFilterCategory] = useState('All');
@@ -1015,7 +1016,7 @@ const BusinessInventory = () => {
         const isDamaged = adjustType === 'damaged';
         const isExpired = adjustType === 'expired';
 
-        let updatedQty = selectedItem.quantity;
+        let updatedQty = parseFloat(selectedItem.quantity ?? selectedItem.stock_quantity ?? 0) || 0;
         let updatedDamaged = parseFloat(selectedItem.damaged_stock) || 0;
         let updatedExpired = parseFloat(selectedItem.expired_stock) || 0;
 
@@ -1195,7 +1196,7 @@ const BusinessInventory = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.9rem', marginBottom: '1.25rem' }}>
                 {[
                     { label: 'Stock Valuation (Cost)', value: formatCurrency(catalogSummary?.total_inventory_value ?? totalInventoryValue), icon: TrendingUp, color: '#059669', bg: '#ECFDF5' },
-                    { label: 'Low Stock SKU Alerts', value: (catalogSummary?.low_stock_count ?? lowStockCount).toLocaleString(), icon: AlertTriangle, color: '#EF4444', bg: '#FEF2F2' },
+                    { label: 'Low Stock SKU Alerts', value: lowStockCount.toLocaleString(), icon: AlertTriangle, color: '#EF4444', bg: '#FEF2F2' },
                     { label: 'Total Catalog SKUs', value: (catalogSummary?.product_count ?? totalProductsCount ?? items.length).toLocaleString(), icon: Layers, color: '#2563EB', bg: '#EFF6FF' },
                     { label: 'Total Physical Units', value: Number(Number(catalogSummary?.total_physical_units ?? totalPhysicalUnits ?? 0).toFixed(2)).toLocaleString(), icon: Package, color: '#7C3AED', bg: '#F5F3FF' }
                 ].map((stat, idx) => (
@@ -1258,6 +1259,36 @@ const BusinessInventory = () => {
                     </div>
 
                     <div style={{ overflowX: 'auto' }}>
+                        {selectedProductIds.length > 0 && (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 1rem', background: '#FEF2F2', borderBottom: '1px solid #FECACA' }}>
+                                <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#991B1B' }}>
+                                    {selectedProductIds.length} product(s) selected
+                                </span>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedProductIds([])}
+                                        style={{ padding: '0.35rem 0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', fontSize: '0.78rem', fontWeight: '700', cursor: 'pointer' }}
+                                    >
+                                        Clear
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            if (!(await window.confirm(`Delete ${selectedProductIds.length} selected product(s)?`))) return;
+                                            await Promise.allSettled(selectedProductIds.map(id => productsService.deleteProduct(id)));
+                                            setSelectedProductIds([]);
+                                            queryClient.invalidateQueries({ queryKey: ['products'] });
+                                            queryClient.invalidateQueries({ queryKey: ['stocks'] });
+                                            queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
+                                        }}
+                                        style={{ padding: '0.35rem 0.85rem', borderRadius: '8px', border: 'none', background: '#DC2626', color: 'white', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer' }}
+                                    >
+                                        Delete Selected ({selectedProductIds.length})
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                         <table className="table-fixed" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left' }}>
                             <FilterableTableHead columns={[
                                 { key: 'product_name', label: 'Product Details', placeholder: 'Product name', style: { width: '23%', minWidth: '180px' } },
@@ -1265,14 +1296,35 @@ const BusinessInventory = () => {
                                 { key: 'stock', label: 'Stock Level', placeholder: 'e.g. 50', style: { width: '14%', minWidth: '115px' } },
                                 { key: 'price', label: 'Price', placeholder: 'e.g. 500', style: { width: '13%', minWidth: '110px' } },
                                 { key: 'hsn', label: 'GST & HSN', placeholder: 'HSN code', style: { width: '11%', minWidth: '95px' } },
-                                { key: 'status', label: 'Status', placeholder: 'e.g. Active', style: { width: '15%', minWidth: '115px' } },
+                                { key: 'status', label: 'Status', noFilter: true, style: { width: '15%', minWidth: '115px' } },
                                 { key: '_actions', label: 'Stock Actions', noFilter: true, align: 'right', style: { width: '11%', minWidth: '100px' } }
                             ]} onFilterChange={setColFilters} />
                             <tbody>
-                                {filteredItems.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((row) => (
+                                {filteredItems
+                                    .map(row => ({
+                                        ...row,
+                                        product_name: `${row.name || row.product_name || ''} ${row.sku || ''} ${row.barcode || ''}`,
+                                        stock: row.stock_quantity ?? row.quantity ?? 0,
+                                        price: row.selling_price ?? row.price ?? 0,
+                                        hsn: `${row.gst_rate ?? 0}% ${row.hsn_code || ''}`
+                                    }))
+                                    .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
+                                    .map((row) => (
                                     <tr key={row.id} style={{ borderBottom: '1px solid #F8FAFC', transition: 'background-color 0.15s' }}>
                                         <td style={{ width: '23%', padding: '0.85rem 0.9rem', verticalAlign: 'middle', overflow: 'hidden' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedProductIds.includes(row.id)}
+                                                    onChange={(e) => {
+                                                        if (e.target.checked) {
+                                                            setSelectedProductIds(prev => [...prev, row.id]);
+                                                        } else {
+                                                            setSelectedProductIds(prev => prev.filter(id => id !== row.id));
+                                                        }
+                                                    }}
+                                                    style={{ width: '15px', height: '15px', cursor: 'pointer', flexShrink: 0, accentColor: '#1B6B3A' }}
+                                                />
                                                 <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: row.product_type === 'service' ? '#EFF6FF' : '#F0FDF4', display: 'flex', alignItems: 'center', justifyContent: 'center', color: row.product_type === 'service' ? '#1D4ED8' : '#047857', flexShrink: 0 }}>
                                                     {row.product_type === 'service' ? <Zap size={18} /> : <Package size={18} />}
                                                 </div>

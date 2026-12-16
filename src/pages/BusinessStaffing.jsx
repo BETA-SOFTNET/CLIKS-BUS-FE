@@ -2274,7 +2274,17 @@ const BusinessStaffing = () => {
                                     { key: '_actions', label: 'Action', noFilter: true }
                                 ]} onFilterChange={setColFilters} />
                                 <tbody>
-                                    {filteredEmployees.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((emp) => (
+                                    {filteredEmployees
+                                        .map(emp => ({
+                                            ...emp,
+                                            employee_id: `${emp.employee_code || ''} ${emp.employee_id || ''}`.trim(),
+                                            contact: `${emp.phone || ''} ${emp.email || ''}`.trim(),
+                                            emergency: `${emp.emergency_contact_name || ''} ${emp.emergency_contact_phone || ''}`.trim(),
+                                            personal: `${emp.dob || ''} ${emp.gender || ''} ${emp.blood_group || ''}`.trim(),
+                                            location: `${emp.address || ''} ${emp.city || ''} ${emp.state || ''} ${emp.pincode || ''}`.trim()
+                                        }))
+                                        .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
+                                        .map((emp) => (
                                         <tr 
                                             key={emp.employee_id} 
                                             style={{ borderBottom: '1px solid #F8FAFC', cursor: 'pointer', transition: 'background-color 0.2s' }}
@@ -3203,14 +3213,25 @@ const BusinessStaffing = () => {
                                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                                                         <span>{cl.receipt || (!cl.proof_file_path && 'No documents attached')}</span>
                                                         {cl.proof_file_path && (
-                                                            <a 
-                                                                href={getFileUrl(cl.proof_file_path)} 
-                                                                target="_blank" 
-                                                                rel="noopener noreferrer" 
-                                                                style={{ color: '#10B981', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    const url = getFileUrl(cl.proof_file_path);
+                                                                    if (!url) return;
+                                                                    if (url.startsWith('data:')) {
+                                                                        const win = window.open();
+                                                                        if (win) {
+                                                                            win.document.write(`<iframe src="${url}" style="width:100%;height:100%;border:0;"></iframe>`);
+                                                                        }
+                                                                    } else {
+                                                                        window.open(url, '_blank', 'noopener,noreferrer');
+                                                                    }
+                                                                }}
+                                                                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#10B981', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                                                             >
                                                                 📎 View Document
-                                                            </a>
+                                                            </button>
                                                         )}
                                                     </div>
                                                 </td>

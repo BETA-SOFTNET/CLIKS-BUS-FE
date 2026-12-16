@@ -34,12 +34,12 @@ import {
 import '../App.css';
 import { useCurrency, useAuth } from '../context';
 
-export const BNX_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+export const BNX_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@bnxmail\.com$/i;
 
 export const validateBnxEmail = (email) => {
     if (!email || !email.trim()) return null;
     if (!BNX_EMAIL_REGEX.test(email.trim())) {
-        return "Please enter a valid official email address";
+        return "Please enter a valid BNXMail address (e.g., name@bnxmail.com)";
     }
     return null;
 };
@@ -211,8 +211,13 @@ const BusinessWarehouse = () => {
             await queryClient.refetchQueries({ queryKey: ['warehouses'] });
         },
         onError: (err) => {
+            if (err?.response?.status === 404) {
+                queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+                return;
+            }
             console.error('[Warehouse Delete Error]', err);
-            alert('Action failed. Some active stock entries or transaction logs may still exist for this facility.');
+            const msg = err?.response?.data?.message || err?.message || 'Action failed. Some active stock entries or transaction logs may still exist for this facility.';
+            alert(msg);
             // Reset optimistic state to restore UI if API failed
             setLocallyDeletedIds(prev => prev.filter(id => id !== String(confirmingDeleteId)));
             queryClient.invalidateQueries({ queryKey: ['warehouses'] });
@@ -949,7 +954,7 @@ const BusinessWarehouse = () => {
 
         const cleanEmail = (editWarehouseForm.email || '').trim().toLowerCase();
         if (cleanEmail && !BNX_EMAIL_REGEX.test(cleanEmail)) {
-            alert("Please enter a valid official email address.");
+            alert("Please enter a valid BNXMail address (e.g., name@bnxmail.com).");
             return;
         }
 
@@ -992,7 +997,21 @@ const BusinessWarehouse = () => {
             zone: data.zone,
             storage_zone: data.zone
         }),
-        onSuccess: async () => {
+        onSuccess: async (_res, variables) => {
+            const matchedProd = inwardProductsList.find(p => String(p.id) === String(variables.stock_id));
+            const newInwardEntry = {
+                id: Date.now(),
+                purchase_id: variables.purchase_bill_ref || 'DIRECT',
+                product_name: matchedProd?.name || `Product #${variables.stock_id}`,
+                received_quantity: variables.quantity,
+                received_by: variables.received_by || variables.staff_name || user?.name || 'Authorized Staff',
+                warehouse_name: variables.warehouse_name || 'Main Godown',
+                created_at: new Date().toISOString()
+            };
+            queryClient.setQueryData(['warehouseReports'], (old) => {
+                if (!old) return { inwards: [newInwardEntry] };
+                return { ...old, inwards: [newInwardEntry, ...(old.inwards || [])] };
+            });
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['stocks'] }),
                 queryClient.invalidateQueries({ queryKey: ['warehouseReports'] }),
@@ -1035,7 +1054,21 @@ const BusinessWarehouse = () => {
 
     const createTransferMutation = useMutation({
         mutationFn: (data) => apiClient.post(`/warehouses/${data.from_warehouse_id}/transfers`, data),
-        onSuccess: async () => {
+        onSuccess: async (_res, variables) => {
+            const matchedProd = inwardProductsList.find(p => String(p.id) === String(variables.stock_id));
+            const newInwardEntry = {
+                id: Date.now(),
+                purchase_id: variables.purchase_bill_ref || 'DIRECT',
+                product_name: matchedProd?.name || `Product #${variables.stock_id}`,
+                received_quantity: variables.quantity,
+                received_by: variables.received_by || variables.staff_name || user?.name || 'Authorized Staff',
+                warehouse_name: variables.warehouse_name || 'Main Godown',
+                created_at: new Date().toISOString()
+            };
+            queryClient.setQueryData(['warehouseReports'], (old) => {
+                if (!old) return { inwards: [newInwardEntry] };
+                return { ...old, inwards: [newInwardEntry, ...(old.inwards || [])] };
+            });
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['warehouseReports'] }),
                 queryClient.invalidateQueries({ queryKey: ['stocks'] }),
@@ -1080,7 +1113,21 @@ const BusinessWarehouse = () => {
             bin_number: data.bin_number,
             zone: data.zone
         }),
-        onSuccess: async () => {
+        onSuccess: async (_res, variables) => {
+            const matchedProd = inwardProductsList.find(p => String(p.id) === String(variables.stock_id));
+            const newInwardEntry = {
+                id: Date.now(),
+                purchase_id: variables.purchase_bill_ref || 'DIRECT',
+                product_name: matchedProd?.name || `Product #${variables.stock_id}`,
+                received_quantity: variables.quantity,
+                received_by: variables.received_by || variables.staff_name || user?.name || 'Authorized Staff',
+                warehouse_name: variables.warehouse_name || 'Main Godown',
+                created_at: new Date().toISOString()
+            };
+            queryClient.setQueryData(['warehouseReports'], (old) => {
+                if (!old) return { inwards: [newInwardEntry] };
+                return { ...old, inwards: [newInwardEntry, ...(old.inwards || [])] };
+            });
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ['warehouseReports'] }),
                 queryClient.invalidateQueries({ queryKey: ['stocks'] }),
@@ -1326,8 +1373,12 @@ const BusinessWarehouse = () => {
                                     {confirmingDeleteId === wh.id ? (
                                         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                                             <button
-                                                onClick={(e) => {
+                                                onClick={async (e) => {
                                                     e.stopPropagation();
+                                                    if (!(await window.confirm(`Delete godown "${wh.name}"?`))) {
+                                                        setConfirmingDeleteId(null);
+                                                        return;
+                                                    }
                                                     if (activeConfig.passcode) {
                                                         const pin = prompt("Enter Security Passcode to authorize deletion:");
                                                         if (pin !== "1234") {
