@@ -4,6 +4,7 @@ import FilterableTableHead from '../components/FilterableTableHead';
 import ReceiveGoodsModal from '../components/modals/ReceiveGoodsModal';
 import NewProductModal from '../components/modals/NewProductModal';
 import { 
+    Eye,
     ShoppingCart, 
     Plus, 
     Search, 
@@ -2610,8 +2611,8 @@ const BusinessPurchases = () => {
 
             {/* Creation Document Modal */}
             {isCreateModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)', padding: '2rem' }}>
-                    <div style={{ background: 'white', width: '100%', maxWidth: '850px', borderRadius: '20px', padding: '1.75rem 2rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0', maxHeight: '90vh', overflowY: 'auto' }}>
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, backdropFilter: 'blur(8px)', padding: '2rem' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '850px', borderRadius: '20px', padding: '1.75rem 2rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0', maxHeight: '88vh', overflowY: 'auto' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
                             <div>
                                 <h2 style={{ fontSize: '1.5rem', fontWeight: '850', color: createDocType === 'REQUISITION' ? '#4F46E5' : '#064E3B' }}>
