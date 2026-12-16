@@ -5,6 +5,9 @@ import ReceiveGoodsModal from '../components/modals/ReceiveGoodsModal';
 import NewProductModal from '../components/modals/NewProductModal';
 import { 
     Eye,
+    Share2,
+    Printer,
+    Edit,
     ShoppingCart, 
     Plus, 
     Search, 
