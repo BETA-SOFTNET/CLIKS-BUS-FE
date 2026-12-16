@@ -679,17 +679,7 @@ const BusinessPurchases = () => {
             // 2. Completely reset form details and generate fresh unique PO reference
             resetPurchaseForm(createDocType);
 
-            // 3. Automated WhatsApp PO app install invite for unregistered supplier
-            if (inv && inv.whatsapp_url) {
-                const sendWa = window.confirm(
-                    `Purchase Order created successfully!\n\nThis supplier is not yet registered on the Cliks Business App.\n\nWould you like to send an automated WhatsApp message now to ${inv.phone || 'their mobile number'} with the download link to install the Cliks Business App and receive this PO?`
-                );
-                if (sendWa) {
-                    window.open(inv.whatsapp_url, '_blank');
-                }
-            }
-
-            // 4. Show non-blocking success toast
+            // 3. Show non-blocking success toast
             const docLabel = createDocType === 'PO' ? 'Purchase Order' : (createDocType === 'BILL' ? 'Purchase Bill' : 'Purchase Document');
             setToastMessage(`${docLabel} registered successfully!`);
             setTimeout(() => setToastMessage(''), 4000);
