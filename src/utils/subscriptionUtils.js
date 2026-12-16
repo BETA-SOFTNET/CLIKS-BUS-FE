@@ -530,7 +530,7 @@ export const getTrialDaysFromToken = () => {
         const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
         const payload = JSON.parse(atob(base64));
         if (payload?.is_primary === true || payload?.isPrimary === true) return 14;
-        if (payload?.is_primary === false || payload?.isPrimary === false) return 3;
+        if (payload?.is_primary === false || payload?.isPrimary === false) return 4;
     } catch (e) {}
     return 14;
 };
