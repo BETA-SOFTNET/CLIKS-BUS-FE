@@ -1254,7 +1254,7 @@ const BusinessPurchases = () => {
                     </button>
                     <button 
                         onClick={() => {
-                            if (purchases.length >= billLimit) {
+                            if (billLimit && billLimit !== Infinity && purchases.length >= billLimit) {
                                 alert(`Purchase bills limit reached (${billLimit.toLocaleString()} Bills on ${activePlan}). Please upgrade your subscription plan to record more bills.`);
                                 navigate('/subscription');
                                 return;
