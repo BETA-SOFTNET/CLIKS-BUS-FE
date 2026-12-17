@@ -91,8 +91,8 @@ const BusinessSubscription = () => {
 
     const handleStartTrial = async () => {
         if (!user) {
-            localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'trial' }));
-            window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
+            const redirectUri = `${window.location.origin}/subscription?plan=trial`;
+            window.location.href = `https://www.b2auth.com?client_id=cliks-business&redirect_uri=${encodeURIComponent(redirectUri)}`;
             return;
         }
         try {
@@ -105,6 +105,25 @@ const BusinessSubscription = () => {
             setTrialStarting(false);
         }
     };
+
+    useEffect(() => {
+        if (!user) return;
+        const params = new URLSearchParams(window.location.search);
+        const planParam = params.get('plan');
+        if (!planParam) return;
+        params.delete('plan');
+        const cleanSearch = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}`);
+        if (planParam === 'trial') {
+            handleStartTrial();
+        } else {
+            const allTiers = [...(tiers || []), ...(caTiers || [])];
+            const matched = allTiers.find(t => t.id === planParam || t.name === planParam);
+            if (matched) {
+                handleUpgrade(matched);
+            }
+        }
+    }, [user]);
 
     // Zoho Books-style Matrix States
     const [featureSearch, setFeatureSearch] = useState('');
@@ -149,8 +168,8 @@ const BusinessSubscription = () => {
 
     const handleUpgrade = async (tier) => {
         if (!user) {
-            localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'upgrade', tierId: tier?.id || tier?.name, billingCycle }));
-            window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
+            const redirectUri = `${window.location.origin}/subscription?plan=${encodeURIComponent(tier?.id || tier?.name || '')}`;
+            window.location.href = `https://www.b2auth.com?client_id=cliks-business&redirect_uri=${encodeURIComponent(redirectUri)}`;
             return;
         }
         if (tier.name === selectedTier) return;

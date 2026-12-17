@@ -10,6 +10,7 @@ import PaymentsLayout from './layouts/PaymentsLayout';
 import SocialLayout from './layouts/SocialLayout';
 import { FeatureGate } from './components/common/FeatureGate';
 import Landing from './pages/Landing';
+import PrivacyPolicy from './pages/PrivacyPolicy';
 
 // Standard Imports for critical pathways to prevent chunk load failures
 import Profile from './pages/Profile';
@@ -466,6 +467,7 @@ function AppContent() {
         {/* Public Pass Verification Gate */}
         <Route path="/verify-pass" element={<VerifyPass />} />
         <Route path="/public/invoice/:id" element={<PublicInvoiceDetails />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/subscription" element={
           <Suspense fallback={<PageLoader />}>
             <BusinessSubscription />
