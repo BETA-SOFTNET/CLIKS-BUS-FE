@@ -149,7 +149,7 @@ const BusinessSubscription = () => {
 
     const handleUpgrade = async (tier) => {
         if (!user) {
-            localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'upgrade', tierId: tier?.id || tier?.name, billingCycle }));
+            localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'upgrade', tierId: tier?.id || tier?.name }));
             window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
             return;
         }
