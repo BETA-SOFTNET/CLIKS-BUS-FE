@@ -782,7 +782,7 @@ export const AuthProvider = ({ children }) => {
     }, [user?.id, token]);
 
     const changePlan = async (newPlanName, targetCategory = null) => {
-        const duration = getPlanDuration(newPlanName);
+        const baseDuration = getPlanDuration(newPlanName);
 
         // Detect category if not provided
         let cat = targetCategory;
@@ -797,6 +797,15 @@ export const AuthProvider = ({ children }) => {
                 cat = 'business';
             }
         }
+
+        // Preserve remaining trial days when upgrading from a Trial to a paid subscription
+        const currentSub = user?.active_subscriptions?.[cat];
+        const currentPlanName = String(currentSub?.plan || user?.tier || '').toLowerCase();
+        const isCurrentlyTrial = currentPlanName.includes('trial');
+        const remainingTrialDays = isCurrentlyTrial
+            ? Math.max(0, calculateDaysRemaining(currentSub?.expires_at || user?.plan_expires_at) || 0)
+            : 0;
+        const duration = baseDuration > 0 ? baseDuration + remainingTrialDays : baseDuration;
 
         const now = new Date();
         const expiryDate = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000).toISOString();
