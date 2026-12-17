@@ -11,6 +11,7 @@ import SocialLayout from './layouts/SocialLayout';
 import { FeatureGate } from './components/common/FeatureGate';
 import Landing from './pages/Landing';
 import PrivacyPolicy from './pages/PrivacyPolicy';
+import TermsAndConditions from './pages/TermsAndConditions';
 
 // Standard Imports for critical pathways to prevent chunk load failures
 import Profile from './pages/Profile';
@@ -468,6 +469,8 @@ function AppContent() {
         <Route path="/verify-pass" element={<VerifyPass />} />
         <Route path="/public/invoice/:id" element={<PublicInvoiceDetails />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+        <Route path="/terms" element={<TermsAndConditions />} />
         <Route path="/subscription" element={
           <Suspense fallback={<PageLoader />}>
             <BusinessSubscription />
