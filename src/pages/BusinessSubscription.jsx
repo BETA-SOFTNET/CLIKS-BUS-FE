@@ -92,7 +92,7 @@ const BusinessSubscription = () => {
     const handleStartTrial = async () => {
         if (!user) {
             localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'trial' }));
-            window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
+            window.location.href = `https://www.b2auth.com?client_id=cliks-business&redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
             return;
         }
         try {
@@ -150,7 +150,7 @@ const BusinessSubscription = () => {
     const handleUpgrade = async (tier) => {
         if (!user) {
             localStorage.setItem('pending_subscription_action', JSON.stringify({ action: 'upgrade', tierId: tier?.id || tier?.name }));
-            window.location.href = `https://www.b2auth.com?redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
+            window.location.href = `https://www.b2auth.com?client_id=cliks-business&redirect_uri=${encodeURIComponent(window.location.origin + '/subscription')}`;
             return;
         }
         if (tier.name === selectedTier) return;
