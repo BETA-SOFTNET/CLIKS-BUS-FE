@@ -1184,6 +1184,14 @@ const BusinessWarehouse = () => {
                             <Sliders size={16} /> {isActivatingGodown ? 'Activating Godowns...' : 'Enable Godown Links'}
                         </button>
                     </div>
+                    {dbWarehouses.length < warehouseLimit && (
+                        <button
+                            onClick={() => setIsCreateModalOpen(true)}
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}
+                        >
+                            <Plus size={15} /> Register Warehouse
+                        </button>
+                    )}
                 </div>
             </div>
         );
@@ -1214,19 +1222,14 @@ const BusinessWarehouse = () => {
                     >
                         <Truck size={15} /> Goods Inward Receiving
                     </button>
-                    <button
-                        onClick={() => {
-                            if (dbWarehouses.length >= warehouseLimit) {
-                                alert(`Warehouse / Godown facility limit reached (${warehouseLimit} Godowns on ${activePlan}). Please upgrade to Elite Suite (10 Godowns) to register more facilities.`);
-                                navigate('/subscription');
-                                return;
-                            }
-                            setIsCreateModalOpen(true);
-                        }}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}
-                    >
-                        <Plus size={15} /> Register Warehouse
-                    </button>
+                    {dbWarehouses.length < warehouseLimit && (
+                        <button
+                            onClick={() => setIsCreateModalOpen(true)}
+                            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}
+                        >
+                            <Plus size={15} /> Register Warehouse
+                        </button>
+                    )}
                 </div>
             </div>
 

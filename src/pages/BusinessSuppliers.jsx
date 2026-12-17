@@ -116,6 +116,7 @@ const BusinessSuppliers = () => {
     // Automated Payment Reminders Scheduling Modal states
     const [isReminderModalOpen, setIsReminderModalOpen] = useState(false);
     const [reminderSupplier, setReminderSupplier] = useState(null);
+    const [isAutoTriggering, setIsAutoTriggering] = useState(false);
     const [reminderForm, setReminderForm] = useState({
         channel: 'Both',
         frequency: 'Weekly',

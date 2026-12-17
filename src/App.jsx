@@ -369,7 +369,6 @@ function AuthenticatedApp() {
                   } 
                 />
                 <Route path="/customization" element={<BusinessCustomization />} />
-                <Route path="/subscription" element={<BusinessSubscription />} />
                 <Route path="/social/meetup" element={<Navigate to="/social/betaclub" replace />} />
                 <Route
                     path="/social/betaclub"
@@ -467,6 +466,11 @@ function AppContent() {
         {/* Public Pass Verification Gate */}
         <Route path="/verify-pass" element={<VerifyPass />} />
         <Route path="/public/invoice/:id" element={<PublicInvoiceDetails />} />
+        <Route path="/subscription" element={
+          <Suspense fallback={<PageLoader />}>
+            <BusinessSubscription />
+          </Suspense>
+        } />
         
         {/* Referral Onboarding & Registration */}
         <Route path="/join" element={<Join />} />

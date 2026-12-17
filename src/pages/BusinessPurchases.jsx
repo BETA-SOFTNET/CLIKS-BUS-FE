@@ -4,6 +4,10 @@ import FilterableTableHead from '../components/FilterableTableHead';
 import ReceiveGoodsModal from '../components/modals/ReceiveGoodsModal';
 import NewProductModal from '../components/modals/NewProductModal';
 import { 
+    Eye,
+    Share2,
+    Printer,
+    Edit,
     ShoppingCart, 
     Plus, 
     Search, 
@@ -477,7 +481,7 @@ const BusinessPurchases = () => {
 
     const { data: suppliersList = [] } = useQuery({
         queryKey: ['suppliers'],
-        queryFn: () => suppliersService.getSuppliers()
+        queryFn: () => suppliersService.getSuppliers(activeBranchId)
     });
 
     const { data: networkSuppliers = [] } = useQuery({
@@ -675,17 +679,7 @@ const BusinessPurchases = () => {
             // 2. Completely reset form details and generate fresh unique PO reference
             resetPurchaseForm(createDocType);
 
-            // 3. Automated WhatsApp PO app install invite for unregistered supplier
-            if (inv && inv.whatsapp_url) {
-                const sendWa = window.confirm(
-                    `Purchase Order created successfully!\n\nThis supplier is not yet registered on the Cliks Business App.\n\nWould you like to send an automated WhatsApp message now to ${inv.phone || 'their mobile number'} with the download link to install the Cliks Business App and receive this PO?`
-                );
-                if (sendWa) {
-                    window.open(inv.whatsapp_url, '_blank');
-                }
-            }
-
-            // 4. Show non-blocking success toast
+            // 3. Show non-blocking success toast
             const docLabel = createDocType === 'PO' ? 'Purchase Order' : (createDocType === 'BILL' ? 'Purchase Bill' : 'Purchase Document');
             setToastMessage(`${docLabel} registered successfully!`);
             setTimeout(() => setToastMessage(''), 4000);
@@ -1250,7 +1244,7 @@ const BusinessPurchases = () => {
                     </button>
                     <button 
                         onClick={() => {
-                            if (purchases.length >= billLimit) {
+                            if (billLimit && billLimit !== Infinity && purchases.length >= billLimit) {
                                 alert(`Purchase bills limit reached (${billLimit.toLocaleString()} Bills on ${activePlan}). Please upgrade your subscription plan to record more bills.`);
                                 navigate('/subscription');
                                 return;
@@ -1488,8 +1482,8 @@ const BusinessPurchases = () => {
                                         </td>
                                         <td className="align-top" style={{ width: '18%', minWidth: '170px', padding: '0.85rem 1rem', verticalAlign: 'top' }}>
                                             {Array.isArray(po.items) && po.items.length > 0 ? (
-                                                <div className="max-h-24 overflow-y-auto" style={{ maxHeight: '5.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.3rem', paddingRight: '0.25rem' }}>
-                                                    {po.items.map((item, idx) => (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                                                    {po.items.slice(0, 1).map((item, idx) => (
                                                         <div key={idx} style={{ background: '#F8FAFC', padding: '0.3rem 0.5rem', borderRadius: '7px', border: '1px solid #F1F5F9', fontSize: '0.78rem' }}>
                                                             <p style={{ fontWeight: '700', color: '#334155', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.product_name || item.name || 'Product'}</p>
                                                             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: '0.7rem', marginTop: '1px' }}>
@@ -1498,6 +1492,11 @@ const BusinessPurchases = () => {
                                                             </div>
                                                         </div>
                                                     ))}
+                                                    {po.items.length > 1 && (
+                                                        <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#4F46E5', background: '#EEF2FF', padding: '0.15rem 0.45rem', borderRadius: '6px', alignSelf: 'flex-start' }}>
+                                                            +{po.items.length - 1} more item{po.items.length - 1 > 1 ? 's' : ''}
+                                                        </span>
+                                                    )}
                                                 </div>
                                             ) : (
                                                 <span style={{ color: '#94A3B8', fontSize: '0.76rem', fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -1848,6 +1847,62 @@ const BusinessPurchases = () => {
                                                         </button>
                                                     );
                                                 })()}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenPaymentModal(po)}
+                                                    title="View History & Payments"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Eye size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const text = `Purchase Order ${po.po_number || po.bill_number || po.id} | Supplier: ${po.supplier_name || 'N/A'} | Total: ${formatCurrency(po.grand_total || 0)}`;
+                                                        if (navigator.share) {
+                                                            navigator.share({ title: 'Purchase Order', text }).catch(() => {});
+                                                        } else if (navigator.clipboard) {
+                                                            navigator.clipboard.writeText(text);
+                                                            alert('Purchase order summary copied to clipboard!');
+                                                        }
+                                                    }}
+                                                    title="Share Purchase Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#2563EB', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Share2 size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => window.print()}
+                                                    title="Print Purchase Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Printer size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenPaymentModal(po)}
+                                                    title="Edit / Update Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#D97706', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Edit size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={async () => {
+                                                        if (!(await window.confirm(`Delete purchase order ${po.po_number || po.bill_number || po.id}?`))) return;
+                                                        try {
+                                                            await purchasesService.deletePurchase(po.id);
+                                                            queryClient.invalidateQueries({ queryKey: ['purchases'] });
+                                                        } catch (err) {
+                                                            alert(err?.response?.data?.message || err?.message || 'Failed to delete purchase order.');
+                                                        }
+                                                    }}
+                                                    title="Delete Purchase Order"
+                                                    style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #FEE2E2', background: '#FEF2F2', color: '#DC2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -2110,6 +2165,62 @@ const BusinessPurchases = () => {
                                                                 {bill.status === 'Completed' ? 'COMPLETED' : 'PAID'}
                                                             </span>
                                                         )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenPaymentModal(bill)}
+                                                            title="View History & Payments"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Eye size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const text = `Purchase Bill ${bill.bill_number || bill.po_number || bill.id} | Supplier: ${bill.supplier_name || 'N/A'} | Total: ${formatCurrency(finalTotal)}`;
+                                                                if (navigator.share) {
+                                                                    navigator.share({ title: 'Purchase Bill', text }).catch(() => {});
+                                                                } else if (navigator.clipboard) {
+                                                                    navigator.clipboard.writeText(text);
+                                                                    alert('Purchase bill summary copied to clipboard!');
+                                                                }
+                                                            }}
+                                                            title="Share Purchase Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#2563EB', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Share2 size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => window.print()}
+                                                            title="Print Purchase Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Printer size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenPaymentModal(bill)}
+                                                            title="Edit / Update Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#D97706', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Edit size={14} />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={async () => {
+                                                                if (!(await window.confirm(`Delete purchase bill ${bill.bill_number || bill.po_number || bill.id}?`))) return;
+                                                                try {
+                                                                    await purchasesService.deletePurchase(bill.id);
+                                                                    queryClient.invalidateQueries({ queryKey: ['purchases'] });
+                                                                } catch (err) {
+                                                                    alert(err?.response?.data?.message || err?.message || 'Failed to delete purchase bill.');
+                                                                }
+                                                            }}
+                                                            title="Delete Purchase Bill"
+                                                            style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #FEE2E2', background: '#FEF2F2', color: '#DC2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
                                                 );
                                             })()}
@@ -2493,8 +2604,8 @@ const BusinessPurchases = () => {
 
             {/* Creation Document Modal */}
             {isCreateModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)', padding: '2rem' }}>
-                    <div style={{ background: 'white', width: '100%', maxWidth: '850px', borderRadius: '20px', padding: '1.75rem 2rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0', maxHeight: '90vh', overflowY: 'auto' }}>
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, backdropFilter: 'blur(8px)', padding: '2rem' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '850px', borderRadius: '20px', padding: '1.75rem 2rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0', maxHeight: '88vh', overflowY: 'auto' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
                             <div>
                                 <h2 style={{ fontSize: '1.5rem', fontWeight: '850', color: createDocType === 'REQUISITION' ? '#4F46E5' : '#064E3B' }}>
