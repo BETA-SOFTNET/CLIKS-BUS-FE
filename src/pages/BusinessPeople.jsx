@@ -1683,23 +1683,6 @@ const BusinessPeople = () => {
                         </button>
                     )}
 
-                    {activeTab === 'contacts' && (
-                        <select 
-                            value={relationshipFilter} 
-                            onChange={(e) => setRelationshipFilter(e.target.value)}
-                            style={{ padding: '0.5rem 0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.82rem', fontWeight: '750', color: '#064E3B', outline: 'none', cursor: 'pointer' }}
-                        >
-                            <option value="All">All Relationships ({roleCounts.All})</option>
-                            <option value="Suppliers">Suppliers ({roleCounts.Suppliers})</option>
-                            <option value="Customers">Customers ({roleCounts.Customers})</option>
-                            <option value="Relatives">Relatives / Family ({roleCounts.Relatives})</option>
-                            <option value="Friends">Friends ({roleCounts.Friends})</option>
-                            <option value="Colleagues">Colleagues ({roleCounts.Colleagues})</option>
-                            <option value="Business">Business Partners ({roleCounts.Business})</option>
-                            {roleCounts.Others > 0 && <option value="Others">Others ({roleCounts.Others})</option>}
-                        </select>
-                    )}
-
                     {activeTab === 'contacts' && activeConfig.partyGroup && (
                         <select 
                             value={groupFilter} 
