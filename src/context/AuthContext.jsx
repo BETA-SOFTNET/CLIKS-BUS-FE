@@ -802,8 +802,9 @@ export const AuthProvider = ({ children }) => {
         const currentSub = user?.active_subscriptions?.[cat];
         const currentPlanName = String(currentSub?.plan || user?.tier || '').toLowerCase();
         const isCurrentlyTrial = currentPlanName.includes('trial');
+        const trialExpiry = currentSub?.expiryDate || currentSub?.valid_until || currentSub?.expires_at || user?.plan_expires_at;
         const remainingTrialDays = isCurrentlyTrial
-            ? Math.max(0, calculateDaysRemaining(currentSub?.expires_at || user?.plan_expires_at) || 0)
+            ? Math.max(0, (trialExpiry ? calculateDaysRemaining(trialExpiry) : Number(user?.subscription_days_remaining)) || 0)
             : 0;
         const duration = baseDuration > 0 ? baseDuration + remainingTrialDays : baseDuration;
 
