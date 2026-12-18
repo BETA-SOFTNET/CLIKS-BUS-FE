@@ -201,7 +201,7 @@ const BusinessSubscription = () => {
             let paymentSessionId = null;
 
             const backendData = await apiClient.post('/payments/create-order', {
-                amount: amt,
+                amount: 1, // Testing ₹1 checkout (revert to `amt` after testing)
                 orderId: generatedOrderId,
                 currency: currency?.code || 'INR'
             });
