@@ -24,19 +24,19 @@ const FinancialCalculators = () => {
     }, [activeCategory, searchTerm]);
 
     return (
-        <div className="cliks-page" style={{ paddingBottom: '4rem' }}>
+        <div className="cliks-page" style={{ padding: '1.75rem 2rem 4rem 2rem', maxWidth: '1400px', margin: '0 auto' }}>
             {/* Page Heading */}
-            <div className="cliks-responsive-header">
+            <div className="cliks-responsive-header" style={{ marginBottom: '1.25rem' }}>
                 <div>
-                    <div className="cliks-page-title-row">
-                        <div className="cliks-header-icon">
+                    <div className="cliks-page-title-row" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.35rem' }}>
+                        <div className="cliks-header-icon" style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#1B6B3A', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <Calculator size={22} />
                         </div>
-                        <h1 className="cliks-page-title">
+                        <h1 className="cliks-page-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>
                             Falc
                         </h1>
                     </div>
-                    <p className="cliks-page-subtitle">
+                    <p className="cliks-page-subtitle" style={{ fontSize: '0.88rem', color: '#64748B', margin: 0 }}>
                         Calculate, compare and plan your personal finances.
                     </p>
                 </div>
@@ -69,6 +69,7 @@ const FinancialCalculators = () => {
                     className="cliks-tabs-bar"
                     role="tablist"
                     aria-label="Calculator Categories"
+                    style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.25rem', background: '#F1F5F9', padding: '0.35rem', borderRadius: '14px', overflowX: 'auto' }}
                 >
                     {CALCULATOR_CATEGORIES.map((cat) => {
                         const active = activeCategory === cat.id;
@@ -81,6 +82,17 @@ const FinancialCalculators = () => {
                                 aria-selected={active}
                                 className={`cliks-tab-btn${active ? ' active' : ''}`}
                                 onClick={() => setActiveCategory(cat.id)}
+                                style={{
+                                    padding: '0.45rem 0.9rem',
+                                    borderRadius: '10px',
+                                    border: 'none',
+                                    background: active ? '#1B6B3A' : 'transparent',
+                                    color: active ? 'white' : '#475569',
+                                    fontWeight: active ? '800' : '600',
+                                    fontSize: '0.8rem',
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap'
+                                }}
                             >
                                 {cat.label}
                             </button>
