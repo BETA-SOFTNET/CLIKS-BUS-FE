@@ -79,6 +79,7 @@ import BusinessPitches from './pages/BusinessPitches';
 import VerifyPass from './pages/VerifyPass';
 import PublicInvoiceDetails from './pages/PublicInvoiceDetails';
 import BusinessCalculator from './pages/BusinessCalculator';
+import FinancialCalculators from './pages/calculators/FinancialCalculators';
 import BusinessLauncher from './pages/BusinessLauncher';
 import PermissionManager from './components/PermissionManager';
 import BusinessBranches from './pages/BusinessBranches';
@@ -422,6 +423,7 @@ function AuthenticatedApp() {
                 <Route path="/b2auth" element={<BusinessPlaceholder title="B2Auth" />} />
 
                 <Route path="/calculator" element={<BusinessCalculator />} />
+                <Route path="/payments/falc" element={<FinancialCalculators />} />
                 <Route path="/beta-launcher" element={<BusinessLauncher />} />
                 <Route path="/calendar" element={<BusinessPlaceholder title="Calendar" />} />
                 <Route path="/contact" element={<BusinessPlaceholder title="Contact / ID Card" />} />

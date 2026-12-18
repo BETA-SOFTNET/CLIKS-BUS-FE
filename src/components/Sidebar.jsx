@@ -557,6 +557,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
         if (path.includes('/payments/split-collect')) return 'Split & Collect';
         if (path.includes('/payments/people')) return 'People';
         if (path.includes('/payments/plan')) return 'Planner';
+        if (path.includes('/payments/falc')) return 'Falc';
 
         if (path.includes('/referral')) return 'Refer & Earn';
         if (path.includes('/payments/bank-accounts')) return 'Bank Accounts';
@@ -740,7 +741,8 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
             { label: 'Transaction', icon: CreditCard, path: '/payments/transaction' },
             { label: 'Segregation', icon: Target, path: '/payments/segregation' },
             { label: 'Split & Collect', icon: Split, path: '/payments/split-collect' },
-            { label: 'Planner', icon: Calendar, path: '/payments/plan' }
+            { label: 'Planner', icon: Calendar, path: '/payments/plan' },
+            { label: 'Falc', icon: Calculator, path: '/payments/falc' }
         ]
 
     };
