@@ -82,6 +82,7 @@ import BusinessCalculator from './pages/BusinessCalculator';
 import FinancialCalculators from './pages/calculators/FinancialCalculators';
 import BusinessLauncher from './pages/BusinessLauncher';
 import PartnerLaunchDesk from './pages/social/PartnerLaunchDesk';
+import NotFound from './pages/NotFound';
 import PermissionManager from './components/PermissionManager';
 import BusinessBranches from './pages/BusinessBranches';
 import Join from './pages/Join';
@@ -399,6 +400,7 @@ function AuthenticatedApp() {
                 <Route path="/lens" element={<BusinessPlaceholder title="Lens" />} />
                 <Route path="/weather" element={<BusinessPlaceholder title="Weather" />} />
                 <Route path="/news" element={<BusinessPlaceholder title="News" />} />
+                <Route path="*" element={<NotFound />} />
 
               </Routes>
             </Suspense>
