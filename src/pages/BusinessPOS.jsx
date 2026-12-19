@@ -1788,29 +1788,40 @@ const BusinessPOS = () => {
                 });
 
                 const uniqueMap = new Map();
+                const seenNames = new Map();
                 allItems.forEach(item => {
                     if (!item.name) return;
                     const skuPart = (item.sku || '').toLowerCase().trim();
                     const namePart = (item.name || '').toLowerCase().trim();
-                    const whPart = (item.warehouse_id || item.location || '').toLowerCase().trim();
-                    const idPart = item.id !== undefined && item.id !== null ? String(item.id) : '';
 
-                    const key = skuPart
-                        ? `${skuPart}_${whPart}`
-                        : (idPart ? `${item.source}_${idPart}_${whPart}` : `${namePart}_${whPart}`);
+                    const existingKey = (skuPart && uniqueMap.has(skuPart))
+                        ? skuPart
+                        : (namePart && seenNames.has(namePart) ? seenNames.get(namePart) : null);
+
+                    const key = existingKey || skuPart || namePart;
+                    if (!key) return;
 
                     if (!uniqueMap.has(key)) {
                         uniqueMap.set(key, item);
+                        if (namePart) seenNames.set(namePart, key);
                     } else {
                         const existing = uniqueMap.get(key);
+                        const isUnlimitedMerged = Boolean(item.isUnlimited || existing.isUnlimited);
                         uniqueMap.set(key, {
                             ...existing,
-                            tax_percentage: existing.tax_percentage !== undefined && existing.tax_percentage !== null ? existing.tax_percentage : (item.tax_percentage !== undefined && item.tax_percentage !== null ? item.tax_percentage : 0),
+                            sku: existing.sku || item.sku || '',
+                            price: existing.price > 0 ? existing.price : (item.price || 0),
+                            tax_percentage: existing.tax_percentage !== undefined && existing.tax_percentage !== null && existing.tax_percentage !== 0
+                                ? existing.tax_percentage
+                                : (item.tax_percentage !== undefined && item.tax_percentage !== null ? item.tax_percentage : 0),
                             hsn_code: existing.hsn_code || item.hsn_code || '',
                             hsnCode: existing.hsnCode || item.hsnCode || '',
                             barcode: existing.barcode || item.barcode || '',
-                            isUnlimited: Boolean(item.isUnlimited || existing.isUnlimited),
-                            quantity: item.isUnlimited ? 999999 : (existing.quantity || item.quantity)
+                            image_url: existing.image_url || item.image_url || null,
+                            imageUrl: existing.imageUrl || item.imageUrl || null,
+                            image: existing.image || item.image || null,
+                            isUnlimited: isUnlimitedMerged,
+                            quantity: isUnlimitedMerged ? 999999 : (existing.quantity > 0 ? existing.quantity : (item.quantity || 0))
                         });
                     }
                 });
