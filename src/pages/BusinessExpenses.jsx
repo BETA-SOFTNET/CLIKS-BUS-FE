@@ -31,13 +31,61 @@ import '../App.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { expensesService, staffingService } from '../services';
+import { apiClient } from '../api/client';
 import { useCurrency } from '../context';
 import { config } from '../lib/config';
 
 const BusinessExpenses = ({ defaultTab }) => {
     const { currency, formatCurrency } = useCurrency();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [activeTab, setActiveTab] = useState(defaultTab || searchParams.get('tab') || 'registry'); // 'registry', 'recurring', 'budget', 'claims'
+    const [activeTab, setActiveTab] = useState(defaultTab || searchParams.get('tab') || 'registry'); // 'registry', 'income', 'recurring', 'budget', 'claims'
+    const queryClient = useQueryClient();
+    const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
+    const [newIncome, setNewIncome] = useState({
+        source: '',
+        amount: '',
+        category: 'Sales & Services',
+        frequency: 'one-time',
+        date: new Date().toISOString().split('T')[0],
+        notes: ''
+    });
+
+    const { data: incomeList = [] } = useQuery({
+        queryKey: ['incomeList'],
+        queryFn: async () => {
+            const res = await apiClient.get('/income');
+            const rows = res?.data?.data ?? res?.data ?? res;
+            return Array.isArray(rows) ? rows : [];
+        }
+    });
+
+    const createIncomeMutation = useMutation({
+        mutationFn: (payload) => apiClient.post('/income', payload),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['incomeList'] });
+            setIsIncomeModalOpen(false);
+            setNewIncome({
+                source: '',
+                amount: '',
+                category: 'Sales & Services',
+                frequency: 'one-time',
+                date: new Date().toISOString().split('T')[0],
+                notes: ''
+            });
+        },
+        onError: (err) => {
+            alert(err?.response?.data?.message || err?.message || 'Failed to record income.');
+        }
+    });
+
+    const deleteIncomeMutation = useMutation({
+        mutationFn: (id) => apiClient.delete(`/income/${id}`),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['incomeList'] });
+        }
+    });
+
+    const totalIncomeRecorded = incomeList.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
 
     React.useEffect(() => {
         if (defaultTab) {
@@ -1528,11 +1576,17 @@ const BusinessExpenses = ({ defaultTab }) => {
                         <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}>
                             <TrendingUp size={18} />
                         </div>
-                        <h1 style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>Expenses & Operational Costs</h1>
+                        <h1 style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>Income &amp; Expenses</h1>
                     </div>
-                    <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Add operational spendings, manage departmental budgets, track GST Input Tax Credit (ITC), automate recurring bills, and process staff reimbursement claims.</p>
+                    <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Track business income, operational spendings, departmental budgets, GST Input Tax Credit (ITC), recurring bills, and staff claims.</p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <button 
+                        onClick={() => setIsIncomeModalOpen(true)}
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 8px 16px rgba(5, 150, 105, 0.2)' }}
+                    >
+                        <Plus size={15} /> Record Income
+                    </button>
                     <button 
                         onClick={() => {
                             setNewClaim({
@@ -1565,8 +1619,9 @@ const BusinessExpenses = ({ defaultTab }) => {
             </div>
 
             {/* Stats Summary Bento Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
                 {[
+                    { label: 'Total Income Recorded', value: formatCurrency(totalIncomeRecorded), icon: TrendingUp, color: '#059669', bg: '#ECFDF5' },
                     { label: 'Total Operational Costs (MTD)', value: formatCurrency(totalExpenseSpent), icon: TrendingUp, color: '#EC4899', bg: '#FDF2F8' },
                     { label: 'GST Input Tax Credits (ITC)', value: formatCurrency(Math.round(totalITCClaimsAccumulated)), icon: Percent, color: '#3B82F6', bg: '#EFF6FF' },
                     { label: 'Active Monthly Recurrings', value: `${recurrings.length} Automation`, icon: Calendar, color: '#8B5CF6', bg: '#F5F3FF' }
@@ -1584,9 +1639,10 @@ const BusinessExpenses = ({ defaultTab }) => {
             </div>
 
             {/* Tab Switcher */}
-            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
                 {[
                     { id: 'registry', label: 'Expenses Registry & ITC', icon: Tag, gradient: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', shadowColor: 'rgba(236, 72, 153, 0.15)' },
+                    { id: 'income', label: 'Income Registry', icon: TrendingUp, gradient: 'linear-gradient(135deg, #059669 0%, #047857 100%)', shadowColor: 'rgba(5, 150, 105, 0.15)' },
                     { id: 'recurring', label: 'Recurring Subscriptions', icon: Calendar, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadowColor: 'rgba(59, 130, 246, 0.15)' },
                     { id: 'budget', label: 'Department Budgets & Limits', icon: BarChart3, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' },
                     { id: 'claims', label: 'Staff Reimbursements', icon: User, gradient: 'linear-gradient(135deg, #10B981 0%, #047857 100%)', shadowColor: 'rgba(16, 185, 129, 0.15)' }
@@ -1611,6 +1667,83 @@ const BusinessExpenses = ({ defaultTab }) => {
             
             {/* Central Auto-Scrolling Frame */}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+
+            {/* Tab: Income Registry */}
+            {activeTab === 'income' && (
+                <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', overflow: 'hidden', marginBottom: '1.5rem' }}>
+                    <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #F1F5F9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <div>
+                            <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '850', color: '#064E3B' }}>Income Registry</h3>
+                            <p style={{ margin: '0.15rem 0 0', fontSize: '0.76rem', color: '#64748B' }}>All recorded business &amp; operational income entries.</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setIsIncomeModalOpen(true)}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem', borderRadius: '10px', border: 'none', background: '#059669', color: 'white', fontWeight: '750', fontSize: '0.8rem', cursor: 'pointer' }}
+                        >
+                            <Plus size={14} /> Add Income
+                        </button>
+                    </div>
+                    <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                            <thead style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                <tr>
+                                    <th style={{ padding: '0.85rem 1.25rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Date</th>
+                                    <th style={{ padding: '0.85rem 1.25rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Source</th>
+                                    <th style={{ padding: '0.85rem 1.25rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Category</th>
+                                    <th style={{ padding: '0.85rem 1.25rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase' }}>Frequency</th>
+                                    <th style={{ padding: '0.85rem 1.25rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', textAlign: 'right' }}>Amount</th>
+                                    <th style={{ padding: '0.85rem 1.25rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', textAlign: 'right' }}>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {incomeList.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="6" style={{ padding: '2.5rem', textAlign: 'center', color: '#64748B', fontSize: '0.86rem' }}>
+                                            No income records yet. Click &quot;+ Record Income&quot; to add your first income entry.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    incomeList.map((inc) => (
+                                        <tr key={inc.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                            <td style={{ padding: '0.85rem 1.25rem', fontSize: '0.84rem', color: '#475569' }}>
+                                                {String(inc.date || inc.created_at || '').slice(0, 10) || '—'}
+                                            </td>
+                                            <td style={{ padding: '0.85rem 1.25rem', fontSize: '0.86rem', fontWeight: '750', color: '#0F172A' }}>
+                                                {inc.source || 'General Income'}
+                                                {inc.notes && <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: '500' }}>{inc.notes}</div>}
+                                            </td>
+                                            <td style={{ padding: '0.85rem 1.25rem', fontSize: '0.82rem', color: '#334155' }}>
+                                                {inc.category || 'General'}
+                                            </td>
+                                            <td style={{ padding: '0.85rem 1.25rem', fontSize: '0.8rem', color: '#475569', textTransform: 'capitalize' }}>
+                                                {inc.frequency || 'one-time'}
+                                            </td>
+                                            <td style={{ padding: '0.85rem 1.25rem', fontSize: '0.88rem', fontWeight: '850', color: '#059669', textAlign: 'right' }}>
+                                                +{formatCurrency(parseFloat(inc.amount) || 0)}
+                                            </td>
+                                            <td style={{ padding: '0.85rem 1.25rem', textAlign: 'right' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (window.confirm('Delete this income entry?')) {
+                                                            deleteIncomeMutation.mutate(inc.id);
+                                                        }
+                                                    }}
+                                                    style={{ border: 'none', background: '#FEE2E2', color: '#DC2626', padding: '0.35rem 0.55rem', borderRadius: '8px', cursor: 'pointer' }}
+                                                    title="Delete Income"
+                                                >
+                                                    <Trash size={14} />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
 
             {/* Tab 1: Expense Registry */}
             {activeTab === 'registry' && (
@@ -4189,6 +4322,122 @@ const BusinessExpenses = ({ defaultTab }) => {
                                         </button>
                                     );
                                 })()}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+            {/* Record Income Modal */}
+            {isIncomeModalOpen && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: '1rem' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '480px', borderRadius: '20px', padding: '1.5rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850', color: '#064E3B' }}>Record Business Income</h3>
+                            <button type="button" onClick={() => setIsIncomeModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.35rem', borderRadius: '8px', cursor: 'pointer' }}>
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                const amt = parseFloat(newIncome.amount);
+                                if (!amt || amt <= 0) {
+                                    alert('Please enter a valid positive amount.');
+                                    return;
+                                }
+                                createIncomeMutation.mutate({
+                                    source: newIncome.source || 'General Income',
+                                    amount: amt,
+                                    category: newIncome.category || 'Sales & Services',
+                                    frequency: newIncome.frequency || 'one-time',
+                                    date: newIncome.date || new Date().toISOString().split('T')[0],
+                                    notes: newIncome.notes || ''
+                                });
+                            }}
+                            style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+                        >
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Income Source / Title *</label>
+                                <input
+                                    type="text"
+                                    required
+                                    placeholder="e.g. Consulting Fee, Product Sales, Interest"
+                                    value={newIncome.source}
+                                    onChange={(e) => setNewIncome(prev => ({ ...prev, source: e.target.value }))}
+                                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.88rem' }}
+                                />
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Amount ({currency.symbol}) *</label>
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        min="0.01"
+                                        required
+                                        placeholder="0.00"
+                                        value={newIncome.amount}
+                                        onChange={(e) => setNewIncome(prev => ({ ...prev, amount: e.target.value }))}
+                                        style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.88rem' }}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Date</label>
+                                    <input
+                                        type="date"
+                                        value={newIncome.date}
+                                        onChange={(e) => setNewIncome(prev => ({ ...prev, date: e.target.value }))}
+                                        style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.88rem' }}
+                                    />
+                                </div>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Category</label>
+                                    <select
+                                        value={newIncome.category}
+                                        onChange={(e) => setNewIncome(prev => ({ ...prev, category: e.target.value }))}
+                                        style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.88rem', background: 'white' }}
+                                    >
+                                        <option value="Sales & Services">Sales &amp; Services</option>
+                                        <option value="Consulting">Consulting</option>
+                                        <option value="Commission">Commission</option>
+                                        <option value="Interest & Dividends">Interest &amp; Dividends</option>
+                                        <option value="Rental Income">Rental Income</option>
+                                        <option value="Other Income">Other Income</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Frequency</label>
+                                    <select
+                                        value={newIncome.frequency}
+                                        onChange={(e) => setNewIncome(prev => ({ ...prev, frequency: e.target.value }))}
+                                        style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.88rem', background: 'white' }}
+                                    >
+                                        <option value="one-time">One-time</option>
+                                        <option value="monthly">Monthly</option>
+                                        <option value="weekly">Weekly</option>
+                                        <option value="yearly">Yearly</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Notes</label>
+                                <input
+                                    type="text"
+                                    placeholder="Optional notes..."
+                                    value={newIncome.notes}
+                                    onChange={(e) => setNewIncome(prev => ({ ...prev, notes: e.target.value }))}
+                                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.88rem' }}
+                                />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.5rem' }}>
+                                <button type="button" onClick={() => setIsIncomeModalOpen(false)} style={{ padding: '0.65rem 1.1rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: 'white', fontWeight: '700', cursor: 'pointer' }}>
+                                    Cancel
+                                </button>
+                                <button type="submit" disabled={createIncomeMutation.isPending} style={{ padding: '0.65rem 1.25rem', borderRadius: '10px', border: 'none', background: '#059669', color: 'white', fontWeight: '800', cursor: 'pointer', opacity: createIncomeMutation.isPending ? 0.7 : 1 }}>
+                                    {createIncomeMutation.isPending ? 'Saving...' : 'Save Income'}
+                                </button>
                             </div>
                         </form>
                     </div>

@@ -561,7 +561,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
 
         if (path.includes('/referral')) return 'Refer & Earn';
         if (path.includes('/payments/bank-accounts')) return 'Bank Accounts';
-        if (path.includes('/finance/expenses')) return 'Expenses';
+        if (path.includes('/finance/expenses')) return 'Income & Expenses';
         if (path.includes('/reports')) return 'Reports';
         if (path.includes('/finance/gst')) return 'Tax';
         if (path.includes('/finance/fintech') || path.includes('/finance/fittech')) return 'Audit Center';
@@ -681,7 +681,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                 permission: PERMISSIONS.FINANCE_ALL,
                 children: [
                     { label: 'Accounting', icon: Calculator, path: '/finance/accounting', permission: PERMISSIONS.FIN_ACC_ALL },
-                    { label: 'Expenses', icon: TrendingDown, path: '/finance/expenses', permission: PERMISSIONS.FIN_EXP_ALL },
+                    { label: 'Income & Expenses', icon: TrendingDown, path: '/finance/expenses', permission: PERMISSIONS.FIN_EXP_ALL },
                     { label: 'Tax', icon: PercentCircle, path: '/finance/gst', permission: PERMISSIONS.FIN_TAX_ALL },
                     { label: 'Audit Center', icon: Cpu, path: '/finance/fintech', permission: PERMISSIONS.FIN_FITTECH }
                 ]
