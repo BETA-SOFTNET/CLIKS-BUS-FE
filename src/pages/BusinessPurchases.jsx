@@ -1175,13 +1175,13 @@ const BusinessPurchases = () => {
     };
 
     const filteredPOs = purchaseOrders.filter(po => 
-        po.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        po.purchase_number.includes(searchTerm)
+        (po.supplier_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (po.purchase_number || '').includes(searchTerm)
     );
 
     const filteredBills = purchaseBills.filter(bill => 
-        bill.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        bill.purchase_number.includes(searchTerm)
+        (bill.supplier_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (bill.purchase_number || '').includes(searchTerm)
     );
 
     // Report aggregates (Parse floats explicitly to prevent string concatenation / floating-point leaks)
@@ -1236,7 +1236,7 @@ const BusinessPurchases = () => {
                     </button>
                     <button 
                         onClick={() => {
-                            if (billLimit && billLimit !== Infinity && purchases.length >= billLimit) {
+                            if (billLimit && billLimit !== Infinity && purchaseBills.length >= billLimit) {
                                 alert(`Purchase bills limit reached (${billLimit.toLocaleString()} Bills on ${activePlan}). Please upgrade your subscription plan to record more bills.`);
                                 navigate('/subscription');
                                 return;
