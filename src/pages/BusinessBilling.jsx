@@ -4082,21 +4082,6 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
                     {!isInvoiceOnly && (
                         <>
-                            <button
-                                onClick={handleDownloadSales}
-                                disabled={isSalesExporting}
-                                style={{
-                                    display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                    padding: '0.65rem 1rem', borderRadius: '10px',
-                                    background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE',
-                                    fontWeight: '800', cursor: isSalesExporting ? 'wait' : 'pointer', fontSize: '0.85rem',
-                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.2s'
-                                }}
-                                title="Download all sales invoices with full database columns as CSV"
-                            >
-                                <Download size={15} />
-                                {isSalesExporting ? 'Downloading...' : 'Download Sales (CSV)'}
-                            </button>
                             <button 
                                 onClick={() => setIsTemplatesModalOpen(true)}
                             style={{ 

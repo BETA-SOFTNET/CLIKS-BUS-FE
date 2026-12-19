@@ -1391,22 +1391,6 @@ const BusinessSuppliers = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <button 
-                        onClick={handleDownloadSuppliers}
-                        disabled={isExporting}
-                        style={{ 
-                            display: 'flex', alignItems: 'center', gap: '0.5rem', 
-                            padding: '0.65rem 1.25rem', borderRadius: '10px', 
-                            background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', 
-                            fontWeight: '800', fontSize: '0.85rem', cursor: isExporting ? 'wait' : 'pointer',
-                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)'
-                        }}
-                        title="Download all suppliers with full database columns as CSV"
-                    >
-                        <Download size={18} />
-                        {isExporting ? 'Downloading...' : 'Download Suppliers (CSV)'}
-                    </button>
-
-                    <button 
                         onClick={handleOpenCreateModal}
                         style={{ 
                             display: 'flex', alignItems: 'center', gap: '0.5rem', 

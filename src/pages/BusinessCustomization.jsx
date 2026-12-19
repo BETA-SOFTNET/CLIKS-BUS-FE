@@ -836,7 +836,7 @@ const BusinessCustomization = () => {
         { id: 'payment', label: t('tabPayment', 'Payment'), icon: Coins, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadow: 'rgba(59, 130, 246, 0.2)' },
         { id: 'finPro', label: t('tabFinPro', 'FIN-PRO'), icon: Zap, gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', shadow: 'rgba(245, 158, 11, 0.2)' },
         { id: 'betaClub', label: t('tabBetaClub', 'Beta Club'), icon: Crown, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadow: 'rgba(139, 92, 246, 0.2)' },
-        { id: 'bulkUpload', label: t('tabBulkUpload', 'Bulk Upload'), icon: UploadCloud, gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', shadow: 'rgba(16, 185, 129, 0.2)' }
+        { id: 'bulkUpload', label: t('tabBulkUpload', 'Bulk Import & Export'), icon: UploadCloud, gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', shadow: 'rgba(16, 185, 129, 0.2)' }
     ];
 
     const renderContent = () => {

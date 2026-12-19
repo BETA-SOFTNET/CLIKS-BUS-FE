@@ -1504,23 +1504,6 @@ const BusinessCRM = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem' }}>
                     <button 
-                        onClick={handleExportCustomersCSV}
-                        style={{ 
-                            display: 'flex', alignItems: 'center', gap: '0.5rem', 
-                            padding: '0.5rem 1.1rem', borderRadius: '10px', 
-                            background: 'white', color: '#1B6B3A', border: '1px solid #BBF7D0', 
-                            fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer',
-                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)',
-                            transition: 'all 0.2s'
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = '#F0FDF4'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'white'; }}
-                        title="Download all customers with full database columns as CSV"
-                    >
-                        <Download size={18} />
-                        Download Customers (CSV)
-                    </button>
-                    <button 
                         onClick={(e) => {
                             e.stopPropagation();
                             if (customers.length >= customerLimit) {

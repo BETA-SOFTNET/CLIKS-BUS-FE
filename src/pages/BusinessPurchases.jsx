@@ -1225,14 +1225,6 @@ const BusinessPurchases = () => {
                         <ArrowRightLeft size={14} /> Request Stock
                     </button>
                     <button 
-                        onClick={handleDownloadPurchases}
-                        disabled={isPurchaseExporting}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', fontWeight: '750', fontSize: '0.82rem', cursor: isPurchaseExporting ? 'wait' : 'pointer', transition: 'all 0.15s' }}
-                        title="Download all purchases with full database columns as CSV"
-                    >
-                        <Download size={14} /> {isPurchaseExporting ? 'Downloading...' : 'Download Purchases (CSV)'}
-                    </button>
-                    <button 
                         onClick={() => {
                             resetPurchaseForm('PO');
                             setCreateDocType('PO');

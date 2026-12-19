@@ -1152,22 +1152,6 @@ const BusinessInventory = () => {
                         Categories & Subcategories
                     </button>
                     <button
-                        onClick={handleDownloadProducts}
-                        disabled={isExporting}
-                        style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
-                            padding: '0.6rem 1rem', borderRadius: '10px',
-                            background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE',
-                            fontWeight: '750', fontSize: '0.82rem', cursor: isExporting ? 'wait' : 'pointer',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                            transition: 'all 0.15s'
-                        }}
-                        title="Download all products with full database columns as CSV"
-                    >
-                        <Download size={15} />
-                        {isExporting ? 'Downloading...' : 'Download Products (CSV)'}
-                    </button>
-                    <button
                         onClick={() => {
                             if (items.length >= skuLimit) {
                                 alert(`Active Stock SKU limit reached (${skuLimit.toLocaleString()} SKUs on ${activePlan}). Please upgrade your subscription plan to add more products.`);
