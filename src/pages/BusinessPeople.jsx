@@ -1683,6 +1683,23 @@ const BusinessPeople = () => {
                         </button>
                     )}
 
+                    {activeTab === 'contacts' && (
+                        <select 
+                            value={relationshipFilter} 
+                            onChange={(e) => setRelationshipFilter(e.target.value)}
+                            style={{ padding: '0.5rem 0.85rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.82rem', fontWeight: '750', color: '#064E3B', outline: 'none', cursor: 'pointer' }}
+                        >
+                            <option value="All">All Relationships ({roleCounts.All})</option>
+                            <option value="Suppliers">Suppliers ({roleCounts.Suppliers})</option>
+                            <option value="Customers">Customers ({roleCounts.Customers})</option>
+                            <option value="Relatives">Relatives / Family ({roleCounts.Relatives})</option>
+                            <option value="Friends">Friends ({roleCounts.Friends})</option>
+                            <option value="Colleagues">Colleagues ({roleCounts.Colleagues})</option>
+                            <option value="Business">Business Partners ({roleCounts.Business})</option>
+                            {roleCounts.Others > 0 && <option value="Others">Others ({roleCounts.Others})</option>}
+                        </select>
+                    )}
+
                     {activeTab === 'contacts' && activeConfig.partyGroup && (
                         <select 
                             value={groupFilter} 
@@ -1755,59 +1772,6 @@ const BusinessPeople = () => {
                     )}
                 </div>
             </div>
-
-            {/* Quick Relationship Filter Pills for Contacts */}
-            {activeTab === 'contacts' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem', overflowX: 'auto', paddingBottom: '0.2rem', scrollbarWidth: 'none', flexShrink: 0 }}>
-                    {[
-                        { id: 'All', label: 'All Contacts', count: roleCounts.All },
-                        { id: 'Suppliers', label: 'Suppliers', count: roleCounts.Suppliers },
-                        { id: 'Customers', label: 'Customers', count: roleCounts.Customers },
-                        { id: 'Relatives', label: 'Relatives', count: roleCounts.Relatives },
-                        { id: 'Friends', label: 'Friends', count: roleCounts.Friends },
-                        { id: 'Colleagues', label: 'Colleagues', count: roleCounts.Colleagues },
-                        { id: 'Business', label: 'Business', count: roleCounts.Business },
-                        ...(roleCounts.Others > 0 ? [{ id: 'Others', label: 'Others', count: roleCounts.Others }] : [])
-                    ].map(filter => {
-                        const isSelected = relationshipFilter === filter.id;
-                        return (
-                            <button
-                                key={filter.id}
-                                type="button"
-                                onClick={() => setRelationshipFilter(filter.id)}
-                                style={{
-                                    padding: '0.35rem 0.85rem',
-                                    borderRadius: '999px',
-                                    border: isSelected ? '1px solid #1B6B3A' : '1px solid #E2E8F0',
-                                    background: isSelected ? '#1B6B3A' : '#FFFFFF',
-                                    color: isSelected ? '#FFFFFF' : '#475569',
-                                    fontSize: '0.78rem',
-                                    fontWeight: '750',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    whiteSpace: 'nowrap',
-                                    boxShadow: isSelected ? '0 2px 6px rgba(27, 107, 58, 0.2)' : 'none',
-                                    transition: 'all 0.15s'
-                                }}
-                            >
-                                <span>{filter.label}</span>
-                                <span style={{
-                                    padding: '0.1rem 0.45rem',
-                                    borderRadius: '999px',
-                                    fontSize: '0.68rem',
-                                    fontWeight: '800',
-                                    background: isSelected ? 'rgba(255,255,255,0.25)' : '#F1F5F9',
-                                    color: isSelected ? '#FFFFFF' : '#64748B'
-                                }}>
-                                    {filter.count}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
 
             {/* Main Dynamic Content */}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.04)', overflow: 'hidden' }}>

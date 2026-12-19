@@ -223,7 +223,7 @@ const BusinessPOS = () => {
     const [discountType, setDiscountType] = useState('percentage'); // 'percentage' | 'flat'
     const [discountVal, setDiscountVal] = useState(0);
     const [taxRate, setTaxRate] = useState(18); // Default GST
-    const [customTaxAmount, setCustomTaxAmount] = useState(null);
+    const [customTaxPercent, setCustomTaxPercent] = useState(null);
     const [isTaxManuallyEdited, setIsTaxManuallyEdited] = useState(false);
     const [isEditingTaxInSummary, setIsEditingTaxInSummary] = useState(false);
     const [paymentMode] = useState('Cash');
@@ -2096,7 +2096,7 @@ const BusinessPOS = () => {
             setActiveHeldCartInfo(null);
             setIsCreditMode(false);
             setCreditReceivedAmount('');
-            setCustomTaxAmount(null);
+            setCustomTaxPercent(null);
             setIsTaxManuallyEdited(false);
             setIsEditingTaxInSummary(false);
 
@@ -3457,10 +3457,14 @@ const BusinessPOS = () => {
         return acc + (discountedItemTotal * (itemTaxRate / 100));
     }, 0));
 
-    // Effective tax: owner's custom override or auto-calculated from items
-    const effectiveTax = isTaxManuallyEdited && customTaxAmount !== null
-        ? Math.max(0, parseFloat(customTaxAmount) || 0)
+    // Effective tax: owner's custom percentage override or auto-calculated from items
+    const effectiveTax = isTaxManuallyEdited && customTaxPercent !== null
+        ? Math.max(0, Math.round(discountedTotal * ((parseFloat(customTaxPercent) || 0) / 100) * 100) / 100)
         : calculatedTax;
+
+    const currentGstPercent = isTaxManuallyEdited && customTaxPercent !== null
+        ? customTaxPercent
+        : (discountedTotal > 0 ? Math.round((calculatedTax / discountedTotal) * 10000) / 100 : 0);
 
     // Customer loyalty points allocation follows master settings / loyalty program settings
     const loyaltyEnabled = loyaltyProgramSettings?.loyaltyEnabled !== undefined
@@ -3717,7 +3721,7 @@ const BusinessPOS = () => {
             setIsPtsEarnedManuallyEdited(false);
             setDiscountVal(0);
             setActiveHeldCartInfo(null);
-            setCustomTaxAmount(null);
+            setCustomTaxPercent(null);
             setIsTaxManuallyEdited(false);
             setIsEditingTaxInSummary(false);
         }
@@ -6964,7 +6968,7 @@ const BusinessPOS = () => {
                                                     <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569' }}>Total GST</span>
                                                     {isTaxManuallyEdited && (
                                                         <span style={{ fontSize: '0.55rem', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '1px 4px', borderRadius: '4px' }}>
-                                                            Custom
+                                                            Custom ({customTaxPercent}%)
                                                         </span>
                                                     )}
                                                     {isGstBreakdownExpanded ? <ChevronUp size={12} color="#64748B" /> : <ChevronDown size={12} color="#64748B" />}
@@ -6972,20 +6976,21 @@ const BusinessPOS = () => {
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                     {isEditingTaxInSummary ? (
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }} onClick={(e) => e.stopPropagation()}>
-                                                            <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#64748B' }}>{currency.symbol}</span>
                                                             <input
                                                                 type="number"
                                                                 step="any"
                                                                 min="0"
-                                                                value={customTaxAmount !== null ? customTaxAmount : effectiveTax}
+                                                                max="100"
+                                                                value={customTaxPercent !== null ? customTaxPercent : currentGstPercent}
                                                                 onChange={(e) => {
-                                                                    const val = Math.max(0, parseFloat(e.target.value) || 0);
-                                                                    setCustomTaxAmount(val);
+                                                                    const val = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                                                                    setCustomTaxPercent(val);
                                                                     setIsTaxManuallyEdited(true);
                                                                 }}
-                                                                style={{ width: '68px', padding: '1px 4px', fontSize: '0.76rem', fontWeight: '800', border: '1.5px solid #2563EB', borderRadius: '4px', outline: 'none', background: '#FFFFFF' }}
+                                                                style={{ width: '58px', padding: '1px 4px', fontSize: '0.76rem', fontWeight: '800', border: '1.5px solid #2563EB', borderRadius: '4px', outline: 'none', background: '#FFFFFF' }}
                                                                 autoFocus
                                                             />
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B' }}>%</span>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setIsEditingTaxInSummary(false)}
@@ -6997,7 +7002,7 @@ const BusinessPOS = () => {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => {
-                                                                    setCustomTaxAmount(null);
+                                                                    setCustomTaxPercent(null);
                                                                     setIsTaxManuallyEdited(false);
                                                                     setIsEditingTaxInSummary(false);
                                                                 }}
