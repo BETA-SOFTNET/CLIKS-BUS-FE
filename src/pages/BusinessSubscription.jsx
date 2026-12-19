@@ -1741,7 +1741,7 @@ const BusinessSubscription = () => {
                                 </p>
 
                                 {/* Row 4: Offer Pill */}
-                                <div style={{ marginBottom: '0.9rem' }}>
+                                {/* <div style={{ marginBottom: '0.9rem' }}>
                                     <span style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1758,7 +1758,7 @@ const BusinessSubscription = () => {
                                         Offer • 89d left
                                         <Sparkles size={12} />
                                     </span>
-                                </div>
+                                </div> */}
 
                                 {/* Row 5: Price Box */}
                                 <div style={{
