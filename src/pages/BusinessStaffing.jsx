@@ -1693,7 +1693,7 @@ const BusinessStaffing = () => {
                 joining_date: newEmp.joining_date
             }),
             deduct_tds: newEmp.deduct_tds ? 1 : 0,
-            emergency_contact: JSON.stringify({ name: finalEmergName, phone: finalEmergPhone }),
+            emergency_contact: JSON.stringify({ name: finalEmergName, phone: cleanEmergPhone }),
             bank_details: JSON.stringify({
                 bank_name: finalBankName,
                 account_number: finalAccountNo,
