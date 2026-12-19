@@ -7,7 +7,6 @@ import { Toggle } from '../components/ui/toggle';
 import { Bell, Shield, Globe, Save, Sliders, Award, Check, AlertCircle, Loader2 } from 'lucide-react';
 
 import { useLanguage } from '../context';
-import DataImportExportSection from '../components/settings/DataImportExportSection';
 
 const Settings = () => {
     const navigate = useNavigate();
@@ -284,8 +283,6 @@ const Settings = () => {
                     last={true}
                 />
             </SettingSection>
-
-            <DataImportExportSection />
 
             {saveFeedback && (
                 <div style={{
