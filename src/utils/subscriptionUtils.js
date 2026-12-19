@@ -47,7 +47,7 @@ const ELITE_ALL_FEATURES = [
 export const PLAN_FEATURES = {
     // Business Category Tiers
     'Free Plan': [],
-    'Micro Plan': [
+    'Starter Plan': [
         'accounting-basic',
         'billing',
         'pos-basic',
@@ -56,7 +56,7 @@ export const PLAN_FEATURES = {
         'custom-chart-of-accounts'
     ],
     'Trial Plan': ELITE_ALL_FEATURES,
-    'Starter Plan': [
+    'Micro Plan': [
         'accounting',
         'gst-filings',
         'payroll-attendance',
@@ -227,7 +227,7 @@ export const PLAN_LIMITS = {
         mobileApp: true,
         support: 'VIP 24/7 Email Chat'
     },
-    'Micro Plan': {
+    'Starter Plan': {
         websiteUsers: 1,
         branches: 1,
         warehouses: 0,
@@ -254,7 +254,7 @@ export const PLAN_LIMITS = {
         support: 'Standard Email Support'
     },
     'Trial Plan': ELITE_ALL_LIMITS,
-    'Starter Plan': {
+    'Micro Plan': {
         websiteUsers: 2, // Sub ID's Roles: 2 ID's
         branches: 1,
         warehouses: 0,
@@ -368,12 +368,12 @@ export const PLAN_LIMITS = {
 
 export const PLAN_RANKS = {
     'Free Plan': 0,
-    'Micro Plan': 0.5,
-    'Micro': 0.5,
-    'Tier 1: Micro': 0.5,
-    'Starter Plan': 1,
-    'Starter': 1,
-    'Tier 2: Starter': 1,
+    'Starter Plan': 0.5,
+    'Starter': 0.5,
+    'Tier 1: Starter': 0.5,
+    'Micro Plan': 1,
+    'Micro': 1,
+    'Tier 2: Micro': 1,
     'Standard Plan': 1.5,
     'Standard': 1.5,
     'Tier 3: Standard': 1.5,
@@ -396,27 +396,27 @@ export const PLAN_RANKS = {
 };
 
 export const FEATURE_REQUIRED_PLAN = {
-    // Micro Plan (Rank 0.5)
-    'pos-simple-billing': 'Micro Plan',
-    'basic-invoicing': 'Micro Plan',
-    'chart-of-accounts': 'Micro Plan',
+    // Starter Plan (Rank 0.5 - Tier 1)
+    'pos-simple-billing': 'Starter Plan',
+    'basic-invoicing': 'Starter Plan',
+    'chart-of-accounts': 'Starter Plan',
 
-    // Starter Plan Features (Rank 1 - Unlocked in Starter Tier 2)
-    'accounting': 'Starter Plan',
-    'gst-filings': 'Starter Plan',
-    'payroll-attendance': 'Starter Plan',
-    'hr-staff': 'Starter Plan',
-    'sales-orders': 'Starter Plan',
-    'sales-returns': 'Starter Plan',
-    'sub-ids-roles': 'Starter Plan',
-    'auto-backup': 'Starter Plan',
-    'email-support': 'Starter Plan',
-    'inventory-basic': 'Starter Plan',
-    'mobile-app': 'Starter Plan',
-    'low-stock-alerts': 'Starter Plan',
-    'advance-payments': 'Starter Plan',
+    // Micro Plan Features (Rank 1 - Unlocked in Micro Tier 2)
+    'accounting': 'Micro Plan',
+    'gst-filings': 'Micro Plan',
+    'payroll-attendance': 'Micro Plan',
+    'hr-staff': 'Micro Plan',
+    'sales-orders': 'Micro Plan',
+    'sales-returns': 'Micro Plan',
+    'sub-ids-roles': 'Micro Plan',
+    'auto-backup': 'Micro Plan',
+    'email-support': 'Micro Plan',
+    'inventory-basic': 'Micro Plan',
+    'mobile-app': 'Micro Plan',
+    'low-stock-alerts': 'Micro Plan',
+    'advance-payments': 'Micro Plan',
 
-    // Standard Plan Features (Rank 1.5 - Locked in Tier 2 Starter)
+    // Standard Plan Features (Rank 1.5 - Locked in Tier 2 Micro)
     'delivery-challan': 'Standard Plan',
     'loyalty-points': 'Standard Plan',
     'audit-center': 'Standard Plan',
@@ -460,13 +460,13 @@ export const getPlanRank = (planName) => {
     if (norm.includes('trial') || norm.includes('elite') || norm.includes('founder')) return 3;
     if (norm.includes('growth') || norm.includes('firm') || norm.includes('pro investor')) return 2;
     if (norm.includes('standard')) return 1.5;
-    if (norm.includes('starter') || norm.includes('solo') || norm.includes('basic investor') || norm.includes('monthly innovator')) return 1;
-    if (norm.includes('micro') || norm.includes('tier 1')) return 0.5;
+    if (norm.includes('micro') || norm.includes('solo') || norm.includes('basic investor') || norm.includes('monthly innovator') || norm.includes('tier 2')) return 1;
+    if (norm.includes('starter') || norm.includes('tier 1')) return 0.5;
     return 0;
 };
 
 export const getRequiredPlanForFeature = (featureId) => {
-    return FEATURE_REQUIRED_PLAN[featureId] || 'Starter Plan';
+    return FEATURE_REQUIRED_PLAN[featureId] || 'Micro Plan';
 };
 
 export const normalizePlanKey = (planName) => {
@@ -476,8 +476,8 @@ export const normalizePlanKey = (planName) => {
     if (norm.includes('elite')) return 'Elite Suite';
     if (norm.includes('growth')) return 'Growth Plan';
     if (norm.includes('standard') || norm.includes('tier 3')) return 'Standard Plan';
-    if (norm.includes('starter') || norm.includes('tier 2')) return 'Starter Plan';
-    if (norm.includes('micro') || norm.includes('tier 1')) return 'Micro Plan';
+    if (norm.includes('micro') || norm.includes('tier 2')) return 'Micro Plan';
+    if (norm.includes('starter') || norm.includes('tier 1')) return 'Starter Plan';
     if (norm.includes('trial')) return 'Trial Plan';
     return planName;
 };

@@ -4,6 +4,7 @@ import {
     CreditCard, 
     Check, 
     CheckCheck,
+    ArrowLeft,
     ArrowRight,
     Zap, 
     ShieldCheck, 
@@ -1386,8 +1387,27 @@ const BusinessSubscription = () => {
                     <p className="subscription-subtitle" style={{ fontWeight: '500' }}>Manage your active workspace tier, features access, and transaction statements.</p>
                 </div>
                 
-                {/* Billing Badge + Compact Active Plan Pill */}
+                {/* Billing Badge + Compact Active Plan Pill + Back to Dashboard */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/dashboard')}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.55rem 0.95rem',
+                            borderRadius: '12px',
+                            border: '1px solid #CBD5E1',
+                            background: '#FFFFFF',
+                            color: '#0F172A',
+                            fontSize: '0.82rem',
+                            fontWeight: '750',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        <ArrowLeft size={15} /> Back to Dashboard
+                    </button>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 1rem', borderRadius: '14px', background: renewal.gradient, color: 'white', boxShadow: `0 6px 14px -4px ${renewal.color}40` }}>
                         <Sparkles size={14} />
                         <span style={{ fontSize: '0.72rem', fontWeight: '700', opacity: 0.9, textTransform: 'uppercase' }}>Active:</span>
