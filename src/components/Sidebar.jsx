@@ -700,7 +700,6 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                 icon: TrendingUp,
                 permission: PERMISSIONS.SALES_ALL,
                 children: [
-                    { label: 'Sales Orders', icon: ShoppingBag, path: '/sales/orders', permission: PERMISSIONS.SALES_ORDERS_LIST },
                     { label: 'Sales Invoice', icon: Receipt, path: '/sales/invoice', permission: PERMISSIONS.SALES_SEC_ALL },
                     { label: 'Loyalty Points', icon: Award, path: '/sales/loyalty', permission: PERMISSIONS.SALES_ALL },
                     { label: 'Customers', icon: Users, path: '/sales/customers', permission: PERMISSIONS.SALES_CUST_ALL }
