@@ -1687,18 +1687,17 @@ const BusinessPayments = ({
     );
 
     return (
-        <div className="relative overflow-visible" style={{ padding: '0 2.5rem 1.25rem 2.5rem', background: '#f4f7f6', minHeight: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="relative overflow-visible" style={{ padding: '1.359rem', maxWidth: '1600px', margin: '0 auto', background: '#ffffff', minHeight: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div 
-                className="sticky top-0 z-30 bg-[#f4f7f6]/95 backdrop-blur-md pt-5 pb-4 -mx-6 px-6 border-b border-gray-200/40" 
                 style={{ 
                     display: 'flex', 
                     flexShrink: 0, 
                     justifyContent: 'space-between', 
-                    alignItems: 'flex-end', 
-                    marginBottom: '1.5rem',
-                    position: 'sticky',
-                    top: 0
+                    alignItems: 'flex-start', 
+                    flexWrap: 'wrap',
+                    gap: '0.906rem',
+                    marginBottom: '1.359rem'
                 }}
             >
                 <div>
@@ -1727,7 +1726,7 @@ const BusinessPayments = ({
             </div>
 
             {/* Quick Metrics Cards */}
-            <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem', marginBottom: '2rem' }}>
+            <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.359rem' }}>
                 {[
                     { label: 'Outstanding Receivables', value: formatCurrency(totalOutstandingReceivables), icon: TrendingUp, color: '#EF4444', bg: '#FEE2E2' },
                     { label: 'Daily Collections', value: formatCurrency(totalDailyCollections), icon: ArrowDownRight, color: '#1B6B3A', bg: '#DCF2E4' },
@@ -1747,7 +1746,7 @@ const BusinessPayments = ({
             </div>
 
             {/* Tabs Row & Global Search */}
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.15rem', flexWrap: 'wrap', gap: '0.85rem' }}>
                 <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap gap-1.5 min-w-0">
                     {[
                         { id: 'inward_outward', label: 'Total Inward & Outward', icon: DoubleArrowIcon },
@@ -1815,9 +1814,9 @@ const BusinessPayments = ({
 
             {/* Tab 1: Total Inward & Outward */}
             {activeTab === 'inward_outward' && (
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '1.5rem' }}>
                     {/* 3-Metric Summary Header */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '1.25rem', marginBottom: '1.25rem', flexShrink: 0 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem', flexShrink: 0 }}>
                         {/* Total Inward */}
                         <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
                             <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
@@ -1895,8 +1894,8 @@ const BusinessPayments = ({
                     </div>
 
                     {/* Table Card */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-                        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'auto', minHeight: 0 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '360px', background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+                        <div style={{ overflowY: 'auto', overflowX: 'auto', maxHeight: '65vh' }}>
                             <table style={{ width: '100%', minWidth: '1080px', borderCollapse: 'collapse', textAlign: 'left' }}>
                                 <FilterableTableHead columns={[
                                     { key: 'entryId', label: 'ENTRY ID', placeholder: 'e.g. REC-001' },
@@ -2039,7 +2038,7 @@ const BusinessPayments = ({
 
             {/* Tab 2: Overdue reminders */}
             {activeTab === 'reminders' && (
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', padding: '2rem 2.5rem 2.5rem 2.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden', marginBottom: '1.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', minHeight: '360px', background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.5rem', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.04)', marginBottom: '1.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
                         <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
@@ -2128,7 +2127,7 @@ const BusinessPayments = ({
                         </button>
                     </div>
 
-                    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'auto', minHeight: 0 }}>
+                    <div style={{ overflowY: 'auto', overflowX: 'auto', maxHeight: '65vh' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                             <FilterableTableHead columns={[
                                 { key: 'customer_name', label: 'Customer Name', placeholder: 'Name' },
@@ -2413,7 +2412,7 @@ const BusinessPayments = ({
 
             {/* Tab 3: Bank registers */}
             {activeTab === 'bank' && (
-                <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, paddingBottom: '1.5rem' }}>
+                <div style={{ paddingBottom: '1.5rem' }}>
                     {/* Existing Bank & Cash Registers top grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem' }}>
                         {accounts.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(acc => {
