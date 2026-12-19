@@ -3462,8 +3462,14 @@ const BusinessPOS = () => {
         ? Math.max(0, parseFloat(customTaxAmount) || 0)
         : calculatedTax;
 
-    // Customer loyalty points allocation is always active in POS billing
-    const loyaltyEnabled = true;
+    // Customer loyalty points allocation follows master settings / loyalty program settings
+    const loyaltyEnabled = loyaltyProgramSettings?.loyaltyEnabled !== undefined
+        ? Boolean(loyaltyProgramSettings.loyaltyEnabled)
+        : (loyaltyProgramSettings?.loyalty !== undefined
+            ? Boolean(loyaltyProgramSettings.loyalty)
+            : (activeConfig?.loyaltyEnabled !== undefined
+                ? Boolean(activeConfig.loyaltyEnabled)
+                : (activeConfig?.loyalty !== undefined ? Boolean(activeConfig.loyalty) : true)));
 
     const rsPer1Point = loyaltyProgramSettings?.loyaltyRsPer1Point !== undefined 
         ? Number(loyaltyProgramSettings.loyaltyRsPer1Point) 
@@ -3517,7 +3523,7 @@ const BusinessPOS = () => {
         }
     }
     const autoEarnedPoints = (loyaltyEnabled && rsPer1Point > 0) ? Math.floor((finalTotal / rsPer1Point) * tierMultiplier) : 0;
-    const effectivePointsEarned = isPtsEarnedManuallyEdited ? (parseFloat(loyaltyPointsEarned) || 0) : autoEarnedPoints;
+    const effectivePointsEarned = loyaltyEnabled ? (isPtsEarnedManuallyEdited ? (parseFloat(loyaltyPointsEarned) || 0) : autoEarnedPoints) : 0;
 
     React.useEffect(() => {
         if (!isPtsEarnedManuallyEdited) {
@@ -5799,10 +5805,14 @@ const BusinessPOS = () => {
                                 <span style={{ color: '#047857', fontWeight: '700', fontSize: '0.8rem' }} title={selectedCustomerObj.email}>
                                     {selectedCustomerObj.email || selectedCustomerObj.phone_number || 'N/A'}
                                 </span>
-                                <span style={{ color: '#A7F3D0', fontWeight: '400' }}>|</span>
-                                <span style={{ fontWeight: '850', color: '#B45309', background: '#FFFBEB', padding: '0.15rem 0.5rem', borderRadius: '6px', border: '1px solid #FCD34D', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
-                                    ⭐ Loyalty Points: <strong>{getCustomerLtp(selectedCustomerObj)} pts</strong>
-                                </span>
+                                {loyaltyEnabled && (
+                                    <>
+                                        <span style={{ color: '#A7F3D0', fontWeight: '400' }}>|</span>
+                                        <span style={{ fontWeight: '850', color: '#B45309', background: '#FFFBEB', padding: '0.15rem 0.5rem', borderRadius: '6px', border: '1px solid #FCD34D', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                                            ⭐ Loyalty Points: <strong>{getCustomerLtp(selectedCustomerObj)} pts</strong>
+                                        </span>
+                                    </>
+                                )}
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
@@ -6538,7 +6548,7 @@ const BusinessPOS = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span>Payment Summary {!isTotalsSectionExpanded && `(${formatCurrency(finalTotal)})`}</span>
-                            {!isTotalsSectionExpanded && (
+                            {!isTotalsSectionExpanded && loyaltyEnabled && (
                                 <span style={{ fontSize: '0.62rem', color: '#15803D', fontWeight: '750', background: '#DCFCE7', padding: '1px 6px', borderRadius: '4px', textTransform: 'none' }}>
                                     ⭐ {availableCustomerPoints} Avail • +{effectivePointsEarned} Earn
                                 </span>
@@ -6661,6 +6671,7 @@ const BusinessPOS = () => {
                                     </div>
 
                                     {/* Loyalty Points: Available, Redeemed, Earned Allocation */}
+                                    {loyaltyEnabled && (
                                     <div style={{
                                         background: '#F0FDF4',
                                         padding: '0.35rem 0.5rem',
@@ -6777,6 +6788,7 @@ const BusinessPOS = () => {
                                             </div>
                                         )}
                                     </div>
+                                    )}
 
                                     {/* Selected Customer Credit Held / Outstanding Due */}
                                     {posAllowCredit && selectedCustomerObj && (() => {
