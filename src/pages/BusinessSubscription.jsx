@@ -349,12 +349,12 @@ const BusinessSubscription = () => {
                 color: '#059669',
                 badge: 'Tier 1: Starter (₹250/mo)',
                 features: [
-                    '5,000 Sales Invoices & 2,500 Purchase Bills / year',
-                    '100 Customers CRM & 50 Suppliers',
-                    'Simple Billing & Product Master (HSN/Barcode)',
+                    'Sub-IDs Locked • 5,000 Sales Invoices & 2,500 Purchase Bills / yr',
+                    'Active Stock SKUs & Product Master (HSN/Barcode)',
+                    'Basic Purchase Bills, Suppliers & Customer CRM Directory',
+                    'Simple Billing & Fixed Basic Invoice Templates',
                     'Low Stock SKU Alerts & Monthly Reports (up to 3)',
-                    'Unlimited Transaction Entries & Financial Planner',
-                    'Up to 2 Financial Groups & 5 Wallets'
+                    'Unlimited Transactions, 2 Financial Groups & 5 Wallets'
                 ]
             },
             {
@@ -366,11 +366,11 @@ const BusinessSubscription = () => {
                 color: '#16A34A',
                 badge: 'Tier 2: Micro (₹583/mo)',
                 features: [
-                    '2 Sub IDs / Roles & 1 Primary Bank Account',
-                    '15,000 Invoices & 7,500 Purchase Bills / year',
-                    '1,000 Customers CRM & 500 Suppliers',
-                    'Basic HR (5 Staff), Attendance & Automated Payroll',
-                    'GSTIN Validation (1/day), P&L & Offline GSTR',
+                    'Sub-IDs Locked • 15,000 Sales Invoices & 7,500 Purchase Bills / yr',
+                    '1 Primary Bank Account, P&L Only & Offline CSV/PDF GSTR',
+                    'Basic POs, Purchase/Sales Returns & Delivery Challan',
+                    'Custom Invoice Templates, Warranty & Marketing (5/day)',
+                    'Basic HR (5 Staff), Leaves, Reimbursements & Auto Payroll',
                     'Basic POS Terminal, Sold by Weight & 1 Thermal Format'
                 ]
             },
@@ -383,16 +383,12 @@ const BusinessSubscription = () => {
                 color: '#2563EB',
                 badge: 'Tier 3: Standard (₹899/mo)',
                 features: [
-                    '5 Sub IDs / Roles & 2 Branches (Toggle)',
-                    '10,000 Invoices & 10,000 Bills / year',
-                    '10,000 Active Stock SKUs & 5,000 Customers',
-                    '5 Staff (HR Database & Automated Payroll)',
-                    'Live E-Invoicing (3,600/yr) & E-Way Bills (1,080/yr)',
-                    'Full Statements (P&L + Balance Sheet) & BRS',
-                    'Delivery Challan & Loyalty Points Tracking',
-                    '10 GB Cloud Storage & Weekly Auto-Backup',
-                    'POS 2 Counters (2 Thermal Formats)',
-                    '1 Godown / Warehouse & Price Lists'
+                    '1 Sub-ID • 30,000 Sales Invoices & 15,000 Purchase Bills / yr',
+                    'Live E-Invoicing (3,600/yr) & Live E-Way Bills (1,080/yr)',
+                    'Full P&L & Balance Sheet, 3 Bank Accounts, BRS & Basic Auditor',
+                    'Request Stock, Full POs & Connected Suppliers/Customers',
+                    '2 Invoice Prefixes, Loyalty Points (Full) & Marketing (10/day)',
+                    '10 Staff (HR & Auto Payroll), Warehouses & POS (2 Thermal Formats)'
                 ]
             },
             {
@@ -404,15 +400,12 @@ const BusinessSubscription = () => {
                 color: '#064E3B',
                 badge: 'Tier 4: Growth (₹1,499/mo)',
                 features: [
-                    '10 Sub IDs / Roles & 5 Branches (Toggle)',
-                    '25,000 Invoices & 25,000 Bills / year',
-                    '50,000 Products & 15,000 Customers',
-                    '25 Staff (Advanced HR & Payroll)',
-                    'Live E-Invoicing (7,200/yr) & E-Way Bills (1,800/yr)',
-                    '5 Godowns & Multi-Tier Landed Cost',
-                    'API & Webhooks Access',
-                    '20 GB Cloud Storage & Daily Auto-Backup',
-                    'POS 5 Counters + Basic Kiosk Mode'
+                    '3 Sub-IDs • 50,000 Sales Invoices & 25,000 Purchase Bills / yr',
+                    'Live E-Invoicing (7,200/yr) & Live E-Way Bills (1,800/yr)',
+                    '5 Bank Accounts, BRS Rules, Transaction Locking & GSTR-1, 2B, 3B + IMS',
+                    'POs + Landed Cost, 3 Invoice Prefixes & Remove Branding',
+                    '25 Staff (Advanced HR & Auto Payroll) & Warehouses/Godowns',
+                    'Advanced POS + Basic Kiosk Mode, Custom Thermal & Manual RECON'
                 ]
             },
             {
@@ -424,14 +417,12 @@ const BusinessSubscription = () => {
                 color: '#0D9488',
                 badge: 'Tier 5: Elite (₹2,499/mo)',
                 features: [
-                    '20 Sub IDs / Roles & 15 Branches',
-                    '100,000 Invoices & 100,000 Bills / year',
-                    'Unlimited Active Stock SKUs & 25,000 Customers',
-                    '100 Staff (HR & Full Sync Payroll)',
-                    'Live E-Invoicing (10,800/yr) & E-Way Bills (3,600/yr)',
-                    '10 Godowns & Full White-Labeling',
-                    '50 GB Cloud Storage & Daily Auto-Backup',
-                    'POS 15 Counters + Customizable Kiosk Mode'
+                    '5 Sub-IDs • 1,00,000 Sales Invoices & 50,000 Purchase Bills / yr',
+                    'Live E-Invoicing (10,800/yr) & Live E-Way Bills (3,600/yr)',
+                    '10 Bank Accounts, Multi-Bank Auto-Rules & Full Activity Audit Log',
+                    'Full White-Label, Unlimited Custom Prefixes & Vendor Portal',
+                    '100 Staff (Elite HR & Payroll Sync to Accounts) & Warehouses',
+                    'Customizable Kiosk Mode, Weigh Scale Sync & Auto-RECON'
                 ]
             }
         ],

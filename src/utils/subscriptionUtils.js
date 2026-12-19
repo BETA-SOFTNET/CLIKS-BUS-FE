@@ -166,21 +166,21 @@ export const PLAN_FEATURES = {
  * Plan numeric limits & feature flags mapping
  */
 const ELITE_ALL_LIMITS = {
-    websiteUsers: 20, // Sub ID's Roles: 20 ID's
+    websiteUsers: 5, // 5 Sub-IDs
     branches: 15, // Internal Showrooms / Godowns: 15 Branches
     externalBranches: 10, // External Franchise / Partner Branches: Up to 10 External
     warehouses: 10, // Godown / Warehouse Mapping: 10 Godowns
+    bankAccounts: 10,
     invoicesPerYear: 100000,
-    billsExpensesPerYear: 100000,
+    billsExpensesPerYear: 50000,
     products: Infinity, // Active Stock SKUs: Unlimited
     customers: 25000, // Customer CRM Directory: 25,000 Customers
     vendors: Infinity,
     staff: 100, // HR & Employees Database: Elite (100 Staff)
     cloudStorageGB: 50,
     autoBackup: 'Daily',
-    eInvoicingDaily: 30, // 900/month
-    eWayBillsDaily: 10, // 300/month
-    gstinValidationDaily: 5,
+    eInvoicingYearly: 10800,
+    eWayBillsYearly: 3600,
     marketingPerDay: 40,
     reportsSales: 8,
     reportsPurchase: 6,
@@ -228,24 +228,30 @@ export const PLAN_LIMITS = {
         support: 'VIP 24/7 Email Chat'
     },
     'Starter Plan': {
-        websiteUsers: 1,
+        websiteUsers: 0, // Sub IDs Locked
         branches: 1,
         warehouses: 0,
-        invoicesPerYear: 1000,
-        billsExpensesPerYear: 1000,
-        products: 1000,
+        bankAccounts: 0,
+        invoicesPerYear: 5000,
+        billsExpensesPerYear: 2500,
+        products: Infinity,
         customers: 100,
         vendors: 50,
         staff: 0,
         inventory: 'Basic',
-        eInvoiceEWayBill: 'None',
+        eInvoicingYearly: 0,
+        eWayBillsYearly: 0,
+        eInvoiceEWayBill: 'Excluded (0/year)',
         cloudStorageGB: 1,
-        marketingPerDay: 5,
+        marketingPerDay: 0,
         reportsSales: 3,
         reportsPurchase: 2,
         reportsStock: 2,
         reportsCRM: 2,
         reportsFinance: 3,
+        segregationGoals: 5,
+        splitwiseSplits: 15,
+        financialGroups: 2,
         autoBackup: false,
         apiWebhooks: false,
         whiteLabelInvoices: false,
@@ -255,21 +261,21 @@ export const PLAN_LIMITS = {
     },
     'Trial Plan': ELITE_ALL_LIMITS,
     'Micro Plan': {
-        websiteUsers: 2, // Sub ID's Roles: 2 ID's
+        websiteUsers: 0, // Sub IDs Locked
         branches: 1,
         warehouses: 0,
-        invoicesPerYear: 5000,
-        billsExpensesPerYear: 5000,
-        products: 5000, // Active Stock SKUs
-        customers: 1000, // Customer CRM Directory
-        vendors: 100,
-        staff: 2, // HR & Employees Database: Basic (2 Staff)
+        bankAccounts: 1,
+        invoicesPerYear: 15000,
+        billsExpensesPerYear: 7500,
+        products: Infinity,
+        customers: 1000,
+        vendors: 500,
+        staff: 5, // Basic HR (5 Staff)
         cloudStorageGB: 5,
         autoBackup: 'Monthly',
-        eInvoicingDaily: 5, // 150/month
-        eWayBillsDaily: 2, // 60/month
-        gstinValidationDaily: 1,
-        marketingPerDay: 10,
+        eInvoicingYearly: 0,
+        eWayBillsYearly: 0,
+        marketingPerDay: 5,
         reportsSales: 5,
         reportsPurchase: 3,
         reportsStock: 3,
@@ -277,10 +283,11 @@ export const PLAN_LIMITS = {
         reportsFinance: 5,
         posCounters: 1,
         thermalFormats: 1,
-        segregationGoals: 10,
-        splitwiseSplits: 10,
+        segregationGoals: 5,
+        splitwiseSplits: 15,
+        financialGroups: 2,
         inventory: 'Available',
-        eInvoiceEWayBill: 'Up to 5 e-Inv / 2 E-Way per day',
+        eInvoiceEWayBill: 'Excluded (0/year)',
         apiWebhooks: false,
         whiteLabelInvoices: false,
         dataExport: 'Offline CSV/PDF',
@@ -288,22 +295,22 @@ export const PLAN_LIMITS = {
         support: 'Standard Email & Chat Support'
     },
     'Standard Plan': {
-        websiteUsers: 5, // Sub ID's Roles: 5 ID's
-        branches: 2, // Internal Showrooms / Godowns: 2 Branches
-        warehouses: 1, // Godown / Warehouse Mapping: 1 Godown
-        invoicesPerYear: 10000,
-        billsExpensesPerYear: 10000,
-        products: 10000, // Active Stock SKUs
-        customers: 5000, // Customer CRM Directory
+        websiteUsers: 1, // 1 Sub-ID
+        branches: 2,
+        warehouses: 1,
+        bankAccounts: 3,
+        invoicesPerYear: 30000,
+        billsExpensesPerYear: 15000,
+        products: Infinity,
+        customers: 5000,
         vendors: 500,
-        staff: 5, // HR & Employees Database: Basic (5 Staff)
+        staff: 10, // Basic HR (10 Staff)
         cloudStorageGB: 10,
         autoBackup: 'Weekly',
-        eInvoicingDaily: 10, // 300/month
-        eWayBillsDaily: 3, // 90/month
-        gstinValidationDaily: 2,
-        marketingPerDay: 15,
-        reportsSales: 6,
+        eInvoicingYearly: 3600,
+        eWayBillsYearly: 1080,
+        marketingPerDay: 10,
+        reportsSales: 8,
         reportsPurchase: 4,
         reportsStock: 4,
         reportsCRM: 4,
@@ -311,12 +318,13 @@ export const PLAN_LIMITS = {
         voucherScans: 10,
         posCounters: 2,
         thermalFormats: 2,
-        segregationGoals: 20,
-        splitwiseSplits: 20,
+        segregationGoals: 15,
+        splitwiseSplits: Infinity,
+        financialGroups: 15,
         automatedReminders: 10,
         multiSeriesPrefixes: 2,
         inventory: 'Available',
-        eInvoiceEWayBill: 'Up to 10 e-Inv / 3 E-Way per day',
+        eInvoiceEWayBill: '3,600 e-Inv / 1,080 E-Way per year',
         apiWebhooks: false,
         whiteLabelInvoices: false,
         dataExport: 'GSTR-1 & 3B Reports',
@@ -324,38 +332,39 @@ export const PLAN_LIMITS = {
         support: 'Priority Email & Chat Support'
     },
     'Growth Plan': {
-        websiteUsers: 10, // Sub ID's Roles: 10 ID's
-        branches: 5, // Internal Showrooms / Godowns: 5 Branches
-        externalBranches: 2, // External Franchise / Partner Branches: Up to 2 External
-        warehouses: 5, // Godown / Warehouse Mapping: 5 Godowns
-        invoicesPerYear: 25000,
+        websiteUsers: 3, // 3 Sub-IDs
+        branches: 5,
+        externalBranches: 2,
+        warehouses: 5,
+        bankAccounts: 5,
+        invoicesPerYear: 50000,
         billsExpensesPerYear: 25000,
-        products: 50000, // Active Stock SKUs: 50,000
-        customers: 15000, // Customer CRM Directory: 15,000 Customers
+        products: Infinity,
+        customers: 15000,
         vendors: 2500,
-        staff: 25, // HR & Employees Database: Advanced (25 Staff)
+        staff: 25, // Advanced HR (25 Staff)
         cloudStorageGB: 20,
         autoBackup: 'Daily',
-        eInvoicingDaily: 20, // 600/month
-        eWayBillsDaily: 5, // 150/month
-        gstinValidationDaily: 3,
+        eInvoicingYearly: 7200,
+        eWayBillsYearly: 1800,
         marketingPerDay: 20,
-        reportsSales: 8,
-        reportsPurchase: 6,
-        reportsStock: 5,
-        reportsCRM: 5,
-        reportsFinance: 13,
+        reportsSales: Infinity,
+        reportsPurchase: Infinity,
+        reportsStock: Infinity,
+        reportsCRM: Infinity,
+        reportsFinance: Infinity,
         voucherScans: 50,
-        multiSeriesPrefixes: 5,
+        multiSeriesPrefixes: 3,
         voucherAuditDaily: 5,
         posCounters: 5,
         kioskMode: 'Basic Kiosk Mode',
         thermalLayouts: 'Custom Layouts',
-        segregationGoals: 30,
-        splitwiseSplits: 30,
+        segregationGoals: Infinity,
+        splitwiseSplits: Infinity,
+        financialGroups: Infinity,
         automatedRemindersDaily: 20,
-        inventory: 'Basic Batching',
-        eInvoiceEWayBill: 'Up to 20 e-Inv / 5 E-Way per day',
+        inventory: 'Full',
+        eInvoiceEWayBill: '7,200 e-Inv / 1,800 E-Way per year',
         apiWebhooks: true,
         whiteLabelInvoices: true,
         lateFees: true,
