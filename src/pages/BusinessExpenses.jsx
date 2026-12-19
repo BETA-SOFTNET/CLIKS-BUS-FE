@@ -39,7 +39,6 @@ const BusinessExpenses = ({ defaultTab }) => {
     const { currency, formatCurrency } = useCurrency();
     const [searchParams, setSearchParams] = useSearchParams();
     const [activeTab, setActiveTab] = useState(defaultTab || searchParams.get('tab') || 'registry'); // 'registry', 'income', 'recurring', 'budget', 'claims'
-    const queryClient = useQueryClient();
     const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
     const [newIncome, setNewIncome] = useState({
         source: '',
