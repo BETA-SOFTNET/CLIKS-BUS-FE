@@ -781,7 +781,7 @@ export const AuthProvider = ({ children }) => {
         }
     }, [user?.id, token]);
 
-    const changePlan = async (newPlanName, targetCategory = null) => {
+    const changePlan = async (newPlanName, targetCategory = null, options = {}) => {
         const baseDuration = getPlanDuration(newPlanName);
 
         // Detect category if not provided
@@ -826,7 +826,9 @@ export const AuthProvider = ({ children }) => {
                 startDate: now.toISOString(),
                 expiryDate: expiryDate,
                 valid_until: expiryDate,
-                updated_at: now.toISOString()
+                updated_at: now.toISOString(),
+                ...(Array.isArray(options?.addons) && options.addons.length > 0 ? { addons: options.addons } : {}),
+                ...(options?.totalPaid !== undefined ? { totalPaid: options.totalPaid, gstAmount: options.gstAmount } : {})
             }
         };
         try {

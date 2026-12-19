@@ -46,7 +46,11 @@ import {
     PercentCircle,
     TrendingUp,
     PlusCircle,
-    Filter
+    Filter,
+    ShoppingCart,
+    Plus,
+    Minus,
+    X
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { load } from '@cashfreepayments/cashfree-js';
@@ -74,6 +78,62 @@ const BusinessSubscription = () => {
     const [trialConfig, setTrialConfig] = useState({ default_trial_days: tokenTrialDays, trial_enabled: true });
     const [firmMembersCount, setFirmMembersCount] = useState(3);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
+
+    // Subscription & Add-ons Cart State
+    const [cartPlan, setCartPlan] = useState(null);
+    const [isCartModalOpen, setIsCartModalOpen] = useState(false);
+    const [addonCart, setAddonCart] = useState({});
+    const [cloudStorageTier, setCloudStorageTier] = useState('10gb');
+
+    const getTierRank = (planName) => {
+        const n = String(planName || '').toLowerCase();
+        if (n.includes('elite')) return 5;
+        if (n.includes('growth')) return 4;
+        if (n.includes('standard')) return 3;
+        if (n.includes('micro')) return 2;
+        if (n.includes('starter')) return 1;
+        return 5;
+    };
+
+    const getAddonUnitPrice = (addon) => {
+        if (!addon) return 0;
+        if (addon.id === 'cloud_storage' && Array.isArray(addon.options)) {
+            const opt = addon.options.find(o => o.id === cloudStorageTier) || addon.options[0];
+            return opt?.yearly || 0;
+        }
+        return Number(addon.unitPriceYearly ?? addon.unitPriceMonthly ?? 0);
+    };
+
+    const updateAddonQty = (addon, delta) => {
+        setAddonCart(prev => {
+            const current = prev[addon.id] || 0;
+            const maxQty = addon.maxQty || 99;
+            const next = Math.max(0, Math.min(maxQty, current + delta));
+            const updated = { ...prev };
+            if (next === 0) {
+                delete updated[addon.id];
+            } else {
+                updated[addon.id] = next;
+            }
+            return updated;
+        });
+    };
+
+    const selectedAddonCount = Object.values(addonCart).reduce((sum, q) => sum + (Number(q) || 0), 0);
+
+    const addonsSubtotal = CLIKS_OPTIONAL_ADDONS.reduce((sum, addon) => {
+        const qty = addonCart[addon.id] || 0;
+        if (!qty) return sum;
+        return sum + getAddonUnitPrice(addon) * qty;
+    }, 0);
+
+    const getPlanBasePrice = (tier) => {
+        if (!tier) return 0;
+        if (tier.name === 'Fin-Pro Firm') {
+            return 1499 + Math.max(0, firmMembersCount - 3) * 299;
+        }
+        return Number(tier.priceAnnually || tier.price || 0);
+    };
 
     useEffect(() => {
         profileService.getTrialConfig()
@@ -190,20 +250,40 @@ const BusinessSubscription = () => {
             }
         }
         
-        let amt = tier.priceAnnually || tier.price;
-        if (tier.name === 'Fin-Pro Firm') {
-            amt = 1499 + Math.max(0, firmMembersCount - 3) * 299;
-        }
-        
+        setCartPlan(tier);
+        setIsCartModalOpen(true);
+    };
+
+    const executeGatewayPayment = async () => {
+        if (!cartPlan) return;
+        const planBase = getPlanBasePrice(cartPlan);
+        const subtotalExclGst = planBase + addonsSubtotal;
+        const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
+        const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
+
         try {
             setIsProcessing(true);
             const generatedOrderId = `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`;
             let paymentSessionId = null;
 
+            const selectedAddonsPayload = CLIKS_OPTIONAL_ADDONS
+                .filter(a => (addonCart[a.id] || 0) > 0)
+                .map(a => ({
+                    id: a.id,
+                    name: a.name,
+                    quantity: addonCart[a.id],
+                    unitPrice: getAddonUnitPrice(a),
+                    ...(a.id === 'cloud_storage' ? { storageTier: cloudStorageTier } : {})
+                }));
+
             const backendData = await apiClient.post('/payments/create-order', {
-                amount: 1, // Testing ₹1 checkout (revert to `amt` after testing)
+                amount: totalWithGst,
                 orderId: generatedOrderId,
-                currency: currency?.code || 'INR'
+                currency: currency?.code || 'INR',
+                planName: cartPlan.name,
+                addons: selectedAddonsPayload,
+                subtotalExclGst,
+                gstAmount
             });
 
             if (backendData && backendData.data && backendData.data.payment_session_id) {
@@ -223,7 +303,14 @@ const BusinessSubscription = () => {
             if (result.error) {
                 alert("Gateway Interrupted: " + result.error.message);
             } else {
-                await changePlan(tier.name);
+                await changePlan(cartPlan.name, null, {
+                    addons: selectedAddonsPayload,
+                    totalPaid: totalWithGst,
+                    gstAmount
+                });
+                setIsCartModalOpen(false);
+                setAddonCart({});
+                setCartPlan(null);
             }
 
         } catch (err) {
@@ -235,8 +322,15 @@ const BusinessSubscription = () => {
             );
 
             if (shouldSimulate) {
-                await changePlan(tier.name);
-                alert(`Successfully simulated upgrade to ${tier.name}!`);
+                await changePlan(cartPlan.name, null, {
+                    addons: selectedAddonsPayload,
+                    totalPaid: totalWithGst,
+                    gstAmount
+                });
+                setIsCartModalOpen(false);
+                setAddonCart({});
+                setCartPlan(null);
+                alert(`Successfully simulated upgrade to ${cartPlan.name}!`);
             }
         } finally {
             setIsProcessing(false);
@@ -459,13 +553,22 @@ const BusinessSubscription = () => {
             }
         }
 
+        const bizSub = user?.active_subscriptions?.business;
+        const purchasedAddons = Array.isArray(bizSub?.addons) ? bizSub.addons : [];
+        if (bizSub?.totalPaid !== undefined && bizSub?.totalPaid !== null) {
+            amount = Number(bizSub.totalPaid) || amount;
+        }
+        const tierLabel = purchasedAddons.length > 0
+            ? `${user.tier} + ${purchasedAddons.map(a => `${a.name} (x${a.quantity})`).join(', ')}`
+            : user.tier;
+
         const billingDate = user.updated_at ? new Date(user.updated_at) : new Date();
 
         return [
             { 
                 id: `INV-${billingDate.getFullYear()}-${String(billingDate.getMonth() + 1).padStart(2, '0')}${Math.floor(Math.random() * 90) + 10}`, 
                 date: billingDate.toISOString().split('T')[0], 
-                tier: user.tier, 
+                tier: tierLabel, 
                 amount: amount, 
                 status: 'Paid', 
                 method: 'Cashfree PG' 
@@ -1497,7 +1600,23 @@ const BusinessSubscription = () => {
             })()}
 
             {/* Pricing Tiers Selection Grid */}
-            <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', marginBottom: '1.25rem' }}>Upgrade Workspace Tier</h3>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Upgrade Workspace Tier</h3>
+                <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    padding: '0.35rem 0.85rem',
+                    borderRadius: '999px',
+                    background: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    color: '#92400E',
+                    fontSize: '0.78rem',
+                    fontWeight: '750',
+                    whiteSpace: 'nowrap'
+                }}>
+                    All prices are exclusive of 18% GST
+                </span>
+            </div>
             <div style={{
                 overflowX: 'auto',
                 paddingTop: '6px',
@@ -1784,15 +1903,15 @@ const BusinessSubscription = () => {
                                     {isAnnual ? (
                                         <>
                                             <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem' }}>
-                                                Billed annually at {formatCurrency(price)} / yr
+                                                Billed annually at {formatCurrency(price)} / yr (+18% GST)
                                             </div>
                                             <div style={{ fontSize: '0.71rem', fontWeight: '500', color: '#94A3B8', marginTop: '0.15rem' }}>
-                                                (Equivalent to {formatCurrency(monthlyEquiv)} per month)
+                                                (Equivalent to {formatCurrency(monthlyEquiv)} per month • Excl. of GST)
                                             </div>
                                         </>
                                     ) : (
                                         <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748B', marginTop: '0.35rem' }}>
-                                            (Billed every month)
+                                            (Billed every month • Excl. of 18% GST)
                                         </div>
                                     )}
                                 </div>
@@ -1992,7 +2111,21 @@ const BusinessSubscription = () => {
                         </div>
 
                         {/* Search & Global Accordion Controls */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
+                            <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '0.45rem 0.9rem',
+                                borderRadius: '999px',
+                                background: '#FEF3C7',
+                                border: '1px solid #FDE68A',
+                                color: '#92400E',
+                                fontSize: '0.78rem',
+                                fontWeight: '750',
+                                whiteSpace: 'nowrap'
+                            }}>
+                                Exclusive of 18% GST
+                            </span>
                             {/* Live Search Input */}
                             <div style={{ position: 'relative', minWidth: '280px' }}>
                                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
@@ -2453,30 +2586,91 @@ const BusinessSubscription = () => {
                                             <th style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>Monthly Rate</th>
                                             <th style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>Annual Rate</th>
                                             <th style={{ padding: '1rem 1.5rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>What it Includes</th>
+                                            <th style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569', textAlign: 'center', minWidth: '170px' }}>Add to Cart</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {CLIKS_OPTIONAL_ADDONS.map((addon, aIdx) => (
-                                            <tr key={aIdx} className={`cmp-row ${aIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}>
-                                                <td style={{ padding: '0.9rem 1.5rem', fontWeight: '800', fontSize: '0.9rem', color: '#064E3B' }}>
-                                                    {addon.name || addon.addon}
-                                                </td>
-                                                <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#1E293B' }}>
-                                                    {addon.pricingMonth || addon.price}
-                                                </td>
-                                                <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#2563EB' }}>
-                                                    {addon.pricingYear || addon.yearlyPrice}
-                                                </td>
-                                                <td style={{ padding: '0.9rem 1.5rem', fontSize: '0.84rem', color: '#64748B', fontWeight: '500' }}>
-                                                    <div>{addon.desc || addon.description}</div>
-                                                    {addon.minTier && (
-                                                        <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#059669', marginTop: '0.25rem' }}>
-                                                            Available from: {addon.minTier}
+                                        {CLIKS_OPTIONAL_ADDONS.map((addon, aIdx) => {
+                                            const qty = addonCart[addon.id] || 0;
+                                            return (
+                                                <tr key={aIdx} className={`cmp-row ${aIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}>
+                                                    <td style={{ padding: '0.9rem 1.5rem', fontWeight: '800', fontSize: '0.9rem', color: '#064E3B' }}>
+                                                        {addon.name || addon.addon}
+                                                    </td>
+                                                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#1E293B' }}>
+                                                        {addon.pricingMonth || addon.price}
+                                                    </td>
+                                                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#2563EB' }}>
+                                                        {addon.pricingYear || addon.yearlyPrice}
+                                                    </td>
+                                                    <td style={{ padding: '0.9rem 1.5rem', fontSize: '0.84rem', color: '#64748B', fontWeight: '500' }}>
+                                                        <div>{addon.desc || addon.description}</div>
+                                                        {addon.minTier && (
+                                                            <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#059669', marginTop: '0.25rem' }}>
+                                                                Available from: {addon.minTier}
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td style={{ padding: '0.9rem 1.25rem', textAlign: 'center' }}>
+                                                        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                                                            {addon.id === 'cloud_storage' && (
+                                                                <select
+                                                                    value={cloudStorageTier}
+                                                                    onChange={(e) => setCloudStorageTier(e.target.value)}
+                                                                    style={{ fontSize: '0.75rem', fontWeight: '700', padding: '4px 8px', borderRadius: '8px', border: '1px solid #CBD5E1', color: '#0F172A', background: '#FFFFFF' }}
+                                                                >
+                                                                    {addon.options.map(opt => (
+                                                                        <option key={opt.id} value={opt.id}>
+                                                                            {opt.label} ({formatCurrency(opt.yearly)}/yr)
+                                                                        </option>
+                                                                    ))}
+                                                                </select>
+                                                            )}
+                                                            {qty === 0 ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateAddonQty(addon, 1)}
+                                                                    style={{
+                                                                        display: 'inline-flex',
+                                                                        alignItems: 'center',
+                                                                        gap: '5px',
+                                                                        padding: '0.45rem 0.9rem',
+                                                                        borderRadius: '10px',
+                                                                        background: '#ECFDF5',
+                                                                        color: '#065F46',
+                                                                        border: '1px solid #A7F3D0',
+                                                                        fontSize: '0.78rem',
+                                                                        fontWeight: '800',
+                                                                        cursor: 'pointer'
+                                                                    }}
+                                                                >
+                                                                    <Plus size={14} /> Add
+                                                                </button>
+                                                            ) : (
+                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#ECFDF5', border: '1px solid #10B981', borderRadius: '10px', padding: '3px 6px' }}>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => updateAddonQty(addon, -1)}
+                                                                        style={{ width: '24px', height: '24px', borderRadius: '6px', border: 'none', background: '#FFFFFF', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                                                    >
+                                                                        <Minus size={13} />
+                                                                    </button>
+                                                                    <span style={{ fontSize: '0.82rem', fontWeight: '850', color: '#064E3B', minWidth: '18px', textAlign: 'center' }}>{qty}</span>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => updateAddonQty(addon, 1)}
+                                                                        disabled={addon.maxQty && qty >= addon.maxQty}
+                                                                        style={{ width: '24px', height: '24px', borderRadius: '6px', border: 'none', background: '#059669', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: (addon.maxQty && qty >= addon.maxQty) ? 'not-allowed' : 'pointer', opacity: (addon.maxQty && qty >= addon.maxQty) ? 0.45 : 1 }}
+                                                                    >
+                                                                        <Plus size={13} />
+                                                                    </button>
+                                                                </div>
+                                                            )}
                                                         </div>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
@@ -2521,6 +2715,295 @@ const BusinessSubscription = () => {
             </div>
 
             {/* 🛡 ICAI Verification Guard Modal */}
+            {/* Floating Add-on Cart Bar */}
+            {selectedAddonCount > 0 && !isCartModalOpen && (
+                <div style={{
+                    position: 'fixed',
+                    bottom: '24px',
+                    right: '24px',
+                    zIndex: 900,
+                    background: '#064E3B',
+                    color: '#FFFFFF',
+                    padding: '0.85rem 1.25rem',
+                    borderRadius: '16px',
+                    boxShadow: '0 20px 30px -10px rgba(6, 78, 59, 0.45)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '1rem'
+                }}>
+                    <ShoppingCart size={20} />
+                    <div>
+                        <div style={{ fontSize: '0.82rem', fontWeight: '800' }}>
+                            {selectedAddonCount} Add-on{selectedAddonCount > 1 ? 's' : ''} in Cart
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: '#A7F3D0', fontWeight: '600' }}>
+                            {formatCurrency(addonsSubtotal)} / yr (+18% GST)
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (cartPlan) {
+                                setIsCartModalOpen(true);
+                            } else {
+                                window.scrollTo({ top: 350, behavior: 'smooth' });
+                            }
+                        }}
+                        style={{
+                            padding: '0.5rem 0.9rem',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: '#10B981',
+                            color: '#FFFFFF',
+                            fontWeight: '800',
+                            fontSize: '0.78rem',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        {cartPlan ? 'Review Cart' : 'Select a Plan'}
+                    </button>
+                </div>
+            )}
+
+            {/* Subscription & Add-ons Checkout Cart Modal */}
+            {isCartModalOpen && cartPlan && (() => {
+                const planBase = getPlanBasePrice(cartPlan);
+                const planRank = getTierRank(cartPlan.name);
+                const subtotalExclGst = planBase + addonsSubtotal;
+                const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
+                const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
+
+                return (
+                    <div style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+                        backdropFilter: 'blur(6px)',
+                        zIndex: 9998,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '16px'
+                    }}>
+                        <div style={{
+                            background: '#FFFFFF',
+                            borderRadius: '24px',
+                            width: '100%',
+                            maxWidth: '640px',
+                            maxHeight: '90vh',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            overflow: 'hidden',
+                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.3)',
+                            border: '1px solid #E2E8F0'
+                        }}>
+                            {/* Header */}
+                            <div style={{
+                                padding: '18px 24px',
+                                background: 'linear-gradient(135deg, #064E3B 0%, #0F766E 100%)',
+                                color: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between'
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <ShoppingCart size={20} />
+                                    <div>
+                                        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850' }}>
+                                            Subscription &amp; Add-ons Cart
+                                        </h3>
+                                        <p style={{ margin: 0, fontSize: '0.76rem', color: '#CCFBF1', fontWeight: '500' }}>
+                                            Customize your plan with optional capability add-ons before checkout
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCartModalOpen(false)}
+                                    style={{ border: 'none', background: 'rgba(255,255,255,0.15)', color: '#FFFFFF', borderRadius: '10px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+
+                            {/* Body */}
+                            <div style={{ padding: '20px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                {/* Selected Plan */}
+                                <div style={{
+                                    padding: '14px 16px',
+                                    borderRadius: '14px',
+                                    background: '#F0FDF4',
+                                    border: '1px solid #BBF7D0',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: '12px'
+                                }}>
+                                    <div>
+                                        <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#15803D', textTransform: 'uppercase' }}>Selected Plan</span>
+                                        <div style={{ fontSize: '1rem', fontWeight: '850', color: '#064E3B' }}>{cartPlan.name}</div>
+                                        <div style={{ fontSize: '0.76rem', color: '#475569' }}>Annual Billing • Excl. of 18% GST</div>
+                                    </div>
+                                    <div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#064E3B' }}>
+                                        {formatCurrency(planBase)}
+                                    </div>
+                                </div>
+
+                                {/* Optional Add-ons List */}
+                                <div>
+                                    <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#334155', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                        Optional Add-ons (Annual)
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        {CLIKS_OPTIONAL_ADDONS.map(addon => {
+                                            const qty = addonCart[addon.id] || 0;
+                                            const isEligible = !addon.minTierRank || planRank >= addon.minTierRank;
+                                            const unitPrice = getAddonUnitPrice(addon);
+                                            return (
+                                                <div key={addon.id} style={{
+                                                    padding: '10px 14px',
+                                                    borderRadius: '12px',
+                                                    border: qty > 0 ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                                                    background: !isEligible ? '#F8FAFC' : (qty > 0 ? '#ECFDF5' : '#FFFFFF'),
+                                                    opacity: isEligible ? 1 : 0.6,
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'space-between',
+                                                    gap: '12px',
+                                                    flexWrap: 'wrap'
+                                                }}>
+                                                    <div style={{ flex: 1, minWidth: '200px' }}>
+                                                        <div style={{ fontSize: '0.86rem', fontWeight: '800', color: '#0F172A' }}>{addon.name}</div>
+                                                        <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: '600' }}>
+                                                            {formatCurrency(unitPrice)} / {addon.unitLabel || 'unit'} / yr
+                                                            {!isEligible && ` • Requires ${addon.minTier}`}
+                                                        </div>
+                                                        {addon.id === 'cloud_storage' && isEligible && (
+                                                            <select
+                                                                value={cloudStorageTier}
+                                                                onChange={(e) => setCloudStorageTier(e.target.value)}
+                                                                style={{ marginTop: '4px', fontSize: '0.74rem', fontWeight: '700', padding: '3px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF' }}
+                                                            >
+                                                                {addon.options.map(opt => (
+                                                                    <option key={opt.id} value={opt.id}>
+                                                                        {opt.label} — {formatCurrency(opt.yearly)}/yr
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        )}
+                                                    </div>
+
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                        {!isEligible ? (
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94A3B8' }}>Not in tier</span>
+                                                        ) : qty === 0 ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => updateAddonQty(addon, 1)}
+                                                                style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#065F46', fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                                                            >
+                                                                <Plus size={13} /> Add
+                                                            </button>
+                                                        ) : (
+                                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#FFFFFF', border: '1px solid #10B981', borderRadius: '8px', padding: '2px 6px' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateAddonQty(addon, -1)}
+                                                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#F1F5F9', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                                                >
+                                                                    <Minus size={12} />
+                                                                </button>
+                                                                <span style={{ fontSize: '0.8rem', fontWeight: '850', minWidth: '16px', textAlign: 'center' }}>{qty}</span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateAddonQty(addon, 1)}
+                                                                    disabled={addon.maxQty && qty >= addon.maxQty}
+                                                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#059669', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: (addon.maxQty && qty >= addon.maxQty) ? 'not-allowed' : 'pointer', opacity: (addon.maxQty && qty >= addon.maxQty) ? 0.45 : 1 }}
+                                                                >
+                                                                    <Plus size={12} />
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Price Breakdown */}
+                                <div style={{
+                                    padding: '14px 16px',
+                                    borderRadius: '14px',
+                                    background: '#F8FAFC',
+                                    border: '1px solid #E2E8F0',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '6px',
+                                    fontSize: '0.84rem'
+                                }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                        <span>Plan Price ({cartPlan.name})</span>
+                                        <span>{formatCurrency(planBase)}</span>
+                                    </div>
+                                    {addonsSubtotal > 0 && (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                            <span>Selected Add-ons ({selectedAddonCount})</span>
+                                            <span>{formatCurrency(addonsSubtotal)}</span>
+                                        </div>
+                                    )}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', fontWeight: '700', paddingTop: '4px', borderTop: '1px dashed #CBD5E1' }}>
+                                        <span>Subtotal (Excl. GST)</span>
+                                        <span>{formatCurrency(subtotalExclGst)}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#B45309', fontWeight: '700' }}>
+                                        <span>GST (18%)</span>
+                                        <span>+{formatCurrency(gstAmount)}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#064E3B', fontWeight: '900', fontSize: '1.05rem', paddingTop: '6px', borderTop: '1px solid #CBD5E1' }}>
+                                        <span>Total Payable (Incl. GST)</span>
+                                        <span>{formatCurrency(totalWithGst)}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Footer */}
+                            <div style={{ padding: '16px 24px', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end', gap: '10px', background: '#FFFFFF' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCartModalOpen(false)}
+                                    style={{ padding: '10px 18px', borderRadius: '12px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: '750', fontSize: '0.85rem', cursor: 'pointer' }}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={isProcessing}
+                                    onClick={executeGatewayPayment}
+                                    style={{
+                                        padding: '10px 22px',
+                                        borderRadius: '12px',
+                                        border: 'none',
+                                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                        color: '#FFFFFF',
+                                        fontWeight: '850',
+                                        fontSize: '0.88rem',
+                                        cursor: isProcessing ? 'not-allowed' : 'pointer',
+                                        opacity: isProcessing ? 0.7 : 1,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
+                                    }}
+                                >
+                                    <span>{isProcessing ? 'Processing...' : `Proceed to Pay ${formatCurrency(totalWithGst)}`}</span>
+                                    <ArrowRight size={16} />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
+
             {showIcaiGuardModal && (
                 <div style={{
                     position: 'fixed',

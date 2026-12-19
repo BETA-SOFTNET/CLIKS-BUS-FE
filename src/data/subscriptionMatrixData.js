@@ -136,7 +136,11 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Add additional staff logins with custom role permissions for billing clerks, salesmen, and warehouse managers.',
         monthlyPrice: '₹119 / user / month',
         yearlyPrice: '₹1,428 / user / year',
-        minTier: '2nd plan (Tier 2 Micro and above)'
+        unitPriceMonthly: 119,
+        unitPriceYearly: 1428,
+        unitLabel: 'user',
+        minTier: '2nd plan (Tier 2 Micro and above)',
+        minTierRank: 2
     },
     {
         id: 'extra_branches',
@@ -144,7 +148,11 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Add dedicated showroom or godown locations with isolated stock tracking, local tax filing, and unique billing prefixes. Operates with independent GSTINs, purchases stock from your central hub as B2B sales (rather than simple inventory transfers), and maintains separate books.',
         monthlyPrice: '₹600 / branch / month',
         yearlyPrice: '₹7,200 / branch / year (if billed annually) + 10,000 Invoices + 1 Warehouse',
-        minTier: 'Last two plans (Tier 4 Growth and Tier 5 Elite)'
+        unitPriceMonthly: 600,
+        unitPriceYearly: 7200,
+        unitLabel: 'branch',
+        minTier: 'Last two plans (Tier 4 Growth and Tier 5 Elite)',
+        minTierRank: 4
     },
     {
         id: 'cloud_storage',
@@ -152,7 +160,15 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Expand cloud document storage to store purchase bills, vendor receipts, delivery challans, and item images.',
         monthlyPrice: '10 GB: ₹149 / mo | 25 GB: ₹349 / mo | 50 GB: ₹599 / mo',
         yearlyPrice: '10 GB: ₹1,788 / yr + usage | 25 GB: ₹4,188 / yr + usage | 50 GB: ₹7,188 / yr + usage',
-        minTier: 'All plans'
+        options: [
+            { id: '10gb', label: '10 GB', monthly: 149, yearly: 1788 },
+            { id: '25gb', label: '25 GB', monthly: 349, yearly: 4188 },
+            { id: '50gb', label: '50 GB', monthly: 599, yearly: 7188 }
+        ],
+        unitLabel: 'pack',
+        maxQty: 1,
+        minTier: 'All plans',
+        minTierRank: 1
     },
     {
         id: 'eway_bill_packs',
@@ -160,7 +176,11 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Top-up pack of 500 direct GST portal API credits for generating transport permits and signed e-invoices when yearly quotas are exceeded.',
         monthlyPrice: '₹299 / pack (500 APIs)',
         yearlyPrice: '₹299 / pack (500 APIs)',
-        minTier: '3rd plan (Tier 3 Standard and above)'
+        unitPriceMonthly: 299,
+        unitPriceYearly: 299,
+        unitLabel: 'pack',
+        minTier: '3rd plan (Tier 3 Standard and above)',
+        minTierRank: 3
     },
     {
         id: 'priority_support',
@@ -168,7 +188,12 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Access dedicated phone hotline with under 30-minute SLA, dedicated CA account manager, and screen-share assistance.',
         monthlyPrice: '₹799 / month',
         yearlyPrice: '₹9,588 / year',
-        minTier: '3rd plan (Tier 3 Standard and above)'
+        unitPriceMonthly: 799,
+        unitPriceYearly: 9588,
+        unitLabel: 'plan',
+        maxQty: 1,
+        minTier: '3rd plan (Tier 3 Standard and above)',
+        minTierRank: 3
     },
     {
         id: 'sales_einvoice_packs',
@@ -176,7 +201,11 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Dedicated sales E-invoice APIs to extend yearly quotas, giving instant access to higher usability of IRN generation.',
         monthlyPrice: '₹299 / pack (500 APIs)',
         yearlyPrice: '₹299 / pack (500 APIs)',
-        minTier: '3rd plan (Tier 3 Standard and above)'
+        unitPriceMonthly: 299,
+        unitPriceYearly: 299,
+        unitLabel: 'pack',
+        minTier: '3rd plan (Tier 3 Standard and above)',
+        minTierRank: 3
     },
     {
         id: 'employees',
@@ -184,11 +213,16 @@ export const SUBSCRIPTION_ADDONS = [
         description: 'Use the Employee add-on to add more employees and manage their payroll, personal details, and IT declarations efficiently.',
         monthlyPrice: '₹60 / employee / month',
         yearlyPrice: '₹720 / employee / year',
-        minTier: '2nd plan (Tier 2 Micro and above)'
+        unitPriceMonthly: 60,
+        unitPriceYearly: 720,
+        unitLabel: 'employee',
+        minTier: '2nd plan (Tier 2 Micro and above)',
+        minTierRank: 2
     }
 ];
 
 export const CLIKS_OPTIONAL_ADDONS = SUBSCRIPTION_ADDONS.map((a) => ({
+    ...a,
     addon: a.name,
     desc: a.description,
     price: a.monthlyPrice,
