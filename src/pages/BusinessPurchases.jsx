@@ -207,6 +207,7 @@ const BusinessPurchases = () => {
     // Handle instant PO/Bill/Return creation and tab deep linking via Quick Actions Shortcut
     const [searchParams, setSearchParams] = useSearchParams();
     React.useEffect(() => {
+        if (!window.location.pathname.includes('/purchases')) return;
         const create = searchParams.get('create');
         const tab = searchParams.get('tab');
         

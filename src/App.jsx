@@ -247,9 +247,9 @@ function AuthenticatedApp() {
     <ProtectedRoute>
       <ErrorBoundary>
         <MainLayout>
-          <div key={`${user?.id || user?.email || 'guest'}-${location.pathname}`} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
+          <div key={user?.id || user?.email || 'guest'} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
             <Suspense fallback={<PageLoader />}>
-              <Routes location={location}>
+              <Routes>
                 {/* Root Redirect */}
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/books" element={<Navigate to="/dashboard" replace />} />
