@@ -1283,91 +1283,27 @@ const BusinessSubscription = () => {
                     <p className="subscription-subtitle" style={{ fontWeight: '500' }}>Manage your active workspace tier, features access, and transaction statements.</p>
                 </div>
                 
-                {/* Billing Badge */}
-                <div className="sub-billing-cycle-badge" style={{ display: 'flex', padding: '0.6rem 1.25rem', borderRadius: '14px', alignItems: 'center', gap: '0.5rem' }}>
-                    <span className="sub-billing-cycle-label" style={{ fontWeight: '800', fontSize: '0.85rem' }}>Annual Billing Cycle</span>
-                    <span style={{ background: '#1B6B3A', color: 'white', fontSize: '0.65rem', padding: '0.15rem 0.4rem', borderRadius: '6px', fontWeight: '800' }}>ACTIVE</span>
+                {/* Billing Badge + Compact Active Plan Pill */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.55rem 1rem', borderRadius: '14px', background: renewal.gradient, color: 'white', boxShadow: `0 6px 14px -4px ${renewal.color}40` }}>
+                        <Sparkles size={14} />
+                        <span style={{ fontSize: '0.72rem', fontWeight: '700', opacity: 0.9, textTransform: 'uppercase' }}>Active:</span>
+                        <span style={{ fontSize: '0.85rem', fontWeight: '900' }}>{selectedTier}</span>
+                        {selectedTier !== 'Free Plan' && (
+                            <span style={{ background: 'rgba(255,255,255,0.2)', fontSize: '0.72rem', fontWeight: '800', padding: '0.15rem 0.5rem', borderRadius: '8px' }}>
+                                {planDaysRemaining || 0}d left
+                            </span>
+                        )}
+                    </div>
+                    <div className="sub-billing-cycle-badge" style={{ display: 'flex', padding: '0.6rem 1.25rem', borderRadius: '14px', alignItems: 'center', gap: '0.5rem' }}>
+                        <span className="sub-billing-cycle-label" style={{ fontWeight: '800', fontSize: '0.85rem' }}>Annual Billing Cycle</span>
+                        <span style={{ background: '#1B6B3A', color: 'white', fontSize: '0.65rem', padding: '0.15rem 0.4rem', borderRadius: '6px', fontWeight: '800' }}>ACTIVE</span>
+                    </div>
                 </div>
             </div>
 
             {/* Scrollable Main Content Wrapper */}
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '2rem' }}>
-
-            {/* Current Tier Widget */}
-            <div style={{ 
-                background: renewal.gradient, 
-                borderRadius: '24px', 
-                padding: '1.25rem 2rem', 
-                color: 'white', 
-                marginBottom: '2rem', 
-                position: 'relative', 
-                overflow: 'hidden', 
-                boxShadow: `0 12px 20px -8px ${renewal.color}30`, 
-                transition: 'all 0.5s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '1.5rem'
-            }}>
-                <div style={{ position: 'absolute', right: '-50px', top: '-50px', width: '200px', height: '200px', background: 'rgba(255,255,255,0.03)', borderRadius: '50%', pointerEvents: 'none' }} />
-                
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
-                    <div style={{ background: 'rgba(255,255,255,0.15)', width: '48px', height: '48px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Sparkles size={20} />
-                    </div>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.9 }}>Active Plan:</span>
-                            <h2 style={{ fontSize: '1.5rem', fontWeight: '900', margin: 0, lineHeight: 1.2 }}>{selectedTier}</h2>
-                        </div>
-                        <p style={{ color: '#DCF2E4', fontWeight: '500', fontSize: '0.85rem', margin: 0, opacity: 0.95 }}>{renewal.desc}</p>
-                    </div>
-                </div>
-
-                <div style={{ 
-                    background: 'rgba(255, 255, 255, 0.1)', 
-                    padding: '0.75rem 1.5rem', 
-                    borderRadius: '16px', 
-                    border: '1px solid rgba(255,255,255,0.12)', 
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '1.5rem',
-                    flexWrap: 'wrap'
-                }}>
-                    <div style={{ textAlign: 'left' }}>
-                        <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>
-                            {selectedTier === 'Trial Plan' ? 'Trial Period Remaining' : 'Next Renewal'}
-                        </p>
-                        <h3 style={{ fontSize: '1.1rem', fontWeight: '900', margin: 0 }}>
-                            {selectedTier === 'Free Plan' ? '-' : selectedTier === 'Trial Plan' ? `${planDaysRemaining || 0} Trial Days (${(() => {
-                                const d = new Date();
-                                d.setDate(d.getDate() + (planDaysRemaining || 0));
-                                return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                            })()})` : (() => {
-                                const d = new Date();
-                                d.setDate(d.getDate() + (planDaysRemaining || 0));
-                                return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                            })()}
-                        </h3>
-                    </div>
-                    <div style={{ width: '1px', height: '24px', background: 'rgba(255,255,255,0.2)' }} />
-                    <div style={{ textAlign: 'left' }}>
-                        <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#DCF2E4', textTransform: 'uppercase', margin: 0, letterSpacing: '0.05em' }}>
-                            {selectedTier === 'Trial Plan' ? 'After Trial Ends' : 'Renewal Amount'}
-                        </p>
-                        <p style={{ fontSize: '1.1rem', fontWeight: '900', margin: 0 }}>
-                            {selectedTier === 'Trial Plan' ? (
-                                <>Free Plan <span style={{ fontSize: '0.75rem', fontWeight: '600', opacity: 0.85 }}>(Auto Switch)</span></>
-                            ) : selectedTier === 'Free Plan' ? (
-                                <>{formatCurrency(0)} <span style={{ fontSize: '0.75rem', fontWeight: '500', opacity: 0.8 }}>Free Tier</span></>
-                            ) : (
-                                <>{formatCurrency(renewal.price)} <span style={{ fontSize: '0.75rem', fontWeight: '500', opacity: 0.8 }}>+ GST</span></>
-                            )}
-                        </p>
-                    </div>
-                </div>
-            </div>
 
             {/* Custom Modern Tabs */}
             {/* Only Books (Business) subscription is active; Fin-Pro & PLD subscriptions are hidden */}
@@ -1798,7 +1734,7 @@ const BusinessSubscription = () => {
 
                                 {/* Row 3: Title & Description */}
                                 <h4 className="plan-title" style={{ fontSize: '1.15rem', fontWeight: '850', color: '#0F172A', margin: '0 0 0.35rem 0' }}>
-                                    {tier.name}
+                                    {tier.name.replace(/\s*Plan$/i, '')}
                                 </h4>
                                 <p className="plan-desc" style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: '500', lineHeight: 1.45, margin: '0 0 0.9rem 0', minHeight: '36px' }}>
                                     {tier.desc}
@@ -2201,8 +2137,8 @@ const BusinessSubscription = () => {
                                         {/* Column 2: Starter Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#059669', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
-                                            <div style={{ fontSize: '1rem', fontWeight: '800' }}>₹3,000<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹250 / mo</div>
+                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹250<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹3,000 / yr</div>
                                             {selectedTier === 'Starter Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
@@ -2231,8 +2167,8 @@ const BusinessSubscription = () => {
                                         {/* Column 3: Micro Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#16A34A', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Micro</div>
-                                            <div style={{ fontSize: '1rem', fontWeight: '800' }}>₹6,996<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹583 / mo</div>
+                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹583<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹6,996 / yr</div>
                                             {selectedTier === 'Micro Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
@@ -2277,8 +2213,8 @@ const BusinessSubscription = () => {
                                                 RECOMMENDED
                                             </div>
                                             <div style={{ fontSize: '1.2rem', fontWeight: '900', marginBottom: '0.2rem', marginTop: '0.4rem' }}>Standard</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹10,788<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹899 / mo</div>
+                                            <div style={{ fontSize: '1.08rem', fontWeight: '800' }}>₹899<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹10,788 / yr</div>
                                             {selectedTier === 'Standard Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
@@ -2308,8 +2244,8 @@ const BusinessSubscription = () => {
                                         {/* Column 5: Growth Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#0284C7', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Growth</div>
-                                            <div style={{ fontSize: '1rem', fontWeight: '800' }}>₹17,988<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹1,499 / mo</div>
+                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹1,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹17,988 / yr</div>
                                             {selectedTier === 'Growth Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
@@ -2338,8 +2274,8 @@ const BusinessSubscription = () => {
                                         {/* Column 6: Elite Suite */}
                                         <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Elite</div>
-                                            <div style={{ fontSize: '1rem', fontWeight: '800' }}>₹29,988<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / yr</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹2,499 / mo</div>
+                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹2,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹29,988 / yr</div>
                                             {selectedTier === 'Elite Suite' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
