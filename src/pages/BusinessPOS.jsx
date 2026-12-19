@@ -802,7 +802,7 @@ const BusinessPOS = () => {
 
     const posKioskEnabled = localPosKioskEnabled !== null
         ? localPosKioskEnabled
-        : parseBoolFlag(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled, true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled, false);
 
     const posAllowCredit = localPosAllowCredit !== null
         ? localPosAllowCredit
