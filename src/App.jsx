@@ -81,6 +81,8 @@ import PublicInvoiceDetails from './pages/PublicInvoiceDetails';
 import BusinessCalculator from './pages/BusinessCalculator';
 import FinancialCalculators from './pages/calculators/FinancialCalculators';
 import BusinessLauncher from './pages/BusinessLauncher';
+import PartnerLaunchDesk from './pages/social/PartnerLaunchDesk';
+import NotFound from './pages/NotFound';
 import PermissionManager from './components/PermissionManager';
 import BusinessBranches from './pages/BusinessBranches';
 import Join from './pages/Join';
@@ -245,9 +247,9 @@ function AuthenticatedApp() {
     <ProtectedRoute>
       <ErrorBoundary>
         <MainLayout>
-          <div key={`${user?.id || user?.email || 'guest'}-${location.pathname}`} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
+          <div key={user?.id || user?.email || 'guest'} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
             <Suspense fallback={<PageLoader />}>
-              <Routes location={location}>
+              <Routes>
                 {/* Root Redirect */}
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/books" element={<Navigate to="/dashboard" replace />} />
@@ -373,42 +375,7 @@ function AuthenticatedApp() {
                 />
                 <Route path="/customization" element={<BusinessCustomization />} />
                 <Route path="/social/meetup" element={<Navigate to="/social/betaclub" replace />} />
-                <Route
-                    path="/social/betaclub"
-                    element={
-                        <div style={{
-                            maxWidth: '640px',
-                            margin: '4rem auto',
-                            padding: '2.5rem',
-                            background: '#FFFFFF',
-                            borderRadius: '20px',
-                            border: '1px solid #E2E8F0',
-                            textAlign: 'center',
-                            boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.06)'
-                        }}>
-                            <span style={{
-                                display: 'inline-block',
-                                padding: '0.35rem 0.9rem',
-                                borderRadius: '999px',
-                                background: '#FEF3C7',
-                                color: '#B45309',
-                                fontSize: '0.75rem',
-                                fontWeight: '800',
-                                letterSpacing: '0.05em',
-                                textTransform: 'uppercase',
-                                marginBottom: '1rem'
-                            }}>
-                                Coming Soon
-                            </span>
-                            <h2 style={{ fontSize: '1.6rem', fontWeight: '850', color: '#0F172A', margin: '0 0 0.65rem 0' }}>
-                                Partner Launch Desk (PLD)
-                            </h2>
-                            <p style={{ fontSize: '0.95rem', color: '#64748B', margin: 0, lineHeight: 1.6 }}>
-                                Partner Launch Desk is currently under development and will be available soon. Please use Trading docs in the meantime.
-                            </p>
-                        </div>
-                    }
-                />
+                <Route path="/social/betaclub" element={<PartnerLaunchDesk />} />
                 <Route path="/social/betaclub/admin" element={<Navigate to="/adminlogin" replace />} />
                 <Route path="/social/betaclub/adminlogin" element={<Navigate to="/adminlogin" replace />} />
                 <Route path="/social/investors" element={<Navigate to="/social/betaclub" replace />} />
@@ -433,6 +400,7 @@ function AuthenticatedApp() {
                 <Route path="/lens" element={<BusinessPlaceholder title="Lens" />} />
                 <Route path="/weather" element={<BusinessPlaceholder title="Weather" />} />
                 <Route path="/news" element={<BusinessPlaceholder title="News" />} />
+                <Route path="*" element={<NotFound />} />
 
               </Routes>
             </Suspense>

@@ -1,0 +1,106 @@
+.pld-page {
+    display: flex;
+    min-height: 100%;
+    padding: clamp(12px, 3vmin, 32px);
+    box-sizing: border-box;
+}
+
+.pld-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    margin: auto;
+    width: min(100%, 660px);
+    padding: clamp(20px, 4vmin, 44px) clamp(14px, 4vw, 48px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(12px, 2.3vh, 22px);
+    text-align: center;
+    background: white;
+    border: 1px solid #dceee5;
+    border-radius: 24px;
+    box-shadow: 0 14px 42px #09593810, 0 3px 10px #09593808;
+}
+
+.pld-card::before,
+.pld-card::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(ellipse 53% 54% at 0 -15%,
+        #cef5df, #e2faed 68%, #edfcf4 68.5%, #f7fefa 83%, transparent 83.5%);
+}
+
+.pld-card::after { transform: rotate(180deg); }
+
+.pld-rocket {
+    width: min(85%, 310px);
+    height: clamp(100px, 23vh, 196px);
+}
+
+.pld-card h1 {
+    margin: 0;
+    font-size: clamp(22px, 3vw, 32px);
+    line-height: 1.2;
+    font-weight: 750;
+    letter-spacing: -.03em;
+    color: #112e27;
+}
+
+.pld-status, .pld-status span, .pld-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-weight: 600;
+}
+
+.pld-status span {
+    padding: 7px 18px;
+    border-radius: 999px;
+    border: 1px solid #FCD34D;
+    background: #FEF3C7;
+    color: #B45309;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.pld-status::before, .pld-status::after {
+    content: '';
+    width: 18px;
+    height: 24px;
+    background: #f59e0b;
+    clip-path: polygon(28% 0,100% 23%,94% 32%,22% 9%,28% 0,28% 45%,85% 45%,85% 55%,0 55%,0 45%,28% 45%,28% 91%,94% 68%,100% 77%,28% 100%,22% 91%,28% 91%);
+}
+
+.pld-status::after { transform: scaleX(-1); }
+
+.pld-card p {
+    margin: 0;
+    max-width: 475px;
+    color: #526276;
+    font-size: clamp(15px, 1.4vw, 17px);
+    line-height: 1.6;
+    text-wrap: balance;
+}
+
+.pld-note {
+    background: #edfbf3;
+    color: #08764e;
+    border-radius: 14px;
+    padding: 14px 20px;
+    font-size: clamp(14px, 1.3vw, 16px);
+    line-height: 1.5;
+    text-wrap: balance;
+}
+
+.pld-note svg { flex-shrink: 0; }
+
+@media (max-height: 580px) {
+    .pld-card { gap: 8px; padding-block: 12px; }
+    .pld-rocket { height: 16vh; }
+    .pld-note { padding-block: 8px; }
+}

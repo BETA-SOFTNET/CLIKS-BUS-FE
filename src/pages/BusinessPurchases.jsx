@@ -207,6 +207,7 @@ const BusinessPurchases = () => {
     // Handle instant PO/Bill/Return creation and tab deep linking via Quick Actions Shortcut
     const [searchParams, setSearchParams] = useSearchParams();
     React.useEffect(() => {
+        if (!window.location.pathname.includes('/purchases')) return;
         const create = searchParams.get('create');
         const tab = searchParams.get('tab');
         
@@ -517,6 +518,106 @@ const BusinessPurchases = () => {
         } catch (e) {
             alert(e?.response?.data?.message || 'Failed to dispatch WhatsApp message');
         }
+    };
+
+    const handlePrintPurchaseDoc = (doc) => {
+        if (!doc) return;
+        const docLabel = doc.doc_type === 'BILL'
+            ? 'Purchase Bill'
+            : (doc.doc_type === 'RETURN' ? 'Purchase Return' : 'Purchase Order');
+        const items = Array.isArray(doc.items) ? doc.items : [];
+        const itemsHtml = items.length > 0
+            ? items.map((item, idx) => `
+                <tr>
+                    <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;">${idx + 1}</td>
+                    <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;">${item.product_name || item.name || 'Item'}${item.sku ? `<div style="font-size:11px;color:#64748b;">SKU: ${item.sku}</div>` : ''}</td>
+                    <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;">${item.quantity || 0} ${item.primary_unit || ''}</td>
+                    <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;">${formatCurrency(parseFloat(item.purchase_price || item.price || 0))}</td>
+                    <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;">${item.gst_percentage ?? 0}%</td>
+                    <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${formatCurrency(parseFloat(item.total || 0))}</td>
+                </tr>
+            `).join('')
+            : `<tr><td colspan="6" style="padding:16px;text-align:center;color:#64748b;">No line items recorded</td></tr>`;
+
+        const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${docLabel} - ${doc.purchase_number || doc.id}</title>
+<style>
+  body { font-family: 'Inter', Arial, sans-serif; color: #0f172a; margin: 28px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 14px; margin-bottom: 18px; }
+  .title { font-size: 22px; font-weight: 800; margin: 0; color: #064e3b; }
+  .meta { font-size: 13px; color: #475569; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; font-size: 13px; }
+  .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 18px; }
+  th { background: #f1f5f9; text-align: left; padding: 9px 10px; font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 1px solid #cbd5e1; }
+  .totals { width: 280px; margin-left: auto; font-size: 13px; }
+  .totals-row { display: flex; justify-content: space-between; padding: 4px 0; }
+  .grand { font-size: 16px; font-weight: 800; border-top: 2px solid #0f172a; padding-top: 8px; margin-top: 6px; color: #064e3b; }
+  @media print { body { margin: 12px; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">${docLabel}</h1>
+      <div class="meta">Document #: <strong>${doc.purchase_number || doc.id || 'N/A'}</strong></div>
+    </div>
+    <div style="text-align:right;font-size:13px;">
+      <div>Date: <strong>${doc.purchase_date || '—'}</strong></div>
+      <div>Due Date: <strong>${doc.due_date || '—'}</strong></div>
+      <div>Status: <strong>${doc.status || 'Pending'}</strong></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="box">
+      <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Supplier</div>
+      <div style="font-weight:700;font-size:14px;">${doc.supplier_name || 'N/A'}</div>
+      ${doc.supplier_gstin ? `<div>GSTIN: ${doc.supplier_gstin}</div>` : ''}
+      ${doc.billing_address ? `<div>${doc.billing_address}</div>` : ''}
+      ${doc.contact_number ? `<div>Phone: ${doc.contact_number}</div>` : ''}
+    </div>
+    <div class="box">
+      <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Order &amp; Payment</div>
+      <div>Warehouse: <strong>${doc.warehouse_id || 'Main Godown'}</strong></div>
+      <div>Payment Mode: <strong>${doc.payment_mode || 'Credit'}</strong></div>
+      <div>Payment Status: <strong>${doc.payment_status || 'pending'}</strong></div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Item</th>
+        <th style="text-align:right;">Qty</th>
+        <th style="text-align:right;">Rate</th>
+        <th style="text-align:right;">GST</th>
+        <th style="text-align:right;">Total</th>
+      </tr>
+    </thead>
+    <tbody>${itemsHtml}</tbody>
+  </table>
+  <div class="totals">
+    <div class="totals-row"><span>Subtotal</span><span>${formatCurrency(parseFloat(doc.subtotal || 0))}</span></div>
+    <div class="totals-row"><span>Discount</span><span>-${formatCurrency(parseFloat(doc.total_discount || 0))}</span></div>
+    <div class="totals-row"><span>Total Tax</span><span>${formatCurrency(parseFloat(doc.total_tax || 0))}</span></div>
+    ${parseFloat(doc.shipping_charge || 0) > 0 ? `<div class="totals-row"><span>Shipping</span><span>${formatCurrency(parseFloat(doc.shipping_charge))}</span></div>` : ''}
+    <div class="totals-row grand"><span>Grand Total</span><span>${formatCurrency(parseFloat(doc.grand_total || 0))}</span></div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+        const win = window.open('', '_blank', 'width=880,height=920');
+        if (!win) {
+            alert('Please allow pop-ups to print this purchase document.');
+            return;
+        }
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
     };
 
     const { data: allReturns = [] } = useQuery({
@@ -1175,13 +1276,13 @@ const BusinessPurchases = () => {
     };
 
     const filteredPOs = purchaseOrders.filter(po => 
-        po.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        po.purchase_number.includes(searchTerm)
+        (po.supplier_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (po.purchase_number || '').includes(searchTerm)
     );
 
     const filteredBills = purchaseBills.filter(bill => 
-        bill.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        bill.purchase_number.includes(searchTerm)
+        (bill.supplier_name || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+        (bill.purchase_number || '').includes(searchTerm)
     );
 
     // Report aggregates (Parse floats explicitly to prevent string concatenation / floating-point leaks)
@@ -1225,14 +1326,6 @@ const BusinessPurchases = () => {
                         <ArrowRightLeft size={14} /> Request Stock
                     </button>
                     <button 
-                        onClick={handleDownloadPurchases}
-                        disabled={isPurchaseExporting}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', fontWeight: '750', fontSize: '0.82rem', cursor: isPurchaseExporting ? 'wait' : 'pointer', transition: 'all 0.15s' }}
-                        title="Download all purchases with full database columns as CSV"
-                    >
-                        <Download size={14} /> {isPurchaseExporting ? 'Downloading...' : 'Download Purchases (CSV)'}
-                    </button>
-                    <button 
                         onClick={() => {
                             resetPurchaseForm('PO');
                             setCreateDocType('PO');
@@ -1244,7 +1337,7 @@ const BusinessPurchases = () => {
                     </button>
                     <button 
                         onClick={() => {
-                            if (billLimit && billLimit !== Infinity && purchases.length >= billLimit) {
+                            if (billLimit && billLimit !== Infinity && purchaseBills.length >= billLimit) {
                                 alert(`Purchase bills limit reached (${billLimit.toLocaleString()} Bills on ${activePlan}). Please upgrade your subscription plan to record more bills.`);
                                 navigate('/subscription');
                                 return;
@@ -1873,7 +1966,7 @@ const BusinessPurchases = () => {
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => window.print()}
+                                                    onClick={() => handlePrintPurchaseDoc(po)}
                                                     title="Print Purchase Order"
                                                     style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
                                                 >
@@ -2191,7 +2284,7 @@ const BusinessPurchases = () => {
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            onClick={() => window.print()}
+                                                            onClick={() => handlePrintPurchaseDoc(bill)}
                                                             title="Print Purchase Bill"
                                                             style={{ padding: '0.4rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
                                                         >

@@ -4,6 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { 
     Printer, 
     Download, 
+    Save,
     Copy, 
     RotateCcw, 
     Settings2, 
@@ -201,6 +202,39 @@ const BusinessBarcode = () => {
     };
 
     const [codeValue, setCodeValue] = useState('');
+    const [isSavingBarcode, setIsSavingBarcode] = useState(false);
+
+    const handleSaveBarcode = async () => {
+        const cleanCode = String(codeValue || '').trim();
+        if (!cleanCode) {
+            alert('Please enter or select a barcode value first.');
+            return;
+        }
+        try {
+            setIsSavingBarcode(true);
+            if (selectedStockId) {
+                await productsService.createBarcode(selectedStockId, { barcode: cleanCode });
+                await loadInventoryProducts();
+                alert(`Barcode "${cleanCode}" saved to product successfully!`);
+            } else {
+                const existing = JSON.parse(localStorage.getItem('cliks_saved_barcodes') || '[]');
+                const entry = {
+                    id: Date.now(),
+                    barcode: cleanCode,
+                    codeType,
+                    labelDetails,
+                    savedAt: new Date().toISOString()
+                };
+                localStorage.setItem('cliks_saved_barcodes', JSON.stringify([entry, ...existing.slice(0, 49)]));
+                alert(`Barcode "${cleanCode}" saved! Select a product from the catalog if you also want to assign it to a product.`);
+            }
+        } catch (err) {
+            console.error('Failed to save barcode:', err);
+            alert(err?.response?.data?.message || err?.message || 'Failed to save barcode.');
+        } finally {
+            setIsSavingBarcode(false);
+        }
+    };
     const [codeType, setCodeType] = useState('CODE128'); // 'QR' as alternate
     const [encodeCustomData, setEncodeCustomData] = useState(false);
     
@@ -1378,6 +1412,14 @@ const BusinessBarcode = () => {
                         style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: '10px', border: '1px solid #1B6B3A', background: '#E8F5EE', color: '#1B6B3A', fontWeight: '750', cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                         <FileSpreadsheet size={18} />
                         Bulk CSV Upload ({bulkItems.length})
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={handleSaveBarcode}
+                        disabled={isSavingBarcode}
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.25rem', borderRadius: '10px', border: '1px solid #2563EB', background: '#EFF6FF', color: '#1D4ED8', fontWeight: '750', cursor: isSavingBarcode ? 'wait' : 'pointer', opacity: isSavingBarcode ? 0.7 : 1, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                        <Save size={18} />
+                        {isSavingBarcode ? 'Saving...' : 'Save Barcode'}
                     </button>
                     <button 
                         onClick={handlePrint}

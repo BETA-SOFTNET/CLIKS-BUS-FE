@@ -223,7 +223,7 @@ const BusinessPOS = () => {
     const [discountType, setDiscountType] = useState('percentage'); // 'percentage' | 'flat'
     const [discountVal, setDiscountVal] = useState(0);
     const [taxRate, setTaxRate] = useState(18); // Default GST
-    const [customTaxAmount, setCustomTaxAmount] = useState(null);
+    const [customTaxPercent, setCustomTaxPercent] = useState(null);
     const [isTaxManuallyEdited, setIsTaxManuallyEdited] = useState(false);
     const [isEditingTaxInSummary, setIsEditingTaxInSummary] = useState(false);
     const [paymentMode] = useState('Cash');
@@ -802,7 +802,7 @@ const BusinessPOS = () => {
 
     const posKioskEnabled = localPosKioskEnabled !== null
         ? localPosKioskEnabled
-        : parseBoolFlag(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled, true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_kiosk_enabled ?? loyaltyProgramSettings?.posKioskEnabled ?? activeConfig?.pos_kiosk_enabled, false);
 
     const posAllowCredit = localPosAllowCredit !== null
         ? localPosAllowCredit
@@ -1788,29 +1788,40 @@ const BusinessPOS = () => {
                 });
 
                 const uniqueMap = new Map();
+                const seenNames = new Map();
                 allItems.forEach(item => {
                     if (!item.name) return;
                     const skuPart = (item.sku || '').toLowerCase().trim();
                     const namePart = (item.name || '').toLowerCase().trim();
-                    const whPart = (item.warehouse_id || item.location || '').toLowerCase().trim();
-                    const idPart = item.id !== undefined && item.id !== null ? String(item.id) : '';
 
-                    const key = skuPart
-                        ? `${skuPart}_${whPart}`
-                        : (idPart ? `${item.source}_${idPart}_${whPart}` : `${namePart}_${whPart}`);
+                    const existingKey = (skuPart && uniqueMap.has(skuPart))
+                        ? skuPart
+                        : (namePart && seenNames.has(namePart) ? seenNames.get(namePart) : null);
+
+                    const key = existingKey || skuPart || namePart;
+                    if (!key) return;
 
                     if (!uniqueMap.has(key)) {
                         uniqueMap.set(key, item);
+                        if (namePart) seenNames.set(namePart, key);
                     } else {
                         const existing = uniqueMap.get(key);
+                        const isUnlimitedMerged = Boolean(item.isUnlimited || existing.isUnlimited);
                         uniqueMap.set(key, {
                             ...existing,
-                            tax_percentage: existing.tax_percentage !== undefined && existing.tax_percentage !== null ? existing.tax_percentage : (item.tax_percentage !== undefined && item.tax_percentage !== null ? item.tax_percentage : 0),
+                            sku: existing.sku || item.sku || '',
+                            price: existing.price > 0 ? existing.price : (item.price || 0),
+                            tax_percentage: existing.tax_percentage !== undefined && existing.tax_percentage !== null && existing.tax_percentage !== 0
+                                ? existing.tax_percentage
+                                : (item.tax_percentage !== undefined && item.tax_percentage !== null ? item.tax_percentage : 0),
                             hsn_code: existing.hsn_code || item.hsn_code || '',
                             hsnCode: existing.hsnCode || item.hsnCode || '',
                             barcode: existing.barcode || item.barcode || '',
-                            isUnlimited: Boolean(item.isUnlimited || existing.isUnlimited),
-                            quantity: item.isUnlimited ? 999999 : (existing.quantity || item.quantity)
+                            image_url: existing.image_url || item.image_url || null,
+                            imageUrl: existing.imageUrl || item.imageUrl || null,
+                            image: existing.image || item.image || null,
+                            isUnlimited: isUnlimitedMerged,
+                            quantity: isUnlimitedMerged ? 999999 : (existing.quantity > 0 ? existing.quantity : (item.quantity || 0))
                         });
                     }
                 });
@@ -2096,7 +2107,7 @@ const BusinessPOS = () => {
             setActiveHeldCartInfo(null);
             setIsCreditMode(false);
             setCreditReceivedAmount('');
-            setCustomTaxAmount(null);
+            setCustomTaxPercent(null);
             setIsTaxManuallyEdited(false);
             setIsEditingTaxInSummary(false);
 
@@ -3457,13 +3468,23 @@ const BusinessPOS = () => {
         return acc + (discountedItemTotal * (itemTaxRate / 100));
     }, 0));
 
-    // Effective tax: owner's custom override or auto-calculated from items
-    const effectiveTax = isTaxManuallyEdited && customTaxAmount !== null
-        ? Math.max(0, parseFloat(customTaxAmount) || 0)
+    // Effective tax: owner's custom percentage override or auto-calculated from items
+    const effectiveTax = isTaxManuallyEdited && customTaxPercent !== null
+        ? Math.max(0, Math.round(discountedTotal * ((parseFloat(customTaxPercent) || 0) / 100) * 100) / 100)
         : calculatedTax;
 
-    // Customer loyalty points allocation is always active in POS billing
-    const loyaltyEnabled = true;
+    const currentGstPercent = isTaxManuallyEdited && customTaxPercent !== null
+        ? customTaxPercent
+        : (discountedTotal > 0 ? Math.round((calculatedTax / discountedTotal) * 10000) / 100 : 0);
+
+    // Customer loyalty points allocation follows master settings / loyalty program settings
+    const loyaltyEnabled = loyaltyProgramSettings?.loyaltyEnabled !== undefined
+        ? Boolean(loyaltyProgramSettings.loyaltyEnabled)
+        : (loyaltyProgramSettings?.loyalty !== undefined
+            ? Boolean(loyaltyProgramSettings.loyalty)
+            : (activeConfig?.loyaltyEnabled !== undefined
+                ? Boolean(activeConfig.loyaltyEnabled)
+                : (activeConfig?.loyalty !== undefined ? Boolean(activeConfig.loyalty) : true)));
 
     const rsPer1Point = loyaltyProgramSettings?.loyaltyRsPer1Point !== undefined 
         ? Number(loyaltyProgramSettings.loyaltyRsPer1Point) 
@@ -3517,7 +3538,7 @@ const BusinessPOS = () => {
         }
     }
     const autoEarnedPoints = (loyaltyEnabled && rsPer1Point > 0) ? Math.floor((finalTotal / rsPer1Point) * tierMultiplier) : 0;
-    const effectivePointsEarned = isPtsEarnedManuallyEdited ? (parseFloat(loyaltyPointsEarned) || 0) : autoEarnedPoints;
+    const effectivePointsEarned = loyaltyEnabled ? (isPtsEarnedManuallyEdited ? (parseFloat(loyaltyPointsEarned) || 0) : autoEarnedPoints) : 0;
 
     React.useEffect(() => {
         if (!isPtsEarnedManuallyEdited) {
@@ -3711,7 +3732,7 @@ const BusinessPOS = () => {
             setIsPtsEarnedManuallyEdited(false);
             setDiscountVal(0);
             setActiveHeldCartInfo(null);
-            setCustomTaxAmount(null);
+            setCustomTaxPercent(null);
             setIsTaxManuallyEdited(false);
             setIsEditingTaxInSummary(false);
         }
@@ -5799,10 +5820,14 @@ const BusinessPOS = () => {
                                 <span style={{ color: '#047857', fontWeight: '700', fontSize: '0.8rem' }} title={selectedCustomerObj.email}>
                                     {selectedCustomerObj.email || selectedCustomerObj.phone_number || 'N/A'}
                                 </span>
-                                <span style={{ color: '#A7F3D0', fontWeight: '400' }}>|</span>
-                                <span style={{ fontWeight: '850', color: '#B45309', background: '#FFFBEB', padding: '0.15rem 0.5rem', borderRadius: '6px', border: '1px solid #FCD34D', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
-                                    ⭐ Loyalty Points: <strong>{getCustomerLtp(selectedCustomerObj)} pts</strong>
-                                </span>
+                                {loyaltyEnabled && (
+                                    <>
+                                        <span style={{ color: '#A7F3D0', fontWeight: '400' }}>|</span>
+                                        <span style={{ fontWeight: '850', color: '#B45309', background: '#FFFBEB', padding: '0.15rem 0.5rem', borderRadius: '6px', border: '1px solid #FCD34D', fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                                            ⭐ Loyalty Points: <strong>{getCustomerLtp(selectedCustomerObj)} pts</strong>
+                                        </span>
+                                    </>
+                                )}
                             </div>
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
@@ -6538,7 +6563,7 @@ const BusinessPOS = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span>Payment Summary {!isTotalsSectionExpanded && `(${formatCurrency(finalTotal)})`}</span>
-                            {!isTotalsSectionExpanded && (
+                            {!isTotalsSectionExpanded && loyaltyEnabled && (
                                 <span style={{ fontSize: '0.62rem', color: '#15803D', fontWeight: '750', background: '#DCFCE7', padding: '1px 6px', borderRadius: '4px', textTransform: 'none' }}>
                                     ⭐ {availableCustomerPoints} Avail • +{effectivePointsEarned} Earn
                                 </span>
@@ -6661,6 +6686,7 @@ const BusinessPOS = () => {
                                     </div>
 
                                     {/* Loyalty Points: Available, Redeemed, Earned Allocation */}
+                                    {loyaltyEnabled && (
                                     <div style={{
                                         background: '#F0FDF4',
                                         padding: '0.35rem 0.5rem',
@@ -6777,6 +6803,7 @@ const BusinessPOS = () => {
                                             </div>
                                         )}
                                     </div>
+                                    )}
 
                                     {/* Selected Customer Credit Held / Outstanding Due */}
                                     {posAllowCredit && selectedCustomerObj && (() => {
@@ -6952,7 +6979,7 @@ const BusinessPOS = () => {
                                                     <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569' }}>Total GST</span>
                                                     {isTaxManuallyEdited && (
                                                         <span style={{ fontSize: '0.55rem', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '1px 4px', borderRadius: '4px' }}>
-                                                            Custom
+                                                            Custom ({customTaxPercent}%)
                                                         </span>
                                                     )}
                                                     {isGstBreakdownExpanded ? <ChevronUp size={12} color="#64748B" /> : <ChevronDown size={12} color="#64748B" />}
@@ -6960,20 +6987,21 @@ const BusinessPOS = () => {
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                     {isEditingTaxInSummary ? (
                                                         <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }} onClick={(e) => e.stopPropagation()}>
-                                                            <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#64748B' }}>{currency.symbol}</span>
                                                             <input
                                                                 type="number"
                                                                 step="any"
                                                                 min="0"
-                                                                value={customTaxAmount !== null ? customTaxAmount : effectiveTax}
+                                                                max="100"
+                                                                value={customTaxPercent !== null ? customTaxPercent : currentGstPercent}
                                                                 onChange={(e) => {
-                                                                    const val = Math.max(0, parseFloat(e.target.value) || 0);
-                                                                    setCustomTaxAmount(val);
+                                                                    const val = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                                                                    setCustomTaxPercent(val);
                                                                     setIsTaxManuallyEdited(true);
                                                                 }}
-                                                                style={{ width: '68px', padding: '1px 4px', fontSize: '0.76rem', fontWeight: '800', border: '1.5px solid #2563EB', borderRadius: '4px', outline: 'none', background: '#FFFFFF' }}
+                                                                style={{ width: '58px', padding: '1px 4px', fontSize: '0.76rem', fontWeight: '800', border: '1.5px solid #2563EB', borderRadius: '4px', outline: 'none', background: '#FFFFFF' }}
                                                                 autoFocus
                                                             />
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B' }}>%</span>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setIsEditingTaxInSummary(false)}
@@ -6985,7 +7013,7 @@ const BusinessPOS = () => {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => {
-                                                                    setCustomTaxAmount(null);
+                                                                    setCustomTaxPercent(null);
                                                                     setIsTaxManuallyEdited(false);
                                                                     setIsEditingTaxInSummary(false);
                                                                 }}

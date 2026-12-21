@@ -12,7 +12,9 @@ import '../App.css';
 import { Toggle } from '../components/ui/toggle';
 import { settingsService, profileService, caService } from '../services';
 import { customPrompt } from '../utils/customConfirm';
-import { useCurrency, useLanguage } from '../context';
+import { useCurrency, useLanguage, useAuth } from '../context';
+import { getPlanLimit } from '../utils/subscriptionUtils';
+import DataImportExportSection from '../components/settings/DataImportExportSection';
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z0-9]{13}$/i;
 
@@ -62,6 +64,9 @@ const BusinessCustomization = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [showPin, setShowPin] = useState(false);
     const { currency } = useCurrency();
+    const { selectedPlan, user } = useAuth();
+    const activePlan = selectedPlan || user?.tier || 'Free Plan';
+    const isEwayEnabledInPlan = getPlanLimit(activePlan, 'eWayBillsYearly') > 0;
     const { t, language, setLanguage } = useLanguage();
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
@@ -834,7 +839,8 @@ const BusinessCustomization = () => {
         { id: 'accounting', label: t('tabAccounting', 'Accounting'), icon: Calculator, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadow: 'rgba(59, 130, 246, 0.2)' },
         { id: 'payment', label: t('tabPayment', 'Payment'), icon: Coins, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadow: 'rgba(59, 130, 246, 0.2)' },
         { id: 'finPro', label: t('tabFinPro', 'FIN-PRO'), icon: Zap, gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', shadow: 'rgba(245, 158, 11, 0.2)' },
-        { id: 'betaClub', label: t('tabBetaClub', 'Beta Club'), icon: Crown, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadow: 'rgba(139, 92, 246, 0.2)' }
+        { id: 'betaClub', label: t('tabBetaClub', 'Beta Club'), icon: Crown, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadow: 'rgba(139, 92, 246, 0.2)' },
+        { id: 'bulkUpload', label: t('tabBulkUpload', 'Bulk Import & Export'), icon: UploadCloud, gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', shadow: 'rgba(16, 185, 129, 0.2)' }
     ];
 
     const renderContent = () => {
@@ -849,6 +855,7 @@ const BusinessCustomization = () => {
             case 'payment': return renderPayment();
             case 'finPro': return renderFinPro();
             case 'betaClub': return renderBetaClub();
+            case 'bulkUpload': return <DataImportExportSection />;
             default: return null;
         }
     };
@@ -1911,7 +1918,9 @@ const BusinessCustomization = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
                 <CustomizationCard title="More Transaction Features" icon={Sliders}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                        <CheckboxWithLabel label="E-way bill no" checked={config.ewayBill} onChange={() => handleToggle('ewayBill')} />
+                        {isEwayEnabledInPlan && (
+                            <CheckboxWithLabel label="E-way bill no" checked={config.ewayBill} onChange={() => handleToggle('ewayBill')} />
+                        )}
                         <CheckboxWithLabel label="Quick Entry" checked={config.quickEntry} onChange={() => handleToggle('quickEntry')} />
                         <CheckboxWithLabel label="Do not Show Invoice Preview" checked={config.noInvoicePreview} onChange={() => handleToggle('noInvoicePreview')} />
                         <CheckboxWithLabel label="Enable Passcode for transaction edit/delete" checked={config.passcodeTxn} onChange={() => handleToggle('passcodeTxn')} />

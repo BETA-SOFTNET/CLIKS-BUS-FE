@@ -716,72 +716,15 @@ const BusinessSuppliers = () => {
 
     const handleGstinChange = (rawVal) => {
         const cleanVal = rawVal.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15);
-        setFormData(prev => ({ ...prev, gstin: cleanVal }));
+        setFormData(prev => ({
+            ...prev,
+            gstin: cleanVal,
+            ...(cleanVal.length === 15 ? { pan_number: cleanVal.slice(2, 12), tax_type: 'registered' } : {})
+        }));
         setGstinVerifyError('');
+        setGstinVerifiedData(null);
+        setIsVerifyingGstin(false);
         if (formErrors.gstin) setFormErrors(prev => ({ ...prev, gstin: null }));
-
-        if (debounceTimeoutRef.current) {
-            clearTimeout(debounceTimeoutRef.current);
-        }
-
-        if (cleanVal.length === 15) {
-            // Check frontend session cache first to eliminate duplicate API calls
-            if (gstinCacheRef.current.has(cleanVal)) {
-                const cachedData = gstinCacheRef.current.get(cleanVal);
-                setGstinVerifiedData(cachedData);
-                setFormData(prev => ({
-                    ...prev,
-                    gstin: cleanVal,
-                    company_name: prev.company_name || cachedData.tradeName || cachedData.legalName || '',
-                    supplier_name: prev.supplier_name || cachedData.legalName || cachedData.tradeName || '',
-                    pan_number: cleanVal.slice(2, 12),
-                    tax_type: cachedData.registrationType?.toLowerCase().includes('comp') ? 'unregistered' : 'registered',
-                    place_of_supply: cachedData.state || prev.place_of_supply,
-                    billing_address: prev.billing_address || cachedData.address || '',
-                    shipping_address: prev.shipping_address || cachedData.address || '',
-                    city: prev.city || cachedData.city || '',
-                    state: prev.state || cachedData.state || '',
-                    pincode: prev.pincode || cachedData.pincode || ''
-                }));
-                setIsVerifyingGstin(false);
-                return;
-            }
-
-            setIsVerifyingGstin(true);
-            debounceTimeoutRef.current = setTimeout(async () => {
-                try {
-                    const data = await complianceService.verifyGstin(cleanVal);
-                    gstinCacheRef.current.set(cleanVal, data);
-                    setGstinVerifiedData(data);
-                    setFormData(prev => ({
-                        ...prev,
-                        gstin: cleanVal,
-                        company_name: prev.company_name || data.tradeName || data.legalName || '',
-                        supplier_name: prev.supplier_name || data.legalName || data.tradeName || '',
-                        pan_number: cleanVal.slice(2, 12),
-                        tax_type: data.registrationType?.toLowerCase().includes('comp') ? 'unregistered' : 'registered',
-                        place_of_supply: data.state || prev.place_of_supply,
-                        billing_address: prev.billing_address || data.address || '',
-                        shipping_address: prev.shipping_address || data.address || '',
-                        city: prev.city || data.city || '',
-                        state: prev.state || data.state || '',
-                        pincode: prev.pincode || data.pincode || ''
-                    }));
-                } catch (err) {
-                    console.error('Vendor GSTIN verification error:', err);
-                    const errMsg = err.response?.status === 429
-                        ? 'Rate limit reached (15 lookups/min). Please wait a moment before trying again.'
-                        : (err.response?.data?.message || err.message || 'GSTIN verification failed');
-                    setGstinVerifyError(errMsg);
-                    setGstinVerifiedData(null);
-                } finally {
-                    setIsVerifyingGstin(false);
-                }
-            }, 400);
-        } else {
-            setGstinVerifiedData(null);
-            setIsVerifyingGstin(false);
-        }
     };
 
     const handleOpenCreateModal = () => {
@@ -1390,22 +1333,6 @@ const BusinessSuppliers = () => {
                     <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Manage vendor demographics, credit limits, purchase ledgers, and outward payables aging summaries.</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <button 
-                        onClick={handleDownloadSuppliers}
-                        disabled={isExporting}
-                        style={{ 
-                            display: 'flex', alignItems: 'center', gap: '0.5rem', 
-                            padding: '0.65rem 1.25rem', borderRadius: '10px', 
-                            background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', 
-                            fontWeight: '800', fontSize: '0.85rem', cursor: isExporting ? 'wait' : 'pointer',
-                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.04)'
-                        }}
-                        title="Download all suppliers with full database columns as CSV"
-                    >
-                        <Download size={18} />
-                        {isExporting ? 'Downloading...' : 'Download Suppliers (CSV)'}
-                    </button>
-
                     <button 
                         onClick={handleOpenCreateModal}
                         style={{ 

@@ -1693,7 +1693,7 @@ const BusinessStaffing = () => {
                 joining_date: newEmp.joining_date
             }),
             deduct_tds: newEmp.deduct_tds ? 1 : 0,
-            emergency_contact: JSON.stringify({ name: finalEmergName, phone: finalEmergPhone }),
+            emergency_contact: JSON.stringify({ name: finalEmergName, phone: cleanEmergPhone }),
             bank_details: JSON.stringify({
                 bank_name: finalBankName,
                 account_number: finalAccountNo,
@@ -2053,14 +2053,6 @@ const BusinessStaffing = () => {
                     <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Manage whole workforce life cycle: Central Profiles database, Employment designations, Payroll PF/ESI bank accounts, Leaves, Shifts, and Performance ratings.</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <button
-                        onClick={handleDownloadStaff}
-                        disabled={isStaffExporting}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', fontWeight: '800', fontSize: '0.85rem', cursor: isStaffExporting ? 'wait' : 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
-                        title="Download all staff employees with full database columns as CSV"
-                    >
-                        <Download size={15} /> {isStaffExporting ? 'Downloading...' : 'Download Staff (CSV)'}
-                    </button>
                     <button
                         onClick={() => handleOpenFileAppraisal()}
                         style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'white', color: '#EC4899', border: '1px solid #FCE7F3', fontWeight: '750', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}

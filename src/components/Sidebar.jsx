@@ -4,6 +4,7 @@ import { Tooltip } from './common';
 import { isFeatureAllowed, getRequiredPlanForFeature, calculateDaysRemaining } from '../utils/subscriptionUtils';
 import SubscriptionBadge from './SubscriptionBadge';
 import SubscriptionBadgeWidget from './SubscriptionBadgeWidget';
+import { useNotifications } from '../hooks/useNotifications';
 
 const ROUTE_FEATURE_MAP = {
     '/inventory/warehouse': 'multi-warehouse',
@@ -88,7 +89,7 @@ import inventoryIconPng from '../assets/image.png';
 import hrIconPng from '../assets/image copy.png';
 import storageLogo from '../assets/storagelogo.png';
 
-const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, handleItemClick, isAdmin = false, isSales = false, isSupport = false, user }) => {
+const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, handleItemClick, isAdmin = false, isSales = false, isSupport = false, user, notificationCounts = {} }) => {
     const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
@@ -170,6 +171,10 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
         // Highlight parent if it is directly active, or if any child inside is active (especially when closed)
         const isClosedChildActive = !isOpen && isChildActive;
         const isParentActive = isActive || isClosedChildActive;
+        const groupBadgeCount = item.children.reduce(
+            (sum, child) => sum + (child.path ? (notificationCounts[child.path] || 0) : 0),
+            0
+        );
 
         return (
             <div className="sidebar-group" style={{ marginBottom: '6px' }}>
@@ -224,6 +229,28 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {groupBadgeCount > 0 && (
+                            <span
+                                title={`${groupBadgeCount} unread notification${groupBadgeCount > 1 ? 's' : ''}`}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    minWidth: '18px',
+                                    height: '18px',
+                                    padding: '0 5px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#EF4444',
+                                    color: '#FFFFFF',
+                                    fontSize: '10px',
+                                    fontWeight: '800',
+                                    lineHeight: 1,
+                                    flexShrink: 0
+                                }}
+                            >
+                                {groupBadgeCount > 99 ? '99+' : groupBadgeCount}
+                            </span>
+                        )}
                         {isClosedChildActive && (
                             <span 
                                 style={{ 
@@ -260,6 +287,7 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                                 isSales={isSales}
                                 isSupport={isSupport}
                                 user={user}
+                                notificationCounts={notificationCounts}
                             />
                         ))}
                     </div>
@@ -307,6 +335,28 @@ const MenuItem = ({ item, isChild = false, activeItem, openMenus, toggleMenu, ha
                         {displayLabel}
                     </span>
                 </div>
+                {item.path && (notificationCounts[item.path] || 0) > 0 && (
+                    <span
+                        title={`${notificationCounts[item.path]} unread notification${notificationCounts[item.path] > 1 ? 's' : ''}`}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minWidth: '18px',
+                            height: '18px',
+                            padding: '0 5px',
+                            borderRadius: '999px',
+                            backgroundColor: isActive ? '#FFFFFF' : '#EF4444',
+                            color: isActive ? primaryColor : '#FFFFFF',
+                            fontSize: '10px',
+                            fontWeight: '800',
+                            lineHeight: 1,
+                            flexShrink: 0
+                        }}
+                    >
+                        {notificationCounts[item.path] > 99 ? '99+' : notificationCounts[item.path]}
+                    </span>
+                )}
                 {item.comingSoon && (
                     <span
                         style={{
@@ -446,6 +496,39 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
     const { selectedPlan, planDaysRemaining, user } = useAuth();
     const business = user?.business;
     const { t } = useLanguage();
+    const { notifications = [] } = useNotifications();
+
+    const notificationCounts = React.useMemo(() => {
+        const counts = {};
+        const inc = (path) => {
+            counts[path] = (counts[path] || 0) + 1;
+        };
+        for (const n of notifications) {
+            if (!n || n.read || n.isRead) continue;
+            const type = String(n.type || n.action_type || '').toLowerCase();
+            const text = String(n.title || n.message || n.text || '').toLowerCase();
+            const combined = `${type} ${text}`;
+
+            if (n.related_task_id || n.relatedTaskId || combined.includes('audit') || combined.includes('fin-pro') || combined.includes('finpro') || combined.includes('workpaper') || combined.includes('icai') || combined.includes('ca task')) {
+                inc('/ca');
+            } else if (combined.includes('purchase order') || combined.includes('purchase bill') || combined.includes('po ') || combined.includes('po-') || combined.includes('goods received') || combined.includes('order confirm')) {
+                inc('/purchases/purchases');
+            } else if (combined.includes('b2b_connection_request') || combined.includes('supplier') || combined.includes('vendor')) {
+                inc('/purchases/suppliers');
+            } else if (combined.includes('sales order') || combined.includes('sale order') || combined.includes('sales invoice') || combined.includes('b2b_incoming') || combined.includes('invoice')) {
+                inc('/sales/invoice');
+            } else if (combined.includes('customer') || combined.includes('client') || combined.includes('loyalty')) {
+                inc('/sales/customers');
+            } else if (combined.includes('expense') || combined.includes('claim') || combined.includes('reimbursement')) {
+                inc('/finance/expenses');
+            } else if (combined.includes('stock') || combined.includes('inventory')) {
+                inc('/inventory/stock');
+            } else if (combined.includes('repayment') || combined.includes('payment request') || combined.includes('people') || combined.includes('reminder')) {
+                inc('/payments/people');
+            }
+        }
+        return counts;
+    }, [notifications]);
 
     // Safely resolve the user's real subscriptions strictly from auth user profile / session (PLD deactivated)
     const userSubscriptions = React.useMemo(() => {
@@ -561,7 +644,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
 
         if (path.includes('/referral')) return 'Refer & Earn';
         if (path.includes('/payments/bank-accounts')) return 'Bank Accounts';
-        if (path.includes('/finance/expenses')) return 'Expenses';
+        if (path.includes('/finance/expenses')) return 'Income & Expenses';
         if (path.includes('/reports')) return 'Reports';
         if (path.includes('/finance/gst')) return 'Tax';
         if (path.includes('/finance/fintech') || path.includes('/finance/fittech')) return 'Audit Center';
@@ -681,7 +764,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                 permission: PERMISSIONS.FINANCE_ALL,
                 children: [
                     { label: 'Accounting', icon: Calculator, path: '/finance/accounting', permission: PERMISSIONS.FIN_ACC_ALL },
-                    { label: 'Expenses', icon: TrendingDown, path: '/finance/expenses', permission: PERMISSIONS.FIN_EXP_ALL },
+                    { label: 'Income & Expenses', icon: TrendingDown, path: '/finance/expenses', permission: PERMISSIONS.FIN_EXP_ALL },
                     { label: 'Tax', icon: PercentCircle, path: '/finance/gst', permission: PERMISSIONS.FIN_TAX_ALL },
                     { label: 'Audit Center', icon: Cpu, path: '/finance/fintech', permission: PERMISSIONS.FIN_FITTECH }
                 ]
@@ -700,7 +783,6 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                 icon: TrendingUp,
                 permission: PERMISSIONS.SALES_ALL,
                 children: [
-                    { label: 'Sales Orders', icon: ShoppingBag, path: '/sales/orders', permission: PERMISSIONS.SALES_ORDERS_LIST },
                     { label: 'Sales Invoice', icon: Receipt, path: '/sales/invoice', permission: PERMISSIONS.SALES_SEC_ALL },
                     { label: 'Loyalty Points', icon: Award, path: '/sales/loyalty', permission: PERMISSIONS.SALES_ALL },
                     { label: 'Customers', icon: Users, path: '/sales/customers', permission: PERMISSIONS.SALES_CUST_ALL }
@@ -880,7 +962,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                             <div style={{ paddingTop: '1.5rem' }}>
                                 {navigationConfig.social.map(item => (
                                     <React.Fragment key={item.label}>
-                                        <MenuItem item={item} activeItem={activeItem} openMenus={openMenus} toggleMenu={toggleMenu} handleItemClick={handleItemClick} user={user} />
+                                        <MenuItem item={item} activeItem={activeItem} openMenus={openMenus} toggleMenu={toggleMenu} handleItemClick={handleItemClick} user={user} notificationCounts={notificationCounts} />
                                         {item.label === 'Trading docs' && (
                                             <div style={{ height: '1px', backgroundColor: '#E2E8F0', margin: '10px 0.75rem', opacity: 0.6 }} />
                                         )}
@@ -928,7 +1010,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                             </button>
                             {navigationConfig.financeMode.map(item => (
                                 <React.Fragment key={item.label}>
-                                    <MenuItem item={item} activeItem={activeItem} openMenus={openMenus} toggleMenu={toggleMenu} handleItemClick={handleItemClick} user={user} />
+                                    <MenuItem item={item} activeItem={activeItem} openMenus={openMenus} toggleMenu={toggleMenu} handleItemClick={handleItemClick} user={user} notificationCounts={notificationCounts} />
                                 </React.Fragment>
                             ))}
                         </>
@@ -1002,7 +1084,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                         <>
                             {navigationConfig.standard.map(item => (
                                 <React.Fragment key={item.label}>
-                                    <MenuItem item={item} activeItem={activeItem} openMenus={openMenus} toggleMenu={toggleMenu} handleItemClick={handleItemClick} user={user} />
+                                    <MenuItem item={item} activeItem={activeItem} openMenus={openMenus} toggleMenu={toggleMenu} handleItemClick={handleItemClick} user={user} notificationCounts={notificationCounts} />
                                     {item.label === 'Dashboard' && (
                                         <>
                                             <button

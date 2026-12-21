@@ -78,6 +78,7 @@ import { customConfirm } from '../utils/customConfirm';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { downloadRecordsAsCsv } from '../utils/csvHelper';
 import CsvBulkImportModal from '../components/common/CsvBulkImportModal';
+import BusinessSalesOrders from './BusinessSalesOrders';
 
 // Helper function to sanitize and ensure all PDF URLs start with https://
 const getSafePdfUrl = (url) => {
@@ -827,7 +828,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
             const tab = params.get('tab');
-            if (tab && ['orders', 'sales_returns', 'warranty', 'delivery_challan', 'einvoice', 'eway'].includes(tab)) {
+            if (tab && ['orders', 'sales_orders', 'sales_returns', 'warranty', 'delivery_challan', 'einvoice', 'eway'].includes(tab)) {
                 return tab;
             }
         }
@@ -4082,21 +4083,6 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                 <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
                     {!isInvoiceOnly && (
                         <>
-                            <button
-                                onClick={handleDownloadSales}
-                                disabled={isSalesExporting}
-                                style={{
-                                    display: 'flex', alignItems: 'center', gap: '0.5rem',
-                                    padding: '0.65rem 1rem', borderRadius: '10px',
-                                    background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE',
-                                    fontWeight: '800', cursor: isSalesExporting ? 'wait' : 'pointer', fontSize: '0.85rem',
-                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)', transition: 'all 0.2s'
-                                }}
-                                title="Download all sales invoices with full database columns as CSV"
-                            >
-                                <Download size={15} />
-                                {isSalesExporting ? 'Downloading...' : 'Download Sales (CSV)'}
-                            </button>
                             <button 
                                 onClick={() => setIsTemplatesModalOpen(true)}
                             style={{ 
@@ -4161,7 +4147,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             {/* Navigation Tab Bar (Placed ABOVE content box) - Hidden for Invoice Only users */}
             {!isInvoiceOnly && (
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '2px' }}>
-                    {/* 1. Orders List */}
+                    {/* 1. Sales Invoices */}
                     <button
                         type="button"
                         onClick={() => {
@@ -4185,8 +4171,36 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                             transition: 'all 0.2s'
                         }}
                     >
+                        <Receipt size={15} />
+                        <span>Sales Invoices</span>
+                    </button>
+
+                    {/* 2. Sales Orders */}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setActiveMainTab('sales_orders');
+                            if (isModalOpen) closeModal();
+                        }}
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                            padding: '0.5rem 0.95rem',
+                            borderRadius: '10px',
+                            fontSize: '0.82rem',
+                            fontWeight: '800',
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            border: (activeMainTab === 'sales_orders' && !isModalOpen) ? 'none' : '1px solid #E2E8F0',
+                            background: (activeMainTab === 'sales_orders' && !isModalOpen) ? 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)' : '#FFFFFF',
+                            color: (activeMainTab === 'sales_orders' && !isModalOpen) ? '#FFFFFF' : '#475569',
+                            boxShadow: (activeMainTab === 'sales_orders' && !isModalOpen) ? '0 4px 12px rgba(37, 99, 235, 0.25)' : 'none',
+                            transition: 'all 0.2s'
+                        }}
+                    >
                         <ShoppingCart size={15} />
-                        <span>Orders List</span>
+                        <span>Sales Orders</span>
                     </button>
 
 
@@ -5194,6 +5208,8 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                     )}
                     {isLoading || isReturnsLoading ? (
                         <div style={{ padding: '4rem', display: 'flex', justifyContent: 'center' }}><Loader2 className="animate-spin" size={32} color="#BE185D" /></div>
+                    ) : activeMainTab === 'sales_orders' ? (
+                        <BusinessSalesOrders />
                     ) : activeMainTab === 'orders' ? (
                         <table className="table-fixed" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left' }}>
                             <FilterableTableHead columns={[
