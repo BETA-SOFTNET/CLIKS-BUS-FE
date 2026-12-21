@@ -1714,6 +1714,7 @@ const BusinessPOS = () => {
                         image_url: p.image_url || p.imageUrl || p.image || null,
                         imageUrl: p.image_url || p.imageUrl || p.image || null,
                         image: p.image || p.image_url || p.imageUrl || null,
+                        attributes: p.attributes || [],
                         rawProduct: p
                     };
                 });
@@ -2947,12 +2948,21 @@ const BusinessPOS = () => {
                 );
             }
 
+            const attrText = (() => {
+                const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
+                if (!rawAttrs) return '';
+                if (Array.isArray(rawAttrs)) return rawAttrs.map(a => `${a.key || ''} ${a.value || ''}`).join(' ').toLowerCase();
+                if (typeof rawAttrs === 'string') return rawAttrs.toLowerCase();
+                return '';
+            })();
+
             return (
                 (prod.name || '').toLowerCase().includes(lowerSearch) ||
                 (prod.sku || '').toLowerCase().includes(lowerSearch) ||
                 (prod.barcode || '').toLowerCase().includes(lowerSearch) ||
                 (prod.category || '').toLowerCase().includes(lowerSearch) ||
-                (prod.price || 0).toString().includes(lowerSearch)
+                (prod.price || 0).toString().includes(lowerSearch) ||
+                attrText.includes(lowerSearch)
             );
         });
 
@@ -3133,6 +3143,7 @@ const BusinessPOS = () => {
                         image_url: p.image_url || p.imageUrl || p.image || null,
                         imageUrl: p.image_url || p.imageUrl || p.image || null,
                         image: p.image || p.image_url || p.imageUrl || null,
+                        attributes: p.attributes || [],
                         rawProduct: p
                     };
                 });
@@ -5238,6 +5249,39 @@ const BusinessPOS = () => {
                                                             </span>
                                                         )}
                                                     </div>
+                                                    {(() => {
+                                                        const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
+                                                        let attrs = [];
+                                                        if (Array.isArray(rawAttrs)) attrs = rawAttrs;
+                                                        else if (typeof rawAttrs === 'string' && rawAttrs.trim()) {
+                                                            try {
+                                                                const parsed = JSON.parse(rawAttrs);
+                                                                if (Array.isArray(parsed)) attrs = parsed;
+                                                            } catch { /* ignore */ }
+                                                        }
+                                                        if (attrs.length === 0) return null;
+                                                        return (
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '4px' }}>
+                                                                {attrs.slice(0, 4).map((attr, idx) => (
+                                                                    <span
+                                                                        key={idx}
+                                                                        style={{
+                                                                            fontSize: '0.62rem',
+                                                                            fontWeight: '750',
+                                                                            background: '#EEF2FF',
+                                                                            color: '#4338CA',
+                                                                            border: '1px solid #C7D2FE',
+                                                                            padding: '1px 5px',
+                                                                            borderRadius: '4px',
+                                                                            whiteSpace: 'nowrap'
+                                                                        }}
+                                                                    >
+                                                                        {attr.key}: {attr.value}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
                                                 {cartQty > 0 && (
                                                     <span
