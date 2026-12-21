@@ -395,6 +395,19 @@ const BusinessBarcode = () => {
             if (expVal) newFields.push({ id: 2, key: 'Exp Date', value: String(expVal).slice(0, 10) });
             if (prod.mfg_date) newFields.push({ id: 3, key: 'Mfg Date', value: String(prod.mfg_date) });
             if (prod.origin) newFields.push({ id: 4, key: 'Origin', value: String(prod.origin) });
+            let parsedAttrs = [];
+            if (Array.isArray(prod.attributes)) parsedAttrs = prod.attributes;
+            else if (typeof prod.attributes === 'string' && prod.attributes.trim()) {
+                try {
+                    const p = JSON.parse(prod.attributes);
+                    if (Array.isArray(p)) parsedAttrs = p;
+                } catch { /* ignore */ }
+            }
+            parsedAttrs.forEach((attr, idx) => {
+                if (attr && attr.key && attr.value) {
+                    newFields.push({ id: 100 + idx, key: String(attr.key), value: String(attr.value) });
+                }
+            });
             setCustomFields(newFields);
         }
     };

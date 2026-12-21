@@ -85,6 +85,7 @@ const BusinessInventory = () => {
     const [editingItem, setEditingItem] = useState(null);
     const [activeTab, setActiveTab] = useState('list'); // 'list', 'movement', 'reports'
     const [filterCategory, setFilterCategory] = useState('All');
+    const [attributeFilter, setAttributeFilter] = useState('All');
     const navigate = useNavigate();
     const [stockStatusFilter, setStockStatusFilter] = useState('All'); // All, Low Stock, In Stock
 
@@ -126,7 +127,7 @@ const BusinessInventory = () => {
         'tax_percentage', 'gst_percentage', 'tax_type', 'hsn_code', 'warehouse_id', 'warehouse',
         'rack_number', 'rack_location', 'shelf_number', 'bin_number', 'zone',
         'has_warranty', 'warranty_period', 'is_perishable', 'item_role', 'group_id', 'subgroup_id',
-        'is_group_product', 'is_weighted', 'raw_materials', 'image_url', 'created_at', 'updated_at'
+        'is_group_product', 'is_weighted', 'raw_materials', 'attributes', 'image_url', 'created_at', 'updated_at'
     ];
 
     const SYSTEM_FIELDS = [
@@ -180,6 +181,7 @@ const BusinessInventory = () => {
         { key: 'is_group_product', label: 'Is Group Product', type: 'number', synonyms: ['is_group_product', 'is group product'] },
         { key: 'is_weighted', label: 'Is Weighted', type: 'number', synonyms: ['is_weighted', 'is weighted'] },
         { key: 'raw_materials', label: 'Raw Materials (JSON)', synonyms: ['raw_materials', 'raw materials'] },
+        { key: 'attributes', label: 'Attributes (JSON or Key:Value)', synonyms: ['attributes', 'specs', 'variants', 'size_color'] },
         { key: 'image_url', label: 'Image URL', synonyms: ['image_url', 'image url'] }
     ];
 
@@ -595,8 +597,39 @@ const BusinessInventory = () => {
         warranty_period: '',
         isUnlimited: false,
         is_group_product: false,
-        raw_materials: []
+        raw_materials: [],
+        attributes: []
     }));
+    const [multiVariantEnabled, setMultiVariantEnabled] = useState(false);
+    const [variantAttrName, setVariantAttrName] = useState('Size');
+    const [variantRows, setVariantRows] = useState([]);
+    const [customVariantInput, setCustomVariantInput] = useState('');
+    const [isCreatingVariants, setIsCreatingVariants] = useState(false);
+
+    const getCategoryAttributeTemplates = (categoryLabel) => {
+        if (!dbCategoriesData || !categoryLabel) return [];
+        const groups = dbCategoriesData.groups || [];
+        let matchedCat = null;
+        for (const g of groups) {
+            if (g.category_name === categoryLabel) {
+                matchedCat = g;
+                break;
+            }
+            const sub = (g.subcategories || []).find(sc => `${g.category_name} > ${sc.category_name}` === categoryLabel);
+            if (sub) {
+                matchedCat = sub;
+                break;
+            }
+        }
+        if (!matchedCat || !matchedCat.attribute_templates) return [];
+        if (Array.isArray(matchedCat.attribute_templates)) return matchedCat.attribute_templates;
+        try {
+            const parsed = JSON.parse(matchedCat.attribute_templates);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    };
 
     // Group Product / Recipe Builder State
     const [selectedRmId, setSelectedRmId] = useState('');
@@ -756,11 +789,16 @@ const BusinessInventory = () => {
             warranty_period: '',
             isUnlimited: false,
             is_group_product: false,
-            raw_materials: []
+            raw_materials: [],
+            attributes: []
         });
         setSelectedRmId('');
         setSelectedRmQty('');
         setSelectedRmUnit('PCS');
+        setMultiVariantEnabled(false);
+        setVariantAttrName('Size');
+        setVariantRows([]);
+        setCustomVariantInput('');
     };
 
     const handleEdit = (item) => {
@@ -835,11 +873,25 @@ const BusinessInventory = () => {
                 } catch (e) {
                     return [];
                 }
+            })(),
+            attributes: (() => {
+                if (!item.attributes) return [];
+                if (Array.isArray(item.attributes)) return item.attributes;
+                try {
+                    const parsed = JSON.parse(item.attributes);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    return [];
+                }
             })()
         });
         setSelectedRmId('');
         setSelectedRmQty('');
         setSelectedRmUnit('PCS');
+        setMultiVariantEnabled(false);
+        setVariantAttrName('Size');
+        setVariantRows([]);
+        setCustomVariantInput('');
         setIsModalOpen(true);
     };
 
@@ -865,7 +917,7 @@ const BusinessInventory = () => {
         }
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         const activePlan = selectedPlan || user?.tier || 'Starter Plan';
@@ -955,11 +1007,72 @@ const BusinessInventory = () => {
             shelf_number: isService ? null : (formData.shelf_number || null),
             bin_number: isService ? null : (formData.bin_number || null),
             is_group_product: isService ? 0 : (formData.is_group_product ? 1 : 0),
-            raw_materials: (!isService && formData.is_group_product && Array.isArray(formData.raw_materials) && formData.raw_materials.length > 0) ? JSON.stringify(formData.raw_materials) : null
+            raw_materials: (!isService && formData.is_group_product && Array.isArray(formData.raw_materials) && formData.raw_materials.length > 0) ? JSON.stringify(formData.raw_materials) : null,
+            attributes: (Array.isArray(formData.attributes) ? formData.attributes : [])
+                .filter(a => a && String(a.key || '').trim() && String(a.value || '').trim())
+                .map(a => ({ key: String(a.key).trim(), value: String(a.value).trim() }))
         };
 
         if (editingItem) {
             updateMutation.mutate({ id: editingItem.id, data: payload });
+        } else if (multiVariantEnabled && variantRows.length > 0) {
+            const attrKey = (variantAttrName || 'Size').trim();
+            setIsCreatingVariants(true);
+            try {
+                for (const vr of variantRows) {
+                    const valLabel = String(vr.value || '').trim();
+                    if (!valLabel) continue;
+                    const variantAttrs = [
+                        ...payload.attributes.filter(a => a.key.toLowerCase() !== attrKey.toLowerCase()),
+                        { key: attrKey, value: valLabel }
+                    ];
+                    const variantSku = payload.sku
+                        ? `${payload.sku}-${valLabel.replace(/\s+/g, '').toUpperCase()}`
+                        : null;
+                    const variantQty = isService
+                        ? 0
+                        : (isUnlimited ? 999999 : (vr.opening_stock !== '' && vr.opening_stock !== undefined ? (parseFloat(vr.opening_stock) || 0) : openingStockVal));
+                    const variantPrice = vr.selling_price !== '' && vr.selling_price !== undefined
+                        ? (parseFloat(vr.selling_price) || 0)
+                        : payload.selling_price;
+                    const variantPayload = {
+                        ...payload,
+                        name: `${payload.name} - ${valLabel}`,
+                        short_name: `${payload.short_name} - ${valLabel}`,
+                        display_name: `${payload.display_name} - ${valLabel}`,
+                        sku: variantSku,
+                        quantity: variantQty,
+                        opening_stock: variantQty,
+                        selling_price: variantPrice,
+                        attributes: variantAttrs
+                    };
+                    await productsService.createProduct(variantPayload);
+                    if (!isService && variantPayload.warehouse_id) {
+                        await stockService.createStock({
+                            name: variantPayload.name,
+                            sku: variantPayload.sku,
+                            category: variantPayload.category || 'General',
+                            quantity: parseFloat(variantPayload.quantity) || 0,
+                            unit_price: parseFloat(variantPayload.purchase_price) || 0,
+                            cost_price: parseFloat(variantPayload.purchase_price) || 0,
+                            location: variantPayload.warehouse_id,
+                            warehouse: variantPayload.warehouse_id,
+                            supplier_name: 'Direct Inward'
+                        }).catch(err => console.warn('[Stock Sync Warning]', err));
+                    }
+                }
+                queryClient.invalidateQueries({ queryKey: ['products'] });
+                queryClient.invalidateQueries({ queryKey: ['stocks'] });
+                queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+                queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
+                alert(`${variantRows.length} variant products created successfully!`);
+                closeModal();
+            } catch (err) {
+                console.error('[Create Variants Error]', err);
+                alert(err?.response?.data?.message || err?.message || 'Failed to create one or more variants.');
+            } finally {
+                setIsCreatingVariants(false);
+            }
         } else {
             createMutation.mutate(payload);
         }
@@ -1064,12 +1177,55 @@ const BusinessInventory = () => {
         alert('Real-time inventory levels adjusted and committed!');
     };
 
+    const availableAttributeFilters = React.useMemo(() => {
+        const map = new Map();
+        items.forEach(item => {
+            let attrs = [];
+            if (Array.isArray(item.attributes)) attrs = item.attributes;
+            else if (typeof item.attributes === 'string' && item.attributes.trim()) {
+                try {
+                    const parsed = JSON.parse(item.attributes);
+                    if (Array.isArray(parsed)) attrs = parsed;
+                } catch { /* ignore */ }
+            }
+            attrs.forEach(a => {
+                const k = String(a?.key || '').trim();
+                const v = String(a?.value || '').trim();
+                if (k && v) {
+                    const token = `${k.toLowerCase()}::${v.toLowerCase()}`;
+                    if (!map.has(token)) {
+                        map.set(token, { token, label: `${k}: ${v}` });
+                    }
+                }
+            });
+        });
+        return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
+    }, [items]);
+
     const filteredItems = items.filter(i => {
+        const attrString = (() => {
+            if (!i.attributes) return '';
+            if (Array.isArray(i.attributes)) return i.attributes.map(a => `${a.key || ''} ${a.value || ''}`).join(' ').toLowerCase();
+            if (typeof i.attributes === 'string') return i.attributes.toLowerCase();
+            return '';
+        })();
         const matchesSearch = (i.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
             (i.sku || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
             (i.brand || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (i.category || '').toLowerCase().includes(searchTerm.toLowerCase());
+            (i.category || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            attrString.includes(searchTerm.toLowerCase());
         const matchesCategory = filterCategory === 'All' || i.category === filterCategory;
+        const matchesAttribute = attributeFilter === 'All' || (() => {
+            let attrs = [];
+            if (Array.isArray(i.attributes)) attrs = i.attributes;
+            else if (typeof i.attributes === 'string' && i.attributes.trim()) {
+                try {
+                    const parsed = JSON.parse(i.attributes);
+                    if (Array.isArray(parsed)) attrs = parsed;
+                } catch { /* ignore */ }
+            }
+            return attrs.some(a => `${String(a?.key || '').trim().toLowerCase()}::${String(a?.value || '').trim().toLowerCase()}` === attributeFilter);
+        })();
 
         const isDamaged = String(i.warehouse || '').toLowerCase().includes('damaged');
         const qty = isDamaged ? 0 : (parseFloat(i.quantity ?? i.current_stock ?? i.stock ?? i.opening_stock ?? 0) || 0);
@@ -1085,7 +1241,7 @@ const BusinessInventory = () => {
             (stockStatusFilter === 'Low Stock' && isLowStock) ||
             (stockStatusFilter === 'In Stock' && isInStock);
 
-        return matchesSearch && matchesCategory && matchesStockStatus;
+        return matchesSearch && matchesCategory && matchesAttribute && matchesStockStatus;
     }).sort((a, b) => (b.id || 0) - (a.id || 0)); // Recently added products shown on the very top!
 
     // Dynamic Report Computations (Excluding Damaged Godowns & parsing valid stock metrics)
@@ -1239,6 +1395,21 @@ const BusinessInventory = () => {
                                     <option key={cat} value={cat}>{cat}</option>
                                 ))}
                             </select>
+                            {availableAttributeFilters.length > 0 && (
+                                <select
+                                    value={attributeFilter}
+                                    onChange={(e) => {
+                                        setAttributeFilter(e.target.value);
+                                        setCurrentPage(1);
+                                    }}
+                                    style={{ height: '38px', padding: '0 0.85rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: attributeFilter !== 'All' ? '#EEF2FF' : 'white', fontWeight: '700', color: attributeFilter !== 'All' ? '#4338CA' : '#475569', fontSize: '0.82rem', cursor: 'pointer', boxSizing: 'border-box' }}
+                                >
+                                    <option value="All">All Attributes</option>
+                                    {availableAttributeFilters.map(opt => (
+                                        <option key={opt.token} value={opt.token}>{opt.label}</option>
+                                    ))}
+                                </select>
+                            )}
                         </div>
                     </div>
 
@@ -1389,6 +1560,38 @@ const BusinessInventory = () => {
                                                             </button>
                                                         )}
                                                     </div>
+                                                    {(() => {
+                                                        let attrs = [];
+                                                        if (Array.isArray(row.attributes)) attrs = row.attributes;
+                                                        else if (typeof row.attributes === 'string' && row.attributes.trim()) {
+                                                            try {
+                                                                const parsed = JSON.parse(row.attributes);
+                                                                if (Array.isArray(parsed)) attrs = parsed;
+                                                            } catch { /* ignore */ }
+                                                        }
+                                                        if (attrs.length === 0) return null;
+                                                        return (
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
+                                                                {attrs.map((attr, idx) => (
+                                                                    <span
+                                                                        key={idx}
+                                                                        style={{
+                                                                            fontSize: '0.66rem',
+                                                                            fontWeight: '700',
+                                                                            background: '#EEF2FF',
+                                                                            color: '#4338CA',
+                                                                            border: '1px solid #C7D2FE',
+                                                                            padding: '1px 6px',
+                                                                            borderRadius: '5px',
+                                                                            whiteSpace: 'nowrap'
+                                                                        }}
+                                                                    >
+                                                                        {attr.key}: {attr.value}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </div>
                                         </td>
@@ -1875,11 +2078,19 @@ const BusinessInventory = () => {
                                                 }
                                             }
                                             const foodCat = isFoodCategory(nextCat);
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                category: nextCat,
-                                                ...(foodCat ? { has_expiry: true, is_perishable: true } : {})
-                                            }));
+                                            const templates = getCategoryAttributeTemplates(nextCat);
+                                            setFormData(prev => {
+                                                const hasFilledValues = (prev.attributes || []).some(a => String(a.value || '').trim() !== '');
+                                                const nextAttrs = (!hasFilledValues && templates.length > 0)
+                                                    ? templates.map(k => ({ key: k, value: '' }))
+                                                    : prev.attributes;
+                                                return {
+                                                    ...prev,
+                                                    category: nextCat,
+                                                    attributes: nextAttrs,
+                                                    ...(foodCat ? { has_expiry: true, is_perishable: true } : {})
+                                                };
+                                            });
                                         }}
                                         style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A' }}
                                     >
@@ -2977,9 +3188,281 @@ const BusinessInventory = () => {
                                 )}
                             </div>
 
+                            {/* Custom Attributes / Specifications */}
+                            <div style={{ background: '#F8FAFC', padding: '1.25rem', borderRadius: '20px', border: '1px solid #E2E8F0' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '0.85rem' }}>
+                                    <div>
+                                        <div style={{ fontSize: '0.92rem', fontWeight: '850', color: '#0F172A' }}>
+                                            Custom Attributes / Specifications
+                                        </div>
+                                        <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                                            Add industry-specific fields like Size, Color, RAM, Storage, Material, or Fit.
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData(prev => ({ ...prev, attributes: [...(prev.attributes || []), { key: '', value: '' }] }))}
+                                        style={{
+                                            padding: '0.45rem 0.85rem',
+                                            borderRadius: '10px',
+                                            border: '1px solid #C7D2FE',
+                                            background: '#EEF2FF',
+                                            color: '#4338CA',
+                                            fontSize: '0.78rem',
+                                            fontWeight: '800',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        + Add Field
+                                    </button>
+                                </div>
+
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '0.85rem' }}>
+                                    {['Size', 'Color', 'Material', 'Fit', 'RAM', 'Storage', 'Model'].map(chip => {
+                                        const exists = (formData.attributes || []).some(a => String(a.key || '').trim().toLowerCase() === chip.toLowerCase());
+                                        return (
+                                            <button
+                                                key={chip}
+                                                type="button"
+                                                disabled={exists}
+                                                onClick={() => setFormData(prev => ({ ...prev, attributes: [...(prev.attributes || []), { key: chip, value: '' }] }))}
+                                                style={{
+                                                    padding: '3px 10px',
+                                                    borderRadius: '999px',
+                                                    border: '1px solid #CBD5E1',
+                                                    background: exists ? '#F1F5F9' : 'white',
+                                                    color: exists ? '#94A3B8' : '#334155',
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: '750',
+                                                    cursor: exists ? 'default' : 'pointer'
+                                                }}
+                                            >
+                                                + {chip}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {(formData.attributes || []).length > 0 ? (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        {(formData.attributes || []).map((attr, idx) => (
+                                            <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr auto', gap: '8px', alignItems: 'center' }}>
+                                                <input
+                                                    type="text"
+                                                    value={attr.key}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        setFormData(prev => ({
+                                                            ...prev,
+                                                            attributes: (prev.attributes || []).map((item, i) => i === idx ? { ...item, key: val } : item)
+                                                        }));
+                                                    }}
+                                                    placeholder="Field Name (e.g. Size)"
+                                                    style={{ padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.84rem', fontWeight: '700' }}
+                                                />
+                                                <input
+                                                    type="text"
+                                                    value={attr.value}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        setFormData(prev => ({
+                                                            ...prev,
+                                                            attributes: (prev.attributes || []).map((item, i) => i === idx ? { ...item, value: val } : item)
+                                                        }));
+                                                    }}
+                                                    placeholder="Value (e.g. XL, Black, 128GB)"
+                                                    style={{ padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.84rem' }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setFormData(prev => ({ ...prev, attributes: (prev.attributes || []).filter((_, i) => i !== idx) }))}
+                                                    style={{ background: '#FEE2E2', border: 'none', color: '#DC2626', padding: '0.55rem', borderRadius: '10px', cursor: 'pointer' }}
+                                                    title="Remove Attribute"
+                                                >
+                                                    <Trash2 size={15} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div style={{ fontSize: '0.8rem', color: '#94A3B8', fontStyle: 'italic' }}>
+                                        No custom attributes added. Select a category with templates or click "+ Add Field".
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Flat Multi-Size / Variant Generator (Add Mode Only) */}
+                            {!editingItem && formData.product_type === 'product' && (
+                                <div style={{ background: '#F5F3FF', padding: '1.25rem', borderRadius: '20px', border: '1px solid #DDD6FE' }}>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={multiVariantEnabled}
+                                            onChange={(e) => setMultiVariantEnabled(e.target.checked)}
+                                            style={{ width: '18px', height: '18px', accentColor: '#7C3AED', cursor: 'pointer' }}
+                                        />
+                                        <div>
+                                            <div style={{ fontSize: '0.92rem', fontWeight: '850', color: '#4C1D95' }}>
+                                                Generate Multiple Sizes / Variants as Separate Products
+                                            </div>
+                                            <div style={{ fontSize: '0.75rem', color: '#6D28D9' }}>
+                                                Creates flat standalone products (e.g. "Shirt - M", "Shirt - L") with separate SKUs, stock, and prices.
+                                            </div>
+                                        </div>
+                                    </label>
+
+                                    {multiVariantEnabled && (
+                                        <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', alignItems: 'end' }}>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#5B21B6', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                                        Variant Attribute Name
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={variantAttrName}
+                                                        onChange={(e) => setVariantAttrName(e.target.value)}
+                                                        placeholder="Size"
+                                                        style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #C4B5FD', background: 'white', fontWeight: '700', fontSize: '0.85rem' }}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#5B21B6', marginBottom: '4px', textTransform: 'uppercase' }}>
+                                                        Add Custom Value (e.g. 256GB, Red, 42)
+                                                    </label>
+                                                    <div style={{ display: 'flex', gap: '6px' }}>
+                                                        <input
+                                                            type="text"
+                                                            value={customVariantInput}
+                                                            onChange={(e) => setCustomVariantInput(e.target.value)}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter') {
+                                                                    e.preventDefault();
+                                                                    const val = customVariantInput.trim();
+                                                                    if (val && !variantRows.some(v => v.value.toLowerCase() === val.toLowerCase())) {
+                                                                        setVariantRows(prev => [...prev, { value: val, selling_price: '', opening_stock: '' }]);
+                                                                        setCustomVariantInput('');
+                                                                    }
+                                                                }
+                                                            }}
+                                                            placeholder="Type value and press Add"
+                                                            style={{ flex: 1, padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #C4B5FD', background: 'white', fontSize: '0.85rem' }}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const val = customVariantInput.trim();
+                                                                if (val && !variantRows.some(v => v.value.toLowerCase() === val.toLowerCase())) {
+                                                                    setVariantRows(prev => [...prev, { value: val, selling_price: '', opening_stock: '' }]);
+                                                                    setCustomVariantInput('');
+                                                                }
+                                                            }}
+                                                            style={{ padding: '0 1rem', borderRadius: '10px', border: 'none', background: '#7C3AED', color: 'white', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer' }}
+                                                        >
+                                                            Add
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                                                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#5B21B6', marginRight: '4px' }}>Quick Sizes:</span>
+                                                {['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'].map(sz => {
+                                                    const selected = variantRows.some(v => v.value.toUpperCase() === sz);
+                                                    return (
+                                                        <button
+                                                            key={sz}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (selected) {
+                                                                    setVariantRows(prev => prev.filter(v => v.value.toUpperCase() !== sz));
+                                                                } else {
+                                                                    setVariantRows(prev => [...prev, { value: sz, selling_price: '', opening_stock: '' }]);
+                                                                }
+                                                            }}
+                                                            style={{
+                                                                padding: '4px 12px',
+                                                                borderRadius: '999px',
+                                                                border: selected ? '1.5px solid #6D28D9' : '1px solid #DDD6FE',
+                                                                background: selected ? '#6D28D9' : 'white',
+                                                                color: selected ? 'white' : '#5B21B6',
+                                                                fontSize: '0.75rem',
+                                                                fontWeight: '800',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            {sz}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+
+                                            {variantRows.length > 0 && (
+                                                <div style={{ background: 'white', borderRadius: '14px', border: '1px solid #DDD6FE', overflow: 'hidden' }}>
+                                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                                                        <thead>
+                                                            <tr style={{ background: '#EDE9FE', color: '#4C1D95', textAlign: 'left' }}>
+                                                                <th style={{ padding: '0.6rem 0.85rem' }}>Product Preview</th>
+                                                                <th style={{ padding: '0.6rem 0.85rem' }}>Selling Price (₹)</th>
+                                                                <th style={{ padding: '0.6rem 0.85rem' }}>Opening Stock</th>
+                                                                <th style={{ padding: '0.6rem 0.85rem', width: '48px' }}></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {variantRows.map((vr, idx) => (
+                                                                <tr key={vr.value} style={{ borderTop: '1px solid #F3E8FF' }}>
+                                                                    <td style={{ padding: '0.55rem 0.85rem', fontWeight: '700', color: '#1E293B' }}>
+                                                                        {(formData.name || 'Product')} - {vr.value}
+                                                                        {formData.sku && (
+                                                                            <span style={{ display: 'block', fontSize: '0.7rem', color: '#64748B', fontWeight: '600' }}>
+                                                                                SKU: {formData.sku}-{vr.value.replace(/\s+/g, '').toUpperCase()}
+                                                                            </span>
+                                                                        )}
+                                                                    </td>
+                                                                    <td style={{ padding: '0.55rem 0.85rem' }}>
+                                                                        <input
+                                                                            type="number"
+                                                                            min="0"
+                                                                            step="0.01"
+                                                                            value={vr.selling_price}
+                                                                            onChange={(e) => setVariantRows(prev => prev.map((r, i) => i === idx ? { ...r, selling_price: e.target.value } : r))}
+                                                                            placeholder={String(formData.selling_price || 0)}
+                                                                            style={{ width: '110px', padding: '0.4rem 0.6rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
+                                                                        />
+                                                                    </td>
+                                                                    <td style={{ padding: '0.55rem 0.85rem' }}>
+                                                                        <input
+                                                                            type="number"
+                                                                            min="0"
+                                                                            value={vr.opening_stock}
+                                                                            onChange={(e) => setVariantRows(prev => prev.map((r, i) => i === idx ? { ...r, opening_stock: e.target.value } : r))}
+                                                                            placeholder={String(formData.opening_stock || 0)}
+                                                                            style={{ width: '110px', padding: '0.4rem 0.6rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}
+                                                                        />
+                                                                    </td>
+                                                                    <td style={{ padding: '0.55rem 0.85rem', textAlign: 'center' }}>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setVariantRows(prev => prev.filter((_, i) => i !== idx))}
+                                                                            style={{ background: '#FEE2E2', border: 'none', color: '#DC2626', padding: '5px', borderRadius: '7px', cursor: 'pointer' }}
+                                                                        >
+                                                                            <Trash2 size={14} />
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <button
                                 type="submit"
-                                disabled={createMutation.isPending || updateMutation.isPending}
+                                disabled={createMutation.isPending || updateMutation.isPending || isCreatingVariants}
                                 style={{
                                     width: '100%',
                                     padding: '1rem',
@@ -2989,16 +3472,18 @@ const BusinessInventory = () => {
                                     border: 'none',
                                     fontWeight: '800',
                                     fontSize: '1.1rem',
-                                    cursor: (createMutation.isPending || updateMutation.isPending) ? 'wait' : 'pointer',
-                                    opacity: (createMutation.isPending || updateMutation.isPending) ? 0.7 : 1,
+                                    cursor: (createMutation.isPending || updateMutation.isPending || isCreatingVariants) ? 'wait' : 'pointer',
+                                    opacity: (createMutation.isPending || updateMutation.isPending || isCreatingVariants) ? 0.7 : 1,
                                     boxShadow: '0 10px 20px rgba(124, 58, 237, 0.2)'
                                 }}
                             >
-                                {(createMutation.isPending || updateMutation.isPending)
+                                {(createMutation.isPending || updateMutation.isPending || isCreatingVariants)
                                     ? 'Saving...'
                                     : (editingItem
                                         ? (formData.product_type === 'service' ? 'Update Service Offering' : 'Update Product Catalog')
-                                        : (formData.product_type === 'service' ? 'Register Service Offering' : 'Register Product'))}
+                                        : (multiVariantEnabled && variantRows.length > 0
+                                            ? `Create ${variantRows.length} Variant Products`
+                                            : (formData.product_type === 'service' ? 'Register Service Offering' : 'Register Product')))}
                             </button>
                         </form>
                     </div>

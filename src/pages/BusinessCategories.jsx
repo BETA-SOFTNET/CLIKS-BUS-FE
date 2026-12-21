@@ -503,7 +503,8 @@ const BusinessCategories = () => {
             parent_id: preselectedParentId ? String(preselectedParentId) : '',
             description: '',
             image_url: '',
-            is_active: 1
+            is_active: 1,
+            attribute_templates_text: ''
         });
         setIsModalOpen(true);
     };
@@ -530,13 +531,23 @@ const BusinessCategories = () => {
             }
         }).map(p => p.id);
 
+        let parsedTemplates = [];
+        try {
+            parsedTemplates = typeof cat.attribute_templates === 'string'
+                ? JSON.parse(cat.attribute_templates || '[]')
+                : (Array.isArray(cat.attribute_templates) ? cat.attribute_templates : []);
+        } catch {
+            parsedTemplates = [];
+        }
+
         setSelectedProductIds(currentAssigned);
         setFormData({
             category_name: cat.category_name || '',
             parent_id: cat.parent_id ? String(cat.parent_id) : '',
             description: cat.description || '',
             image_url: cat.image_url || '',
-            is_active: cat.is_active !== undefined ? cat.is_active : 1
+            is_active: cat.is_active !== undefined ? cat.is_active : 1,
+            attribute_templates_text: parsedTemplates.join(', ')
         });
         setIsModalOpen(true);
     };
@@ -579,13 +590,19 @@ const BusinessCategories = () => {
             return;
         }
 
+        const attributeTemplates = (formData.attribute_templates_text || '')
+            .split(',')
+            .map(s => s.trim())
+            .filter(Boolean);
+
         const payload = {
             category_name: formData.category_name.trim(),
             parent_id: formData.parent_id ? Number(formData.parent_id) : null,
             description: formData.description?.trim() || null,
             image_url: formData.image_url?.trim() || null,
             is_active: Number(formData.is_active),
-            product_ids: selectedProductIds
+            product_ids: selectedProductIds,
+            attribute_templates: attributeTemplates
         };
 
         saveCategoryMutation.mutate(payload);
@@ -1678,6 +1695,44 @@ const BusinessCategories = () => {
                                         resize: 'vertical'
                                     }}
                                 />
+                            </div>
+
+                            {/* Default Product Attribute Templates */}
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '800', color: '#334155', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: '0.4rem' }}>
+                                    Product Attribute Fields (Optional, comma-separated)
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. Size, Color, Material (Clothing) or RAM, Storage (Electronics)"
+                                    value={formData.attribute_templates_text || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, attribute_templates_text: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.65rem 0.85rem',
+                                        borderRadius: '10px',
+                                        border: '1px solid #CBD5E1',
+                                        fontSize: '0.85rem',
+                                        outline: 'none',
+                                        boxSizing: 'border-box'
+                                    }}
+                                />
+                                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
+                                    {[
+                                        { label: 'Clothing (Size, Color, Fit)', val: 'Size, Color, Fit' },
+                                        { label: 'Electronics (Model, RAM, Storage)', val: 'Model, RAM, Storage' },
+                                        { label: 'Footwear (Size, Color, Material)', val: 'Size, Color, Material' }
+                                    ].map(preset => (
+                                        <button
+                                            key={preset.label}
+                                            type="button"
+                                            onClick={() => setFormData(prev => ({ ...prev, attribute_templates_text: preset.val }))}
+                                            style={{ fontSize: '0.7rem', fontWeight: '700', padding: '0.25rem 0.55rem', borderRadius: '999px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#334155', cursor: 'pointer' }}
+                                        >
+                                            + {preset.label}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
 
                             {/* Category Status Toggle */}

@@ -313,11 +313,17 @@ const SimpleBilling = () => {
     const filteredCatalog = useMemo(() => {
         if (!productSearch.trim()) return catalogProducts.slice(0, 8);
         const term = productSearch.toLowerCase();
-        return catalogProducts.filter(p => 
-            p.name?.toLowerCase().includes(term) ||
-            p.sku?.toLowerCase().includes(term) ||
-            p.category?.toLowerCase().includes(term)
-        ).slice(0, 8);
+        return catalogProducts.filter(p => {
+            const attrText = Array.isArray(p.attributes)
+                ? p.attributes.map(a => `${a.key || ''} ${a.value || ''}`).join(' ').toLowerCase()
+                : (typeof p.attributes === 'string' ? p.attributes.toLowerCase() : '');
+            return (
+                p.name?.toLowerCase().includes(term) ||
+                p.sku?.toLowerCase().includes(term) ||
+                p.category?.toLowerCase().includes(term) ||
+                attrText.includes(term)
+            );
+        }).slice(0, 8);
     }, [catalogProducts, productSearch]);
 
     // Quick pick popular / top products (first 6 items)
@@ -1493,6 +1499,37 @@ const SimpleBilling = () => {
                                                                 </span>
                                                             )}
                                                         </div>
+                                                        {(() => {
+                                                            let attrs = [];
+                                                            if (Array.isArray(prod.attributes)) attrs = prod.attributes;
+                                                            else if (typeof prod.attributes === 'string' && prod.attributes.trim()) {
+                                                                try {
+                                                                    const parsed = JSON.parse(prod.attributes);
+                                                                    if (Array.isArray(parsed)) attrs = parsed;
+                                                                } catch { /* ignore */ }
+                                                            }
+                                                            if (attrs.length === 0) return null;
+                                                            return (
+                                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '3px' }}>
+                                                                    {attrs.slice(0, 4).map((attr, aIdx) => (
+                                                                        <span
+                                                                            key={aIdx}
+                                                                            style={{
+                                                                                fontSize: '0.64rem',
+                                                                                fontWeight: 700,
+                                                                                background: '#EEF2FF',
+                                                                                color: '#4338CA',
+                                                                                border: '1px solid #C7D2FE',
+                                                                                padding: '1px 5px',
+                                                                                borderRadius: '4px'
+                                                                            }}
+                                                                        >
+                                                                            {attr.key}: {attr.value}
+                                                                        </span>
+                                                                    ))}
+                                                                </div>
+                                                            );
+                                                        })()}
                                                         {prod.sku && (
                                                             <div style={{ fontSize: '0.72rem', color: '#94A3B8', marginTop: '2px' }}>
                                                                 SKU: {prod.sku}
