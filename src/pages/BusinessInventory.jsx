@@ -85,6 +85,7 @@ const BusinessInventory = () => {
     const [editingItem, setEditingItem] = useState(null);
     const [activeTab, setActiveTab] = useState('list'); // 'list', 'movement', 'reports'
     const [filterCategory, setFilterCategory] = useState('All');
+    const [attributeFilter, setAttributeFilter] = useState('All');
     const navigate = useNavigate();
     const [stockStatusFilter, setStockStatusFilter] = useState('All'); // All, Low Stock, In Stock
 
@@ -1176,12 +1177,55 @@ const BusinessInventory = () => {
         alert('Real-time inventory levels adjusted and committed!');
     };
 
+    const availableAttributeFilters = React.useMemo(() => {
+        const map = new Map();
+        items.forEach(item => {
+            let attrs = [];
+            if (Array.isArray(item.attributes)) attrs = item.attributes;
+            else if (typeof item.attributes === 'string' && item.attributes.trim()) {
+                try {
+                    const parsed = JSON.parse(item.attributes);
+                    if (Array.isArray(parsed)) attrs = parsed;
+                } catch { /* ignore */ }
+            }
+            attrs.forEach(a => {
+                const k = String(a?.key || '').trim();
+                const v = String(a?.value || '').trim();
+                if (k && v) {
+                    const token = `${k.toLowerCase()}::${v.toLowerCase()}`;
+                    if (!map.has(token)) {
+                        map.set(token, { token, label: `${k}: ${v}` });
+                    }
+                }
+            });
+        });
+        return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
+    }, [items]);
+
     const filteredItems = items.filter(i => {
+        const attrString = (() => {
+            if (!i.attributes) return '';
+            if (Array.isArray(i.attributes)) return i.attributes.map(a => `${a.key || ''} ${a.value || ''}`).join(' ').toLowerCase();
+            if (typeof i.attributes === 'string') return i.attributes.toLowerCase();
+            return '';
+        })();
         const matchesSearch = (i.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
             (i.sku || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
             (i.brand || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (i.category || '').toLowerCase().includes(searchTerm.toLowerCase());
+            (i.category || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            attrString.includes(searchTerm.toLowerCase());
         const matchesCategory = filterCategory === 'All' || i.category === filterCategory;
+        const matchesAttribute = attributeFilter === 'All' || (() => {
+            let attrs = [];
+            if (Array.isArray(i.attributes)) attrs = i.attributes;
+            else if (typeof i.attributes === 'string' && i.attributes.trim()) {
+                try {
+                    const parsed = JSON.parse(i.attributes);
+                    if (Array.isArray(parsed)) attrs = parsed;
+                } catch { /* ignore */ }
+            }
+            return attrs.some(a => `${String(a?.key || '').trim().toLowerCase()}::${String(a?.value || '').trim().toLowerCase()}` === attributeFilter);
+        })();
 
         const isDamaged = String(i.warehouse || '').toLowerCase().includes('damaged');
         const qty = isDamaged ? 0 : (parseFloat(i.quantity ?? i.current_stock ?? i.stock ?? i.opening_stock ?? 0) || 0);
@@ -1197,7 +1241,7 @@ const BusinessInventory = () => {
             (stockStatusFilter === 'Low Stock' && isLowStock) ||
             (stockStatusFilter === 'In Stock' && isInStock);
 
-        return matchesSearch && matchesCategory && matchesStockStatus;
+        return matchesSearch && matchesCategory && matchesAttribute && matchesStockStatus;
     }).sort((a, b) => (b.id || 0) - (a.id || 0)); // Recently added products shown on the very top!
 
     // Dynamic Report Computations (Excluding Damaged Godowns & parsing valid stock metrics)
@@ -1351,6 +1395,21 @@ const BusinessInventory = () => {
                                     <option key={cat} value={cat}>{cat}</option>
                                 ))}
                             </select>
+                            {availableAttributeFilters.length > 0 && (
+                                <select
+                                    value={attributeFilter}
+                                    onChange={(e) => {
+                                        setAttributeFilter(e.target.value);
+                                        setCurrentPage(1);
+                                    }}
+                                    style={{ height: '38px', padding: '0 0.85rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: attributeFilter !== 'All' ? '#EEF2FF' : 'white', fontWeight: '700', color: attributeFilter !== 'All' ? '#4338CA' : '#475569', fontSize: '0.82rem', cursor: 'pointer', boxSizing: 'border-box' }}
+                                >
+                                    <option value="All">All Attributes</option>
+                                    {availableAttributeFilters.map(opt => (
+                                        <option key={opt.token} value={opt.token}>{opt.label}</option>
+                                    ))}
+                                </select>
+                            )}
                         </div>
                     </div>
 

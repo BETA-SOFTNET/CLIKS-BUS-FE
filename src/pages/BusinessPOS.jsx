@@ -124,6 +124,7 @@ const BusinessPOS = () => {
     const categoryDropdownRef = React.useRef(null);
     const [productSort, setProductSort] = useState('default');
     const [searchTarget, setSearchTarget] = useState('all');
+    const [selectedAttributeFilter, setSelectedAttributeFilter] = useState('All');
     const [alphabetLetterFilter, setAlphabetLetterFilter] = useState('');
     const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
     const [isHardwareScannerActive, setIsHardwareScannerActive] = useState(false);
@@ -2885,6 +2886,32 @@ const BusinessPOS = () => {
         };
     }, [inventory, isProdSpecialOffer, kioskConfig.showSpecialOffersTab]);
 
+    const availablePosAttributeFilters = React.useMemo(() => {
+        const map = new Map();
+        (inventory || []).forEach(prod => {
+            const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
+            let attrs = [];
+            if (Array.isArray(rawAttrs)) attrs = rawAttrs;
+            else if (typeof rawAttrs === 'string' && rawAttrs.trim()) {
+                try {
+                    const parsed = JSON.parse(rawAttrs);
+                    if (Array.isArray(parsed)) attrs = parsed;
+                } catch { /* ignore */ }
+            }
+            attrs.forEach(a => {
+                const k = String(a?.key || '').trim();
+                const v = String(a?.value || '').trim();
+                if (k && v) {
+                    const token = `${k.toLowerCase()}::${v.toLowerCase()}`;
+                    if (!map.has(token)) {
+                        map.set(token, { token, label: `${k}: ${v}` });
+                    }
+                }
+            });
+        });
+        return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
+    }, [inventory]);
+
     // Filtered & Sorted Products Catalog
     const filteredProducts = React.useMemo(() => {
         const lowerSearch = searchTerm.toLowerCase().trim();
@@ -2927,7 +2954,20 @@ const BusinessPOS = () => {
                 }
             }
 
-            if (!matchesCategory || !matchesWarehouse || !matchesLetter) {
+            const matchesAttribute = selectedAttributeFilter === 'All' || (() => {
+                const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
+                let attrs = [];
+                if (Array.isArray(rawAttrs)) attrs = rawAttrs;
+                else if (typeof rawAttrs === 'string' && rawAttrs.trim()) {
+                    try {
+                        const parsed = JSON.parse(rawAttrs);
+                        if (Array.isArray(parsed)) attrs = parsed;
+                    } catch { /* ignore */ }
+                }
+                return attrs.some(a => `${String(a?.key || '').trim().toLowerCase()}::${String(a?.value || '').trim().toLowerCase()}` === selectedAttributeFilter);
+            })();
+
+            if (!matchesCategory || !matchesWarehouse || !matchesLetter || !matchesAttribute) {
                 return false;
             }
 
@@ -4572,7 +4612,7 @@ const BusinessPOS = () => {
                                     <SlidersHorizontal size={17} style={{ color: searchTarget !== 'all' ? '#059669' : '#0F172A' }} />
                                 )}
 
-                                {(productSort !== 'default' || searchTarget !== 'all' || alphabetLetterFilter) && (
+                                {(productSort !== 'default' || searchTarget !== 'all' || alphabetLetterFilter || selectedAttributeFilter !== 'All') && (
                                     <span style={{
                                         position: 'absolute',
                                         top: '4px',
@@ -4612,12 +4652,13 @@ const BusinessPOS = () => {
                                         <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                             Product List Filter & Sort
                                         </span>
-                                        {(productSort !== 'default' || searchTarget !== 'all' || alphabetLetterFilter) && (
+                                        {(productSort !== 'default' || searchTarget !== 'all' || alphabetLetterFilter || selectedAttributeFilter !== 'All') && (
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setProductSort('default');
                                                     setSearchTarget('all');
+                                                    setSelectedAttributeFilter('All');
                                                     setAlphabetLetterFilter('');
                                                 }}
                                                 style={{ border: 'none', background: 'transparent', color: '#10B981', fontSize: '0.72rem', fontWeight: '800', cursor: 'pointer', padding: 0 }}
@@ -4806,6 +4847,37 @@ const BusinessPOS = () => {
                                             })}
                                         </div>
                                     </div>
+
+                                    {availablePosAttributeFilters.length > 0 && (
+                                        <div style={{ paddingTop: '0.35rem', borderTop: '1px solid #F1F5F9' }}>
+                                            <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
+                                                Filter by Attribute:
+                                            </div>
+                                            <select
+                                                value={selectedAttributeFilter}
+                                                onChange={(e) => {
+                                                    setSelectedAttributeFilter(e.target.value);
+                                                    setIsSortFilterDropdownOpen(false);
+                                                }}
+                                                style={{
+                                                    width: '100%',
+                                                    padding: '0.45rem 0.6rem',
+                                                    borderRadius: '8px',
+                                                    border: selectedAttributeFilter !== 'All' ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                                                    background: selectedAttributeFilter !== 'All' ? '#ECFDF5' : '#FFFFFF',
+                                                    color: selectedAttributeFilter !== 'All' ? '#047857' : '#334155',
+                                                    fontSize: '0.78rem',
+                                                    fontWeight: '700',
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                <option value="All">All Attributes</option>
+                                                {availablePosAttributeFilters.map(opt => (
+                                                    <option key={opt.token} value={opt.token}>{opt.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
