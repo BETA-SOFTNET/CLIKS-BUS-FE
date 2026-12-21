@@ -9,23 +9,7 @@ import { isProductWeighted } from '../../utils/weightBillingHelper';
 import { generateEan13Barcode } from '../../utils/barcodeScannerHelper';
 import { ProductBarcodeGraphic } from '../common/ProductBarcodeGraphic';
 
-const DEFAULT_CATEGORIES = [
-    'General',
-    'Electronics',
-    'Groceries & FMCG',
-    'Clothing & Apparel',
-    'Food & Beverages',
-    'Stationery & Office',
-    'Hardware & Tools',
-    'Health & Beauty',
-    'Home & Kitchen',
-    'Footwear',
-    'Pharmacy & Medical',
-    'Automotive & Spares',
-    'Toys & Games',
-    'Books & Media',
-    'Services'
-];
+const DEFAULT_CATEGORIES = [];
 
 export const QuickRegisterItemModal = ({
     isOpen = true,
