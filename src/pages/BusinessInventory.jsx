@@ -444,7 +444,7 @@ const BusinessInventory = () => {
     });
 
     const availableCategories = React.useMemo(() => {
-        const set = new Set(['Electronics', 'Clothes', 'Food', 'Footwear']);
+        const set = new Set();
         if (dbCategoriesData) {
             const groups = dbCategoriesData.groups || [];
             groups.forEach(g => {
@@ -558,7 +558,7 @@ const BusinessInventory = () => {
         name: '',
         short_name: '',
         description: '',
-        category: 'Electronics',
+        category: '',
         brand: '',
         purchase_price: 0,
         selling_price: 0,

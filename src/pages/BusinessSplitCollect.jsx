@@ -566,6 +566,68 @@ const BusinessSplitCollect = () => {
         shares: {} // Custom shares per participant
     });
 
+    // Pair / Combine Groups State (per split group)
+    const [splitPairs, setSplitPairs] = useState([]);
+    const [isPairModalOpen, setIsPairModalOpen] = useState(false);
+    const [pairForm, setPairForm] = useState({ name: '', handler: '', members: [] });
+
+    React.useEffect(() => {
+        if (!activeSplit?.id) {
+            setSplitPairs([]);
+            return;
+        }
+        if (Array.isArray(activeSplit.pairs)) {
+            setSplitPairs(activeSplit.pairs);
+            return;
+        }
+        try {
+            const raw = localStorage.getItem(`cliks_split_pairs_${activeSplit.id}`);
+            const parsed = raw ? JSON.parse(raw) : [];
+            setSplitPairs(Array.isArray(parsed) ? parsed : []);
+        } catch {
+            setSplitPairs([]);
+        }
+    }, [activeSplit?.id, activeSplit?.pairs]);
+
+    const saveSplitPairs = async (nextPairs) => {
+        setSplitPairs(nextPairs);
+        if (activeSplit?.id) {
+            setSplits(prev => prev.map(s => String(s.id) === String(activeSplit.id) ? { ...s, pairs: nextPairs } : s));
+            try {
+                localStorage.setItem(`cliks_split_pairs_${activeSplit.id}`, JSON.stringify(nextPairs));
+            } catch {}
+            try {
+                await splitExpenseService.updatePairs(activeSplit.id, nextPairs);
+            } catch (err) {
+                console.warn('Failed to sync split pairs to backend:', err?.message || err);
+            }
+        }
+    };
+
+    const handleSavePair = (e) => {
+        e.preventDefault();
+        if (pairForm.members.length < 2) {
+            alert('Please select at least 2 people to pair / combine.');
+            return;
+        }
+        const resolvedHandler = pairForm.handler && pairForm.members.includes(pairForm.handler)
+            ? pairForm.handler
+            : pairForm.members[0];
+        const newPair = {
+            id: `pair-${Date.now()}`,
+            name: (pairForm.name || '').trim() || `${resolvedHandler}'s Pair (${pairForm.members.length})`,
+            handler: resolvedHandler,
+            members: pairForm.members
+        };
+        saveSplitPairs([...splitPairs, newPair]);
+        setIsPairModalOpen(false);
+        setPairForm({ name: '', handler: '', members: [] });
+    };
+
+    const handleRemovePair = (pairId) => {
+        saveSplitPairs(splitPairs.filter(p => p.id !== pairId));
+    };
+
     // Fetch splits from backend on mount
     useEffect(() => {
         const loadSplits = async () => {
@@ -1424,6 +1486,32 @@ const BusinessSplitCollect = () => {
             }
         });
 
+        // Apply Pair / Combine consolidation:
+        // All 2+ members in a combine have their net balances consolidated under 1 handler for external settlement,
+        // and inside that combine the members split equally.
+        const pairBreakdowns = [];
+        if (Array.isArray(splitPairs) && splitPairs.length > 0) {
+            splitPairs.forEach(pair => {
+                const pairMembers = (pair.members || [])
+                    .map(m => findCanonicalKey(m) || m)
+                    .filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+                if (pairMembers.length < 2) return;
+                const handlerKey = findCanonicalKey(pair.handler) || pairMembers[0];
+                const combinedNet = pairMembers.reduce((sum, mKey) => sum + (balances[mKey] || 0), 0);
+                pairMembers.forEach(mKey => {
+                    balances[mKey] = mKey === handlerKey ? combinedNet : 0;
+                });
+                const equalShare = Math.round((Math.abs(combinedNet) / pairMembers.length) * 100) / 100;
+                pairBreakdowns.push({
+                    ...pair,
+                    handler: handlerKey,
+                    members: pairMembers,
+                    combinedNet: Math.round(combinedNet * 100) / 100,
+                    equalShare
+                });
+            });
+        }
+
         // Deep copy balances for debt simplification
         const tempBalances = { ...balances };
         const debts = [];
@@ -1474,9 +1562,10 @@ const BusinessSplitCollect = () => {
         return {
             members: balances,
             debts: debts,
-            totalSpent: totalSpent
+            totalSpent: totalSpent,
+            pairBreakdowns
         };
-    }, [activeSplit]);
+    }, [activeSplit, splitPairs]);
 
     // Handle instant settlement log
     const handleSettleDebt = async (debt) => {
@@ -4141,12 +4230,76 @@ const BusinessSplitCollect = () => {
                                                     boxShadow: '0 8px 24px rgba(11, 19, 41, 0.18)'
                                                 }}
                                             >
-                                                <h5 
-                                                    className="text-xs font-black text-slate-400 uppercase tracking-widest mb-4"
-                                                    style={{ margin: '0 0 1rem 0', fontSize: '0.75rem', fontWeight: '900', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                                                >
-                                                    SIMPLIFIED DEBTS
-                                                </h5>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                    <h5 
+                                                        className="text-xs font-black text-slate-400 uppercase tracking-widest"
+                                                        style={{ margin: 0, fontSize: '0.75rem', fontWeight: '900', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}
+                                                    >
+                                                        SIMPLIFIED DEBTS
+                                                    </h5>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const defaultMembers = (activeSplit?.participants || []).slice(0, 2).map(p => getParticipantName(p));
+                                                            setPairForm({ name: '', handler: defaultMembers[0] || '', members: [] });
+                                                            setIsPairModalOpen(true);
+                                                        }}
+                                                        style={{
+                                                            display: 'inline-flex',
+                                                            alignItems: 'center',
+                                                            gap: '4px',
+                                                            padding: '0.32rem 0.7rem',
+                                                            borderRadius: '999px',
+                                                            border: '1px solid rgba(52, 211, 153, 0.35)',
+                                                            background: 'rgba(16, 185, 129, 0.14)',
+                                                            color: '#34D399',
+                                                            fontSize: '0.72rem',
+                                                            fontWeight: '800',
+                                                            cursor: 'pointer'
+                                                        }}
+                                                        title="Pair / Combine 2 or more people under one payment handler"
+                                                    >
+                                                        <Users size={12} /> Pair / Combine
+                                                    </button>
+                                                </div>
+
+                                                {calculatedBalances.pairBreakdowns && calculatedBalances.pairBreakdowns.length > 0 && (
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.9rem' }}>
+                                                        {calculatedBalances.pairBreakdowns.map(pb => (
+                                                            <div
+                                                                key={pb.id}
+                                                                style={{
+                                                                    background: 'rgba(16, 185, 129, 0.1)',
+                                                                    border: '1px solid rgba(52, 211, 153, 0.28)',
+                                                                    borderRadius: '14px',
+                                                                    padding: '0.7rem 0.85rem',
+                                                                    fontSize: '0.76rem'
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                                                                    <span style={{ fontWeight: '850', color: '#34D399' }}>
+                                                                        {pb.name} • Handled by {pb.handler}
+                                                                    </span>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleRemovePair(pb.id)}
+                                                                        style={{ border: 'none', background: 'rgba(239, 68, 68, 0.2)', color: '#FCA5A5', borderRadius: '6px', padding: '2px 6px', fontSize: '0.68rem', fontWeight: '700', cursor: 'pointer' }}
+                                                                    >
+                                                                        Remove
+                                                                    </button>
+                                                                </div>
+                                                                <div style={{ color: '#CBD5E1', fontSize: '0.72rem' }}>
+                                                                    Members: {pb.members.join(', ')}
+                                                                </div>
+                                                                <div style={{ color: '#A7F3D0', fontWeight: '750', fontSize: '0.74rem', marginTop: '3px' }}>
+                                                                    Equal Split ({pb.members.length} people): {activeSplit.currencySymbol}{pb.equalShare.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / person
+                                                                    {pb.combinedNet < -0.01 && ` (each pays ${pb.handler})`}
+                                                                    {pb.combinedNet > 0.01 && ` (${pb.handler} distributes to each)`}
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
 
                                                 {calculatedBalances.debts.length === 0 ? (
                                                     <div 
@@ -5485,6 +5638,81 @@ const BusinessSplitCollect = () => {
                     </div>
                 )}
             </AnimatePresence>
+
+            {/* Pair / Combine Modal */}
+            {isPairModalOpen && activeSplit && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1300, padding: '1rem' }}>
+                    <div style={{ background: '#FFFFFF', width: '100%', maxWidth: '460px', borderRadius: '20px', padding: '1.5rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850', color: '#064E3B' }}>Pair / Combine Members</h3>
+                                <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#64748B' }}>One person handles payments for 2+ members; final split divides equally among them.</p>
+                            </div>
+                            <button type="button" onClick={() => setIsPairModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.35rem', borderRadius: '8px', cursor: 'pointer' }}>
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <form onSubmit={handleSavePair} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Pair / Combine Name (Optional)</label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. Family, Couple, Roommates"
+                                    value={pairForm.name}
+                                    onChange={(e) => setPairForm(prev => ({ ...prev, name: e.target.value }))}
+                                    style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.86rem' }}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem' }}>Select 2 or more members to combine *</label>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '180px', overflowY: 'auto', padding: '0.5rem', borderRadius: '10px', border: '1px solid #E2E8F0', background: '#F8FAFC' }}>
+                                    {(activeSplit.participants || []).map((p, idx) => {
+                                        const pName = getParticipantName(p);
+                                        const checked = pairForm.members.includes(pName);
+                                        return (
+                                            <label key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: '650', color: '#0F172A', cursor: 'pointer' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={(e) => {
+                                                        setPairForm(prev => {
+                                                            const nextMembers = e.target.checked
+                                                                ? [...prev.members, pName]
+                                                                : prev.members.filter(m => m !== pName);
+                                                            const nextHandler = nextMembers.includes(prev.handler) ? prev.handler : (nextMembers[0] || '');
+                                                            return { ...prev, members: nextMembers, handler: nextHandler };
+                                                        });
+                                                    }}
+                                                />
+                                                <span>{pName}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '800', color: '#475569', marginBottom: '0.3rem' }}>Payment Handler (Handles combined payments) *</label>
+                                <select
+                                    value={pairForm.handler}
+                                    onChange={(e) => setPairForm(prev => ({ ...prev, handler: e.target.value }))}
+                                    disabled={pairForm.members.length === 0}
+                                    style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', boxSizing: 'border-box', fontSize: '0.86rem', background: 'white' }}
+                                >
+                                    {pairForm.members.length === 0 ? (
+                                        <option value="">Select members first</option>
+                                    ) : (
+                                        pairForm.members.map(m => <option key={m} value={m}>{m}</option>)
+                                    )}
+                                </select>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.4rem' }}>
+                                <button type="button" onClick={() => setIsPairModalOpen(false)} style={{ padding: '0.6rem 1rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: 'white', fontWeight: '700', cursor: 'pointer' }}>Cancel</button>
+                                <button type="submit" style={{ padding: '0.6rem 1.2rem', borderRadius: '10px', border: 'none', background: '#059669', color: 'white', fontWeight: '800', cursor: 'pointer' }}>Save Pair / Combine</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
         </div>
     );
