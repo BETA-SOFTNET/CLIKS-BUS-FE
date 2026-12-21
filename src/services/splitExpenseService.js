@@ -10,6 +10,7 @@ export const splitExpenseService = {
     getSplitById: async (id) => await apiClient.get(`/split-expenses/${id}`).then(res => res.data.data || res.data),
     createSplit: async (data) => await apiClient.post('/split-expenses', data).then(res => res.data.data || res.data),
     updateSplit: async (id, data) => await apiClient.patch(`/split-expenses/${id}`, data).then(res => res.data.data || res.data),
+    updatePairs: async (splitId, pairs) => await apiClient.put(`/split-expenses/${splitId}/pairs`, { pairs }).then(res => res.data.data || res.data),
     deleteSplit: async (id) => await apiClient.delete(`/split-expenses/${id}`).then(res => res.data.data || res.data),
 
     // Invitations & Roles
