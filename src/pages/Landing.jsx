@@ -1850,7 +1850,7 @@ export default function Landing() {
                     fontSize: '0.72rem',
                     color: 'rgba(255,255,255,0.45)'
                 }}>
-                    <span>© {new Date().getFullYear()} CLIKS Business. All rights reserved. Registered Indian Enterprise ERP.</span>
+                    <span>© {new Date().getFullYear()} BETA Softnet. All rights reserved. Registered Indian Enterprise ERP.</span>
                     <span>100% Tax Compliant • 256-Bit SSL Secured • GSTN Sandbox Tested</span>
                 </div>
             </footer>
