@@ -13,12 +13,14 @@ export const complianceService = {
    * Verify GSTIN and fetch official taxpayer details
    * @param {string} gstin 15-character alphanumeric GSTIN
    */
-  verifyGstin: async (gstin) => {
+  verifyGstin: async (gstin, environment) => {
     if (!gstin || typeof gstin !== 'string' || gstin.trim().length !== 15) {
       throw new Error('Valid 15-character GSTIN is required.');
     }
     const cleanGstin = gstin.trim().toUpperCase();
-    const res = await apiClient.get(`/compliance/verify-gstin/${cleanGstin}`);
+    const res = await apiClient.get(`/compliance/verify-gstin/${cleanGstin}`, {
+      params: environment ? { environment } : undefined
+    });
     return res.data?.data || res.data || res;
   },
 

@@ -62,6 +62,39 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [showSetupGuide, setShowSetupGuide] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState(null);
+  const [isFetchingGstin, setIsFetchingGstin] = useState(false);
+  const lastFetchedGstinRef = React.useRef('');
+
+  const handleFetchGstinDetails = async (gstinInput) => {
+    const clean = String(gstinInput || form.gstin || '').trim().toUpperCase();
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(clean)) {
+      return;
+    }
+    setIsFetchingGstin(true);
+    try {
+      const details = await complianceService.verifyGstin(clean, environment);
+      lastFetchedGstinRef.current = `${environment}:${clean}`;
+      setForm((prev) => ({
+        ...prev,
+        gstin: clean,
+        legal_name: details.legalName || prev.legal_name,
+        trade_name: details.tradeName || prev.trade_name,
+        address1: details.address || prev.address1,
+        location: details.city || prev.location,
+        pincode: details.pincode ? String(details.pincode).replace(/\D/g, '').slice(0, 6) : prev.pincode,
+        taxpayer_type: details.registrationType || prev.taxpayer_type
+      }));
+      setStatusFeedback({
+        type: 'info',
+        message: `Auto-filled details for ${clean} from Masters India (${environment}).`
+      });
+    } catch (err) {
+      const msg = err?.response?.data?.error?.message || err?.response?.data?.message || err.message;
+      setStatusFeedback({ type: 'error', message: `GSTIN lookup failed: ${msg}` });
+    } finally {
+      setIsFetchingGstin(false);
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['einvoice-settings', environment],
@@ -436,15 +469,43 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
         {/* Company & GSTIN Profile */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: '800', color: '#475569', marginBottom: '4px' }}>
-              GSTIN *
-            </label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <label style={{ fontSize: '0.74rem', fontWeight: '800', color: '#475569' }}>
+                GSTIN *
+              </label>
+              <button
+                type="button"
+                disabled={isFetchingGstin || form.gstin.trim().length !== 15}
+                onClick={() => handleFetchGstinDetails(form.gstin)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: form.gstin.trim().length === 15 ? '#2563EB' : '#94A3B8',
+                  fontSize: '0.72rem',
+                  fontWeight: '800',
+                  cursor: form.gstin.trim().length === 15 ? 'pointer' : 'default',
+                  padding: 0
+                }}
+              >
+                {isFetchingGstin ? 'Fetching...' : 'Fetch Details'}
+              </button>
+            </div>
             <input
               type="text"
               maxLength={15}
               required
               value={form.gstin}
-              onChange={(e) => setForm((p) => ({ ...p, gstin: e.target.value.toUpperCase() }))}
+              onChange={(e) => {
+                const next = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+                setForm((p) => ({ ...p, gstin: next }));
+                if (
+                  next.length === 15 &&
+                  /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(next) &&
+                  lastFetchedGstinRef.current !== `${environment}:${next}`
+                ) {
+                  handleFetchGstinDetails(next);
+                }
+              }}
               placeholder="29ABCDE1234F1Z5"
               style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '700', boxSizing: 'border-box' }}
             />
