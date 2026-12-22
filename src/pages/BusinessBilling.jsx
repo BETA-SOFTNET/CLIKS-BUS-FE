@@ -7,6 +7,7 @@ import { getPlanLimit } from '../utils/subscriptionUtils';
 import { isInvoiceOnlyUser } from '../utils/permissions';
 import { isProductWeighted, checkIsMainBranch, QUICK_WEIGHT_PRESETS } from '../utils/weightBillingHelper';
 import { playPosBeep, parseBarcodeOrQr, findProductByBarcodeOrQr } from '../utils/barcodeScannerHelper';
+import EinvoiceQrBlock from '../components/compliance/EinvoiceQrBlock';
 import { 
     FileText, 
     Plus, 
@@ -291,36 +292,24 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const [generatingIrnId, setGeneratingIrnId] = useState(null);
     const barcodeInputRef = React.useRef(null);
 
+    const [pendingIrnTxMap, setPendingIrnTxMap] = useState({});
+
     const handleGenerateIRN = async (invoice) => {
         if (!invoice) return;
         const invKey = invoice.id || invoice.invoice_number;
         setGeneratingIrnId(invKey);
         try {
-            const today = new Date();
-            const formattedDate = `${String(today.getDate()).padStart(2, '0')}/${String(today.getMonth() + 1).padStart(2, '0')}/${today.getFullYear()}`;
-            const payload = {
-                invoiceId: invoice.id,
-                invoiceNumber: invoice.invoice_number,
-                document_number: invoice.invoice_number,
-                document_date: formattedDate,
-                docDate: formattedDate,
-                buyerGstin: invoice.client_gstin || invoice.customer_gstin || '09AAAPG7885R002',
-                customer_gstin: invoice.client_gstin || invoice.customer_gstin || '09AAAPG7885R002',
-                buyerName: invoice.client_name || 'Customer',
-                customer_name: invoice.client_name || 'Customer',
-                buyerAddress: invoice.billing_address || invoice.shipping_address || 'Main Road',
-                buyerPlace: invoice.city || 'Chennai',
-                buyerPincode: invoice.pincode || '600001',
-                taxable_value: invoice.taxable_amount || invoice.total_amount || invoice.amount || 1000,
-                totalAmount: invoice.total_amount || invoice.amount || 1000,
-                taxAmount: invoice.tax_amount || 0,
-                items: invoice.items
-            };
-            const result = await complianceService.generateIRN(payload);
-            const ackNo = result.AckNo || result.ackNo;
-            const irn = result.Irn || result.irn;
-            const ackDt = result.AckDt || result.ackDt;
-            const qr = result.SignedQRCode || result.signedQRCode;
+            const res = await complianceService.generateIrnIdempotent({
+                invoice_id: invoice.id,
+                supply_type: invoice.supply_type || invoice.invoice_type || 'B2B',
+                document_type: invoice.document_type || 'INV',
+                environment: 'sandbox'
+            });
+            const tx = res?.transaction || res || {};
+            const ackNo = tx.ack_no || tx.AckNo;
+            const irn = tx.irn || tx.Irn;
+            const ackDt = tx.ack_date || tx.AckDt;
+            const qr = tx.signed_qr || tx.SignedQRCode;
 
             queryClient.invalidateQueries({ queryKey: ['invoices'] });
 
@@ -335,13 +324,74 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                     irn: irn,
                     SignedQRCode: qr,
                     signed_qr_code: qr,
+                    einvoice_status: tx.status || 'GENERATED',
+                    einvoice_transaction_id: tx.id || prev?.einvoice_transaction_id,
                     status: 'IRN Active'
                 }));
             }
             alert(`✅ E-Invoice IRN Generated Successfully!\n\nIRN: ${irn}\nAck No: ${ackNo}\nAck Date: ${ackDt}`);
         } catch (err) {
+            const errCode = err?.response?.data?.error?.code;
+            const errMsg = err?.response?.data?.error?.message || err.message || 'Masters India Verification Error';
+            if (errCode === 'EINVOICE_TIMEOUT_PENDING' || errCode === 'EINVOICE_IN_PROGRESS') {
+                setViewingInvoice(prev => prev ? ({ ...prev, einvoice_status: 'PENDING' }) : prev);
+            }
             console.error('Failed to generate IRN:', err);
-            alert(`⚠️ Failed to generate E-Invoice: ${err.message || 'Masters India Verification Error'}`);
+            alert(`⚠️ ${errMsg}`);
+        } finally {
+            setGeneratingIrnId(null);
+        }
+    };
+
+    const handleCancelIrn = async (invoice) => {
+        const txId = invoice?.einvoice_transaction_id;
+        if (!txId) {
+            alert('IRN transaction ID is required to cancel via compliance API.');
+            return;
+        }
+        if (!window.confirm('Cancel this IRN? Note: If an e-Way Bill is active, cancel the e-Way Bill first. Cancelled invoice numbers cannot be reused.')) {
+            return;
+        }
+        try {
+            const res = await complianceService.cancelIrn(txId, { cancel_reason: '1', cancel_remarks: 'Cancelled by user' });
+            queryClient.invalidateQueries({ queryKey: ['invoices'] });
+            setViewingInvoice(prev => prev ? ({ ...prev, einvoice_status: 'CANCELLED', status: 'IRN Cancelled' }) : prev);
+            alert(`IRN cancelled (${res?.transaction?.cancelled_at || 'Done'}). Do not reuse this invoice number.`);
+        } catch (err) {
+            alert(`⚠️ ${err?.response?.data?.error?.message || err.message || 'Failed to cancel IRN'}`);
+        }
+    };
+
+    const handleResolvePendingIrn = async (invoice) => {
+        if (!invoice) return;
+        const txId = invoice.einvoice_transaction_id || pendingIrnTxMap[invoice.id];
+        if (!txId) {
+            alert('No pending IRN transaction ID found for this invoice.');
+            return;
+        }
+        const invKey = invoice.id || invoice.invoice_number;
+        setGeneratingIrnId(invKey);
+        try {
+            const res = await complianceService.resolvePendingIrn(txId);
+            const tx = res?.transaction || {};
+            queryClient.invalidateQueries({ queryKey: ['invoices'] });
+            setViewingInvoice(prev => prev ? ({
+                ...prev,
+                einvoice_status: tx.status,
+                Irn: tx.irn || prev.Irn,
+                irn: tx.irn || prev.irn,
+                AckNo: tx.ack_no || prev.AckNo,
+                ack_no: tx.ack_no || prev.ack_no,
+                AckDt: tx.ack_date || prev.AckDt,
+                ack_date: tx.ack_date || prev.ack_date,
+                SignedQRCode: tx.signed_qr || prev.SignedQRCode,
+                status: tx.status === 'GENERATED' ? 'IRN Active' : prev.status
+            }) : prev);
+            alert(tx.status === 'GENERATED'
+                ? `✅ Pending IRN recovered!\n\nIRN: ${tx.irn}`
+                : `Status resolved as ${tx.status}: ${tx.error_message || ''}`);
+        } catch (err) {
+            alert(`⚠️ ${err?.response?.data?.error?.message || err.message || 'Still pending'}`);
         } finally {
             setGeneratingIrnId(null);
         }
@@ -5510,14 +5560,14 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                         >
                                                             Manage Claim
                                                         </button>
-                                                    ) : (String(claimRef).trim().toUpperCase().startsWith('CLM-') || !isRet) ? (
+                                                    ) : (
                                                         <button 
                                                             onClick={() => setSelectedClmDetail(claim)} 
                                                             style={{ padding: '0.25rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer' }}
                                                         >
                                                             View Detail
                                                         </button>
-                                                    ) : null}
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
@@ -6431,7 +6481,47 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         >
                                             <Copy size={14} />
                                         </button>
+                                        {viewingInvoice.einvoice_transaction_id && (() => {
+                                            const ackStr = viewingInvoice.AckDt || viewingInvoice.ack_date;
+                                            const ackMs = ackStr ? new Date(String(ackStr).replace(' ', 'T') + '+05:30').getTime() : NaN;
+                                            const expired24h = !Number.isNaN(ackMs) && (Date.now() - ackMs) > 24 * 60 * 60 * 1000;
+                                            return (
+                                                <button
+                                                    type="button"
+                                                    disabled={expired24h}
+                                                    onClick={() => handleCancelIrn(viewingInvoice)}
+                                                    title={expired24h ? '24-hour cancellation window expired. Issue a Credit/Debit Note instead.' : 'Cancel IRN (within 24h)'}
+                                                    style={{
+                                                        marginLeft: '6px',
+                                                        padding: '2px 8px',
+                                                        borderRadius: '6px',
+                                                        border: '1px solid #FECACA',
+                                                        background: expired24h ? '#F1F5F9' : '#FEF2F2',
+                                                        color: expired24h ? '#94A3B8' : '#DC2626',
+                                                        fontSize: '0.7rem',
+                                                        fontWeight: '800',
+                                                        cursor: expired24h ? 'not-allowed' : 'pointer'
+                                                    }}
+                                                >
+                                                    {expired24h ? 'Cancel Disabled (>24h)' : 'Cancel IRN'}
+                                                </button>
+                                            );
+                                        })()}
                                     </div>
+                                ) : viewingInvoice.einvoice_status === 'PENDING' ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleResolvePendingIrn(viewingInvoice)}
+                                        disabled={generatingIrnId === (viewingInvoice.id || viewingInvoice.invoice_number)}
+                                        style={{
+                                            display: 'inline-flex', alignItems: 'center', gap: '6px',
+                                            padding: '0.6rem 1.25rem', borderRadius: '10px',
+                                            background: '#D97706', color: 'white', border: 'none',
+                                            fontWeight: '800', cursor: 'pointer', fontSize: '0.85rem'
+                                        }}
+                                    >
+                                        <Clock size={16} /> Resolve Pending IRN
+                                    </button>
                                 ) : (
                                     <button 
                                         type="button"
@@ -6519,6 +6609,13 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         }} 
                                         business={businessProfile?.data || businessProfile || {}} 
                                         config={customConfig}
+                                    />
+
+                                    <EinvoiceQrBlock
+                                        irn={viewingInvoice.Irn || viewingInvoice.irn}
+                                        ackNo={viewingInvoice.AckNo || viewingInvoice.ack_no}
+                                        ackDate={viewingInvoice.AckDt || viewingInvoice.ack_date}
+                                        signedQr={viewingInvoice.SignedQRCode || viewingInvoice.signed_qr}
                                     />
                                     
                                     {['standard', 'modern'].includes(activeTemplate) && (

@@ -118,6 +118,125 @@ export const complianceService = {
   deleteDriver: async (id) => {
     const res = await apiClient.delete(`/compliance/drivers/${id}`);
     return res.data;
+  },
+
+  /**
+   * Phase 1: Fetch per-GSTIN e-Invoicing & e-Way Bill settings
+   */
+  getEinvoiceSettings: async (environment) => {
+    const res = await apiClient.get('/compliance/settings', {
+      params: environment ? { environment } : undefined
+    });
+    return res.data?.data || res.data || {};
+  },
+
+  /**
+   * Phase 1: Save & Verify per-GSTIN e-Invoicing / e-Way Bill configuration
+   */
+  saveAndVerifyEinvoiceSettings: async (payload) => {
+    const res = await apiClient.post('/compliance/settings/save-and-verify', payload);
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 1: Delete a GSTIN compliance configuration
+   */
+  deleteEinvoiceSetting: async (gstin, environment) => {
+    const res = await apiClient.delete(`/compliance/settings/${encodeURIComponent(gstin)}`, {
+      params: environment ? { environment } : undefined
+    });
+    return res.data;
+  },
+
+  /**
+   * Phases 3 & 4: Generate IRN with DB-backed idempotency (Sandbox/Mock only)
+   */
+  generateIrnIdempotent: async (docPayload) => {
+    const res = await apiClient.post('/compliance/irn/generate', docPayload);
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 4: Resolve a timed-out PENDING IRN transaction via Get IRN by Doc Details
+   */
+  resolvePendingIrn: async (transactionId) => {
+    const res = await apiClient.post('/compliance/irn/resolve-pending', { transaction_id: transactionId });
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 5: Cancel IRN (whole document within 24h, after cancelling linked EWB)
+   */
+  cancelIrn: async (transactionId, { cancel_reason = '1', cancel_remarks = 'Wrong entry' } = {}) => {
+    const res = await apiClient.post(`/compliance/irn/${transactionId}/cancel`, {
+      cancel_reason,
+      cancel_remarks
+    });
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 6: Generate e-Way Bill by IRN
+   */
+  generateEwbByIrn: async (payload) => {
+    const res = await apiClient.post('/compliance/ewb/generate-by-irn', payload);
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 6: Update Part-B (Vehicle Number) of e-Way Bill
+   */
+  updateEwayBillPartB: async (ewayBillNo, payload) => {
+    const res = await apiClient.post(`/compliance/ewb/${encodeURIComponent(ewayBillNo)}/update-part-b`, payload);
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 6: Cancel e-Way Bill
+   */
+  cancelEwayBill: async (ewayBillNo, payload = {}) => {
+    const res = await apiClient.post(`/compliance/ewb/${encodeURIComponent(ewayBillNo)}/cancel`, payload);
+    return res.data?.data || res.data;
+  },
+
+  /**
+   * Phase 7: Standalone e-Way Bill, Extended EWB, Read, Utility & Bulk APIs
+   */
+  generateStandaloneEwb: async (payload) => {
+    const res = await apiClient.post('/compliance/ewb/generate-standalone', payload);
+    return res.data?.data || res.data;
+  },
+  extendEwbValidity: async (ewayBillNo, payload) => {
+    const res = await apiClient.post(`/compliance/ewb/${encodeURIComponent(ewayBillNo)}/extend`, payload);
+    return res.data?.data || res.data;
+  },
+  updateTransporterId: async (ewayBillNo, payload) => {
+    const res = await apiClient.post(`/compliance/ewb/${encodeURIComponent(ewayBillNo)}/update-transporter`, payload);
+    return res.data?.data || res.data;
+  },
+  rejectEwayBill: async (payload) => {
+    const res = await apiClient.post('/compliance/ewb/reject', payload);
+    return res.data?.data || res.data;
+  },
+  queryEwayBillData: async (action, params = {}) => {
+    const res = await apiClient.get('/compliance/ewb/query', { params: { action, ...params } });
+    return res.data?.data || res.data;
+  },
+  getDistance: async (fromPincode, toPincode) => {
+    const res = await apiClient.get('/compliance/distance', { params: { fromPincode, toPincode } });
+    return res.data?.data || res.data;
+  },
+  getReturnStatus: async (userGstin, gstinList) => {
+    const res = await apiClient.post('/compliance/return-status', { user_gstin: userGstin, gstin_list: gstinList });
+    return res.data?.data || res.data;
+  },
+  syncGstin: async (gstin, userGstin) => {
+    const res = await apiClient.get(`/compliance/gstin/sync/${encodeURIComponent(gstin)}`, { params: { user_gstin: userGstin || gstin } });
+    return res.data?.data || res.data;
+  },
+  getIrnByIrn: async (irn, gstin) => {
+    const res = await apiClient.get(`/compliance/irn/by-irn/${encodeURIComponent(irn)}`, { params: { gstin } });
+    return res.data?.data || res.data;
   }
 };
 

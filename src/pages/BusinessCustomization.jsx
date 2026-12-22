@@ -15,6 +15,7 @@ import { customPrompt } from '../utils/customConfirm';
 import { useCurrency, useLanguage, useAuth } from '../context';
 import { getPlanLimit } from '../utils/subscriptionUtils';
 import DataImportExportSection from '../components/settings/DataImportExportSection';
+import EinvoiceSettingsPanel from '../components/compliance/EinvoiceSettingsPanel';
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z0-9]{13}$/i;
 
@@ -2210,18 +2211,21 @@ const BusinessCustomization = () => {
     };
 
     const renderGst = () => (
-        <CustomizationCard title="GST Matrix" icon={ShieldCheck}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <PremiumToggleItem label="Enable GST Mode" active={config.enableGst} onToggle={() => handleToggle('enableGst')} />
-                    <PremiumToggleItem label="Force HSN Mandatory" active={config.hsnCode} onToggle={() => handleToggle('hsnCode')} />
+        <>
+            <CustomizationCard title="GST Matrix" icon={ShieldCheck}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        <PremiumToggleItem label="Enable GST Mode" active={config.enableGst} onToggle={() => handleToggle('enableGst')} />
+                        <PremiumToggleItem label="Force HSN Mandatory" active={config.hsnCode} onToggle={() => handleToggle('hsnCode')} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        <CheckboxWithLabel label="Apply Reverse Charge" checked={config.reverseCharge} onChange={() => handleToggle('reverseCharge')} />
+                        <CheckboxWithLabel label="Show Place of Supply" checked={config.placeSupply} onChange={() => handleToggle('placeSupply')} />
+                    </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    <CheckboxWithLabel label="Apply Reverse Charge" checked={config.reverseCharge} onChange={() => handleToggle('reverseCharge')} />
-                    <CheckboxWithLabel label="Show Place of Supply" checked={config.placeSupply} onChange={() => handleToggle('placeSupply')} />
-                </div>
-            </div>
-        </CustomizationCard>
+            </CustomizationCard>
+            <EinvoiceSettingsPanel defaultGstin={config.gstinRef || ''} />
+        </>
     );
 
     const handleApplyBeta = () => {
