@@ -1693,20 +1693,47 @@ const BusinessPOS = () => {
                     };
                 });
 
+                const catIdToName = {};
+                [
+                    ...(posCategoryMeta?.categories || []),
+                    ...(posCategoryMeta?.groups || []),
+                    ...(posCategoryMeta?.subgroups || [])
+                ].forEach(c => {
+                    if (c?.id && c?.category_name) {
+                        catIdToName[String(c.id)] = c.category_name;
+                    }
+                });
+
+                const resolveItemCategory = (itemObj, fallbackProd = null) => {
+                    const rawCat = String(itemObj?.category || itemObj?.category_name || '').trim();
+                    const isGeneric = !rawCat || ['general', 'uncategorized', 'none', 'no category', '-'].includes(rawCat.toLowerCase());
+                    if (!isGeneric) return rawCat;
+                    const grpName = itemObj?.group_id ? catIdToName[String(itemObj.group_id)] : null;
+                    const subName = itemObj?.subgroup_id ? catIdToName[String(itemObj.subgroup_id)] : null;
+                    if (grpName && subName) return `${grpName} > ${subName}`;
+                    if (grpName) return grpName;
+                    if (subName) return subName;
+                    if (fallbackProd) {
+                        const fbCat = resolveItemCategory(fallbackProd, null);
+                        if (fbCat && fbCat !== 'General') return fbCat;
+                    }
+                    return rawCat || 'General';
+                };
+
                 // Format Central Catalog Products
                 const catalogItems = (prodRes || []).map(p => {
                     const isItemUnlimited = Boolean(p.isUnlimited === true || p.is_unlimited === true || (parseFloat(p.quantity) >= 999000) || (parseFloat(p.stock) >= 999000) || (parseFloat(p.opening_stock) >= 999000));
                     return {
                         id: p.id,
                         name: p.name || p.product_name,
-                        sku: p.sku || p.barcode || p.hsn_code,
+                        sku: p.sku || p.barcode || '',
                         barcode: p.barcode || p.sku || '',
                         hsn_code: p.hsn_code || p.hsnCode || p.hsn || p.hsn_sac || '',
                         hsnCode: p.hsn_code || p.hsnCode || p.hsn || p.hsn_sac || '',
                         unit: p.unit || p.primary_unit || 'PCS',
                         price: parseFloat(p.selling_price) || parseFloat(p.price) || 0,
                         quantity: isItemUnlimited ? 999999 : (parseFloat(p.quantity) !== undefined && !isNaN(parseFloat(p.quantity)) ? parseFloat(p.quantity) : (parseFloat(p.stock) || 0)),
-                        category: p.category || p.category_name || 'General',
+                        category: resolveItemCategory(p),
                         warehouse_id: p.warehouse_id || p.location || 'Main Godown',
                         location: p.location || p.warehouse_id || 'Main Godown',
                         tax_percentage: p.tax_percentage !== undefined && p.tax_percentage !== null ? parseFloat(p.tax_percentage) : 0,
@@ -1754,7 +1781,7 @@ const BusinessPOS = () => {
                         unit: s.unit || matchedProd.unit || 'PCS',
                         price: parseFloat(s.unit_price) || parseFloat(s.price) || parseFloat(matchedProd.selling_price) || 0,
                         quantity: isItemUnlimited ? 999999 : (parseFloat(s.quantity) || 0),
-                        category: s.category || matchedProd.category || 'General',
+                        category: resolveItemCategory(s, matchedProd),
                         warehouse_id: s.warehouse || s.location || 'Main Godown',
                         location: s.location || s.warehouse || 'Main Godown',
                         tax_percentage: s.tax_percentage !== undefined && s.tax_percentage !== null ? parseFloat(s.tax_percentage) : (matchedProd.tax_percentage !== undefined && matchedProd.tax_percentage !== null ? parseFloat(matchedProd.tax_percentage) : 0),
@@ -1796,11 +1823,14 @@ const BusinessPOS = () => {
                     const skuPart = (item.sku || '').toLowerCase().trim();
                     const namePart = (item.name || '').toLowerCase().trim();
 
-                    const existingKey = (skuPart && uniqueMap.has(skuPart))
-                        ? skuPart
+                    // Only merge across sources (products/legacy/stock) when name matches,
+                    // or when both SKU and name match — never collapse distinct products sharing a code.
+                    const compositeKey = skuPart ? `${skuPart}::${namePart}` : namePart;
+                    const existingKey = uniqueMap.has(compositeKey)
+                        ? compositeKey
                         : (namePart && seenNames.has(namePart) ? seenNames.get(namePart) : null);
 
-                    const key = existingKey || skuPart || namePart;
+                    const key = existingKey || compositeKey;
                     if (!key) return;
 
                     if (!uniqueMap.has(key)) {
@@ -3029,7 +3059,7 @@ const BusinessPOS = () => {
         }
 
         return filtered;
-    }, [inventory, searchTerm, searchTarget, selectedWarehouseIds, dbWarehouses, selectedCategory, alphabetLetterFilter, productSort]);
+    }, [inventory, searchTerm, searchTarget, selectedWarehouseIds, dbWarehouses, selectedCategory, alphabetLetterFilter, productSort, selectedAttributeFilter]);
 
     // Handlers
     const isDecimalUnit = (unit) => {
@@ -3167,7 +3197,7 @@ const BusinessPOS = () => {
                     return {
                         id: p.id,
                         name: p.name || p.product_name,
-                        sku: p.sku || p.barcode || p.hsn_code,
+                        sku: p.sku || p.barcode || '',
                         barcode: p.barcode || p.sku || '',
                         hsn_code: p.hsn_code || p.hsnCode || p.hsn || p.hsn_sac || '',
                         hsnCode: p.hsn_code || p.hsnCode || p.hsn || p.hsn_sac || '',
@@ -5434,11 +5464,31 @@ const BusinessPOS = () => {
                                 gap: '0.75rem'
                             }}>
                                 <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
-                                    Showing{' '}
-                                    <strong style={{ color: '#0F172A' }}>
-                                        {((posPage - 1) * POS_PAGE_SIZE + 1).toLocaleString()}–{Math.min((posPage - 1) * POS_PAGE_SIZE + filteredProducts.length, Math.max(posCatalogMeta.total, filteredProducts.length)).toLocaleString()}
-                                    </strong>{' '}
-                                    of <strong style={{ color: '#0F172A' }}>{Math.max(posCatalogMeta.total, filteredProducts.length).toLocaleString()}</strong> products
+                                    {(() => {
+                                        const hasClientFilter = Boolean(
+                                            selectedWarehouseIds.length > 0 ||
+                                            selectedAttributeFilter !== 'All' ||
+                                            alphabetLetterFilter ||
+                                            searchTerm.trim()
+                                        );
+                                        const startNum = filteredProducts.length === 0 ? 0 : ((posPage - 1) * POS_PAGE_SIZE + 1);
+                                        const visibleEnd = (posPage - 1) * POS_PAGE_SIZE + filteredProducts.length;
+                                        const totalCount = hasClientFilter ? filteredProducts.length : Math.max(posCatalogMeta.total, filteredProducts.length);
+                                        return (
+                                            <>
+                                                Showing{' '}
+                                                <strong style={{ color: '#0F172A' }}>
+                                                    {startNum.toLocaleString()}–{Math.min(visibleEnd, totalCount).toLocaleString()}
+                                                </strong>{' '}
+                                                of <strong style={{ color: '#0F172A' }}>{totalCount.toLocaleString()}</strong> products
+                                                {hasClientFilter && posCatalogMeta.total > filteredProducts.length && (
+                                                    <span style={{ marginLeft: '6px', color: '#94A3B8' }}>
+                                                        ({posCatalogMeta.total.toLocaleString()} in catalog)
+                                                    </span>
+                                                )}
+                                            </>
+                                        );
+                                    })()}
                                     {debouncedSearchTerm && (
                                         <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#047857', fontSize: '0.7rem', fontWeight: 700 }}>
                                             Full-catalog search

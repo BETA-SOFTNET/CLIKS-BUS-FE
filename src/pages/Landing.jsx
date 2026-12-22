@@ -201,6 +201,7 @@ export default function Landing() {
     const [isProcessingAuth, setIsProcessingAuth] = useState(false);
     const [authError, setAuthError] = useState('');
     const [processedCode, setProcessedCode] = useState(null);
+    const handledCodeRef = React.useRef(null);
 
     const CLIENT_ID = 'cliks-business';
     const REDIRECT_URI = typeof window !== 'undefined' ? `${window.location.origin}/` : 'https://cliksbusiness.com/';
@@ -299,7 +300,8 @@ export default function Landing() {
     useEffect(() => {
         const urlParams = new URLSearchParams(location.search);
         const code = urlParams.get('code');
-        if (code && code !== processedCode) {
+        if (code && code !== processedCode && handledCodeRef.current !== code) {
+            handledCodeRef.current = code;
             setProcessedCode(code);
             handleOAuthCallback(code);
         } else if (isAuthenticated && !code && !isProcessingAuth) {

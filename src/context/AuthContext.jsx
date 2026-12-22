@@ -883,7 +883,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     const ssoLogin = async (bnxToken, appType = null) => {
-        let accessToken = bnxToken;
+        let accessToken = null;
         let newUser = null;
 
         try {
@@ -891,30 +891,12 @@ export const AuthProvider = ({ children }) => {
             if (data?.accessToken) accessToken = data.accessToken;
             if (data?.user) newUser = data.user;
         } catch (err) {
-            console.warn('[SSO Notice] Backend SSO login error, trying token decode:', err.message);
-            // Fallback to local token decoding ONLY if it contains a verified email identity
-            const decoded = safeDecodeJwt(bnxToken);
-            if (decoded) {
-                const tokenEmail = (
-                    decoded.email || 
-                    decoded.user_email || 
-                    (typeof decoded.sub === 'string' && decoded.sub.includes('@') ? decoded.sub : null) || 
-                    decoded.user?.email || 
-                    decoded.preferred_username
-                );
-                if (tokenEmail && tokenEmail.includes('@')) {
-                    newUser = {
-                        id: decoded.id || decoded.sub || 'sso-user',
-                        name: decoded.name || decoded.username || tokenEmail.split('@')[0],
-                        email: tokenEmail.toLowerCase().trim(),
-                        role: decoded.role || (decoded.accountType === 'BUSINESS' ? 'business' : 'business'),
-                        tier: 'Free Plan'
-                    };
-                }
-            }
-            if (!newUser) {
-                throw new Error(err?.response?.data?.message || err?.message || 'Authentication failed: Could not verify user identity.');
-            }
+            console.error('[SSO Error] Backend SSO login failed:', err.message);
+            throw new Error(err?.response?.data?.message || err?.message || 'Authentication failed: Could not establish backend session.');
+        }
+
+        if (!accessToken) {
+            throw new Error('Authentication failed: Backend did not return an access token.');
         }
 
         // CRITICAL CHECK: Reject or sanitize if email is invalid or user@cliks.com
@@ -1001,6 +983,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('bnx_auth_token', bnxToken);
         setToken(accessToken);
         setUser(newUser);
+        setLoading(false);
 
         // Record or update this account in the multi-account store
         const accountEntry = {

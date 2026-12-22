@@ -171,6 +171,8 @@ async function request(endpoint, options = {}) {
 
     const url = buildUrl(endpoint, params);
     const requestHeaders = buildHeaders(headers);
+    const authHeaderVal = requestHeaders['Authorization'] || requestHeaders['authorization'] || '';
+    const sentToken = authHeaderVal.startsWith('Bearer ') ? authHeaderVal.slice(7).trim() : null;
 
     const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     if (isFormData) {
@@ -282,9 +284,21 @@ async function request(endpoint, options = {}) {
     if (!response.ok && response.status !== 304) {
         console.error(`[API Error] ${fetchOptions.method} ${url} -> HTTP ${response.status}`);
         if (response.status === 401 && typeof window !== 'undefined') {
-            const isLogoutEndpoint = endpoint.includes('/logout') || endpoint.includes('/presence/logout');
-            if (!isLogoutEndpoint) {
-                window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail: { status: 401 } }));
+            const isSilentEndpoint =
+                endpoint.includes('/logout') ||
+                endpoint.includes('/presence/') ||
+                endpoint.includes('/auth/login') ||
+                endpoint.includes('/auth/sso') ||
+                endpoint.includes('/auth/register');
+            const activeToken = localStorage.getItem('books_auth_token');
+            const isCurrentSessionToken = Boolean(sentToken && activeToken && sentToken === activeToken);
+            if (!isSilentEndpoint && isCurrentSessionToken) {
+                if (!window.__cliksUnauthorizedTimer) {
+                    window.__cliksUnauthorizedTimer = setTimeout(() => {
+                        window.__cliksUnauthorizedTimer = null;
+                    }, 2000);
+                    window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail: { status: 401, endpoint } }));
+                }
             }
         }
         throw await normalizeError(null, response);
