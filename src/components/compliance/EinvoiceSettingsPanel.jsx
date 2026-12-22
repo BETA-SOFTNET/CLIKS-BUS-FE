@@ -57,7 +57,7 @@ const EMPTY_FORM = {
 
 export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
   const queryClient = useQueryClient();
-  const [environment, setEnvironment] = useState('sandbox');
+  const [environment, setEnvironment] = useState('');
   const [selectedGstin, setSelectedGstin] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [showSetupGuide, setShowSetupGuide] = useState(false);
@@ -72,8 +72,8 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
     }
     setIsFetchingGstin(true);
     try {
-      const details = await complianceService.verifyGstin(clean, environment);
-      lastFetchedGstinRef.current = `${environment}:${clean}`;
+      const details = await complianceService.verifyGstin(clean, activeEnv);
+      lastFetchedGstinRef.current = `${activeEnv}:${clean}`;
       setForm((prev) => ({
         ...prev,
         gstin: clean,
@@ -86,7 +86,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
       }));
       setStatusFeedback({
         type: 'info',
-        message: `Auto-filled details for ${clean} from Masters India (${environment}).`
+        message: `Auto-filled details for ${clean} from Masters India (${activeEnv}).`
       });
     } catch (err) {
       const msg = err?.response?.data?.error?.message || err?.response?.data?.message || err.message;
@@ -97,10 +97,12 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ['einvoice-settings', environment],
-    queryFn: () => complianceService.getEinvoiceSettings(environment),
+    queryKey: ['einvoice-settings', environment || 'auto'],
+    queryFn: () => complianceService.getEinvoiceSettings(environment || undefined),
     staleTime: 60 * 1000
   });
+
+  const activeEnv = environment || data?.environment || 'sandbox';
 
   const savedList = data?.settings || [];
   const prefill = data?.prefill || {};
@@ -158,7 +160,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
   const saveMutation = useMutation({
     mutationFn: (payload) => complianceService.saveAndVerifyEinvoiceSettings(payload),
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ['einvoice-settings', environment] });
+      queryClient.invalidateQueries({ queryKey: ['einvoice-settings', activeEnv] });
       const saved = res?.setting;
       if (saved?.gstin) {
         setSelectedGstin(saved.gstin);
@@ -168,14 +170,14 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
         type: saved?.connection_status === 'PENDING_VERIFICATION' ? 'info' : 'success',
         message:
           saved?.connection_status === 'CONNECTED'
-            ? `Connected & verified GSTIN ${saved.gstin} with Masters India (${environment}).`
+            ? `Connected & verified GSTIN ${saved.gstin} with Masters India (${activeEnv}).`
             : saved?.connection_status === 'PENDING_VERIFICATION'
             ? `GSTIN ${saved.gstin} is Active on the GST portal (e-Invoicing enablement unconfirmed). Status is Pending verification; IRN generation is disabled until portal credential linking is confirmed.`
             : 'Compliance settings saved.'
       });
     },
     onError: (err) => {
-      queryClient.invalidateQueries({ queryKey: ['einvoice-settings', environment] });
+      queryClient.invalidateQueries({ queryKey: ['einvoice-settings', activeEnv] });
       const msg =
         err?.response?.data?.message ||
         err?.response?.data?.error ||
@@ -186,12 +188,12 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: ({ gstin }) => complianceService.deleteEinvoiceSetting(gstin, environment),
+    mutationFn: ({ gstin }) => complianceService.deleteEinvoiceSetting(gstin, activeEnv),
     onSuccess: () => {
       setSelectedGstin('');
       setForm({ ...EMPTY_FORM, gstin: defaultGstin || prefill.gstin || '' });
       setStatusFeedback({ type: 'info', message: 'GSTIN compliance profile removed.' });
-      queryClient.invalidateQueries({ queryKey: ['einvoice-settings', environment] });
+      queryClient.invalidateQueries({ queryKey: ['einvoice-settings', activeEnv] });
     }
   });
 
@@ -204,7 +206,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
     saveMutation.mutate({
       ...form,
       gstin: form.gstin.trim().toUpperCase(),
-      environment
+      environment: activeEnv
     });
   };
 
@@ -260,7 +262,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <select
-            value={environment}
+            value={activeEnv}
             onChange={(e) => {
               setEnvironment(e.target.value);
               setSelectedGstin('');
@@ -501,7 +503,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
                 if (
                   next.length === 15 &&
                   /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(next) &&
-                  lastFetchedGstinRef.current !== `${environment}:${next}`
+                  lastFetchedGstinRef.current !== `${activeEnv}:${next}`
                 ) {
                   handleFetchGstinDetails(next);
                 }
