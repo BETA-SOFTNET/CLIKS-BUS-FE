@@ -102,7 +102,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
     staleTime: 60 * 1000
   });
 
-  const activeEnv = environment || data?.environment || 'sandbox';
+  const activeEnv = environment || data?.environment || '';
 
   const savedList = data?.settings || [];
   const prefill = data?.prefill || {};
