@@ -1067,6 +1067,18 @@ const BusinessPayments = ({
             .filter(Boolean);
     }, [dbOverdues, invoicesList, customersList]);
 
+    const lookupPhone = React.useCallback((custName, initialPhone = '') => {
+        if (initialPhone && String(initialPhone).trim()) return String(initialPhone).trim();
+        if (!custName) return '';
+        const norm = String(custName).trim().toLowerCase();
+        const found = (customersList || []).find(c => 
+            (c.name && c.name.trim().toLowerCase() === norm) ||
+            (c.customer_name && c.customer_name.trim().toLowerCase() === norm) ||
+            (c.client_name && c.client_name.trim().toLowerCase() === norm)
+        );
+        return found ? (found.phone || found.mobile || found.phone_number || found.contact || '') : '';
+    }, [customersList]);
+
     // Group overdue invoices by customer name / ID
     const groupedOverdues = React.useMemo(() => {
         const groups = {};
@@ -1126,7 +1138,7 @@ const BusinessPayments = ({
                 ? g.invoices[0].invoice_id 
                 : `${g.invoices.length} Bills (${g.invoices.slice(0, 2).map(i => i.invoice_id).join(', ')}${g.invoices.length > 2 ? '...' : ''})`
         })).sort((a, b) => b.pending_amount - a.pending_amount);
-    }, [overdues, customersList]);
+    }, [overdues, lookupPhone]);
 
     // Forms input states
     const [customerForm, setCustomerForm] = useState({
@@ -1639,18 +1651,6 @@ const BusinessPayments = ({
         return '1.5rem';
     };
 
-    const lookupPhone = (custName, initialPhone = '') => {
-        if (initialPhone && String(initialPhone).trim()) return String(initialPhone).trim();
-        if (!custName) return '';
-        const norm = String(custName).trim().toLowerCase();
-        const found = (customersList || []).find(c => 
-            (c.name && c.name.trim().toLowerCase() === norm) ||
-            (c.customer_name && c.customer_name.trim().toLowerCase() === norm) ||
-            (c.client_name && c.client_name.trim().toLowerCase() === norm)
-        );
-        return found ? (found.phone || found.mobile || found.phone_number || found.contact || '') : '';
-    };
-
     const openReminderModal = (ov) => {
         const autoPhone = lookupPhone(ov?.customer_name, ov?.client_phone || ov?.phone);
         setReminderModalData({
@@ -1687,58 +1687,58 @@ const BusinessPayments = ({
     );
 
     return (
-        <div className="relative overflow-visible" style={{ padding: '1.359rem', maxWidth: '1600px', margin: '0 auto', background: '#ffffff', minHeight: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
+        <div className="relative overflow-visible" style={{ padding: '1.133rem clamp(0.906rem, 3vw, 2.266rem)', maxWidth: '1600px', margin: '0 auto', minHeight: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
             <div 
                 style={{ 
                     display: 'flex', 
                     flexShrink: 0, 
                     justifyContent: 'space-between', 
-                    alignItems: 'flex-start', 
+                    alignItems: 'center', 
                     flexWrap: 'wrap',
-                    gap: '0.906rem',
-                    marginBottom: '1.359rem'
+                    gap: '0.75rem',
+                    marginBottom: '1.133rem'
                 }}
             >
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
-                            <CreditCard size={22} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.25rem' }}>
+                        <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 6px 14px rgba(27, 107, 58, 0.2)' }}>
+                            <CreditCard size={20} />
                         </div>
-                        <h1 style={{ fontSize: '2rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Payments & Cash Flow Engine</h1>
+                        <h1 style={{ fontSize: '1.55rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em', margin: 0 }}>Transactions</h1>
                     </div>
-                    <p style={{ color: '#475569', fontSize: '1.05rem', fontWeight: '500' }}>Receive customer payments, pay suppliers, link invoices, manage bank accounts/cash, and dispatch overdue reminder templates.</p>
+                    <p style={{ color: '#64748B', fontSize: '0.88rem', fontWeight: '500', margin: 0 }}>Record and track all your money entries, inward &amp; outward cash flows, and accounts.</p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
                     <button 
                         onClick={handleOpenSupplierModal}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.85rem 1.25rem', borderRadius: '14px', background: 'white', color: '#1B6B3A', border: '1px solid #DCF2E4', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1rem', borderRadius: '12px', background: 'white', color: '#1B6B3A', border: '1px solid #DCF2E4', fontSize: '0.84rem', fontWeight: '700', cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}
                     >
                         <ArrowUpRight size={16} /> Send Payment
                     </button>
                     <button 
                         onClick={handleOpenPaymentModal}
-                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.85rem 1.25rem', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', fontWeight: '700', cursor: 'pointer', boxShadow: '0 10px 20px rgba(27, 107, 58, 0.25)' }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.1rem', borderRadius: '12px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', color: 'white', border: 'none', fontSize: '0.84rem', fontWeight: '700', cursor: 'pointer', boxShadow: '0 6px 16px rgba(27, 107, 58, 0.22)' }}
                     >
                         <ArrowDownRight size={16} /> Receive Payment
                     </button>
                 </div>
             </div>
 
-            {/* Quick Metrics Cards */}
-            <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.359rem' }}>
+            {/* Quick Metrics Cards (4-column compact summary matching Cliks) */}
+            <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1.133rem', marginBottom: '1.133rem' }}>
                 {[
-                    { label: 'Outstanding Receivables', value: formatCurrency(totalOutstandingReceivables), icon: TrendingUp, color: '#EF4444', bg: '#FEE2E2' },
-                    { label: 'Daily Collections', value: formatCurrency(totalDailyCollections), icon: ArrowDownRight, color: '#1B6B3A', bg: '#DCF2E4' },
-                    { label: 'Combined Balances', value: formatCurrency(accounts.reduce((sum, a) => sum + (parseFloat(a.current_balance) || 0), 0)), icon: Wallet, color: '#3B82F6', bg: '#DBEAFE' },
-                    { label: 'Efficiency Rate', value: efficiencyValue, icon: CheckCircle2, color: '#0D9488', bg: '#CCFBF1' }
+                    { label: 'Total Inward (Inflow)', value: `+${formatCurrency(totalInwardAmount)}`, icon: ArrowDownRight, color: '#16A34A', bg: '#DCF2E4' },
+                    { label: 'Total Outward (Outflow)', value: `-${formatCurrency(totalOutwardAmount)}`, icon: ArrowUpRight, color: '#EF4444', bg: '#FEE2E2' },
+                    { label: 'Available Balances', value: formatCurrency(accounts.reduce((sum, a) => sum + (parseFloat(a.current_balance) || 0), 0)), icon: Wallet, color: '#3B82F6', bg: '#DBEAFE' },
+                    { label: 'Net Cash Balance', value: `${netBalanceAmount >= 0 ? '+' : '-'}${formatCurrency(Math.abs(netBalanceAmount))}`, icon: CheckCircle2, color: netBalanceAmount >= 0 ? '#0D9488' : '#EF4444', bg: netBalanceAmount >= 0 ? '#CCFBF1' : '#FEE2E2' }
                 ].map((stat, idx) => (
-                    <div key={idx} className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '1rem 1.25rem', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.01)', cursor: 'default' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                            <p style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.03em' }}>{stat.label}</p>
-                            <h3 style={{ fontSize: '1.35rem', fontWeight: '900', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{stat.value}</h3>
+                    <div key={idx} className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '0.725rem 0.906rem', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.01)', cursor: 'default', minWidth: 0, gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.136rem', minWidth: 0 }}>
+                            <p style={{ fontSize: '0.652rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.03em' }}>{stat.label}</p>
+                            <h3 style={{ fontSize: '1.223rem', fontWeight: '900', color: '#0F172A', letterSpacing: '-0.02em', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stat.value}</h3>
                         </div>
-                        <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: stat.color, flexShrink: 0 }}>
+                        <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: stat.color, flexShrink: 0 }}>
                             <stat.icon size={20} />
                         </div>
                     </div>
@@ -1746,8 +1746,8 @@ const BusinessPayments = ({
             </div>
 
             {/* Tabs Row & Global Search */}
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.15rem', flexWrap: 'wrap', gap: '0.85rem' }}>
-                <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap gap-1.5 min-w-0">
+            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.906rem', flexWrap: 'wrap', gap: '0.68rem' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.68rem', minWidth: 0 }}>
                     {[
                         { id: 'inward_outward', label: 'Total Inward & Outward', icon: DoubleArrowIcon },
                         { id: 'reminders', label: 'Overdue Collections & Reminders', icon: Clock },
@@ -1756,8 +1756,15 @@ const BusinessPayments = ({
                         <button 
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
-                            className="shrink-0 px-3 py-2 text-[11px] flex items-center gap-1.5"
                             style={{ 
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '0.45rem',
+                                minHeight: '40px',
+                                padding: '0.589rem 1.133rem',
+                                fontSize: '0.816rem',
+                                lineHeight: 1.25,
                                 borderRadius: '12px', 
                                 background: activeTab === tab.id ? '#064E3B' : 'white', 
                                 color: activeTab === tab.id ? 'white' : '#475569',
@@ -1814,89 +1821,11 @@ const BusinessPayments = ({
 
             {/* Tab 1: Total Inward & Outward */}
             {activeTab === 'inward_outward' && (
-                <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '1.5rem' }}>
-                    {/* 3-Metric Summary Header */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem', flexShrink: 0 }}>
-                        {/* Total Inward */}
-                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
-                            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
-                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Inward (+₹)</p>
-                                <h3 
-                                    title={`+₹${formatCurrency(totalInwardAmount)}`}
-                                    style={{ 
-                                        fontSize: getResponsiveAmountSize(totalInwardAmount), 
-                                        fontWeight: '900', 
-                                        color: '#16A34A', 
-                                        margin: '0.2rem 0 0 0', 
-                                        letterSpacing: '-0.02em',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis'
-                                    }}
-                                >
-                                    +{formatCurrency(totalInwardAmount)}
-                                </h3>
-                            </div>
-                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#16A34A', flexShrink: 0 }}>
-                                <ArrowDownRight size={22} strokeWidth={2.5} />
-                            </div>
-                        </div>
-
-                        {/* Total Outward */}
-                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
-                            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
-                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Total Outward (-₹)</p>
-                                <h3 
-                                    title={`-₹${formatCurrency(totalOutwardAmount)}`}
-                                    style={{ 
-                                        fontSize: getResponsiveAmountSize(totalOutwardAmount), 
-                                        fontWeight: '900', 
-                                        color: '#DC2626', 
-                                        margin: '0.2rem 0 0 0', 
-                                        letterSpacing: '-0.02em',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis'
-                                    }}
-                                >
-                                    -{formatCurrency(totalOutwardAmount)}
-                                </h3>
-                            </div>
-                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#FEE2E2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#DC2626', flexShrink: 0 }}>
-                                <ArrowUpRight size={22} strokeWidth={2.5} />
-                            </div>
-                        </div>
-
-                        {/* Net Balance */}
-                        <div style={{ background: 'white', padding: '1.1rem 1.5rem', borderRadius: '18px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', minWidth: 0, overflow: 'hidden' }}>
-                            <div style={{ minWidth: 0, overflow: 'hidden', flex: 1, marginRight: '0.75rem' }}>
-                                <p style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748B', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Net Balance (Inward - Outward)</p>
-                                <h3 
-                                    title={`${netBalanceAmount >= 0 ? '+' : '-'}₹${formatCurrency(Math.abs(netBalanceAmount))}`}
-                                    style={{ 
-                                        fontSize: getResponsiveAmountSize(netBalanceAmount), 
-                                        fontWeight: '900', 
-                                        color: netBalanceAmount >= 0 ? '#1B6B3A' : '#DC2626', 
-                                        margin: '0.2rem 0 0 0', 
-                                        letterSpacing: '-0.02em',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis'
-                                    }}
-                                >
-                                    {netBalanceAmount >= 0 ? '+' : '-'}{formatCurrency(Math.abs(netBalanceAmount))}
-                                </h3>
-                            </div>
-                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: netBalanceAmount >= 0 ? '#DCF2E4' : '#FEE2E2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: netBalanceAmount >= 0 ? '#1B6B3A' : '#DC2626', flexShrink: 0 }}>
-                                <Wallet size={22} strokeWidth={2.5} />
-                            </div>
-                        </div>
-                    </div>
-
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, marginBottom: '1.5rem' }}>
                     {/* Table Card */}
-                    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '360px', background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
-                        <div style={{ overflowY: 'auto', overflowX: 'auto', maxHeight: '65vh' }}>
-                            <table style={{ width: '100%', minWidth: '1080px', borderCollapse: 'collapse', textAlign: 'left' }}>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+                        <div style={{ overflowX: 'auto' }}>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                                 <FilterableTableHead columns={[
                                     { key: 'entryId', label: 'ENTRY ID', placeholder: 'e.g. REC-001' },
                                     { key: 'date', label: 'DATE', placeholder: 'e.g. 2026-05' },
@@ -1910,41 +1839,41 @@ const BusinessPayments = ({
                                 ]} onFilterChange={setColFilters} />
                                 <tbody>
                                     {paginatedUnifiedTransactions.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((item) => (
-                                        <tr key={item.id} style={{ borderBottom: '1px solid #F8FAFC' }}>
-                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
-                                                <p style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.92rem', margin: 0, whiteSpace: 'nowrap' }}>{item.entryId}</p>
+                                        <tr key={item.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                            <td style={{ padding: '0.625rem 0.78rem', whiteSpace: 'nowrap' }}>
+                                                <p style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.8rem', margin: 0, whiteSpace: 'nowrap' }}>{item.entryId}</p>
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem', color: '#64748B', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>{item.date}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
+                                            <td style={{ padding: '0.625rem 0.78rem', color: '#64748B', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>{item.date}</td>
+                                            <td style={{ padding: '0.625rem 0.78rem', whiteSpace: 'nowrap' }}>
                                                 {item.flowType === 'INWARD' ? (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#DCFCE7', color: '#15803D', fontWeight: '850', fontSize: '0.75rem', letterSpacing: '0.02em', border: '1px solid #BBF7D0', whiteSpace: 'nowrap' }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.5rem', borderRadius: '6px', background: '#DCFCE7', color: '#15803D', fontWeight: '800', fontSize: '0.68rem', letterSpacing: '0.02em', border: '1px solid #BBF7D0', whiteSpace: 'nowrap' }}>
                                                         ↘ INWARD
                                                     </span>
                                                 ) : (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.3rem 0.65rem', borderRadius: '8px', background: '#FEE2E2', color: '#B91C1C', fontWeight: '850', fontSize: '0.75rem', letterSpacing: '0.02em', border: '1px solid #FECACA', whiteSpace: 'nowrap' }}>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.2rem 0.5rem', borderRadius: '6px', background: '#FEE2E2', color: '#B91C1C', fontWeight: '800', fontSize: '0.68rem', letterSpacing: '0.02em', border: '1px solid #FECACA', whiteSpace: 'nowrap' }}>
                                                         ↗ OUTWARD
                                                     </span>
                                                 )}
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '750', color: '#1E293B', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>{item.party}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem', color: '#475569', fontWeight: '600', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>{item.referenceNum}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '600', color: '#475569', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>{formatCurrency(item.originalAmount)}</td>
-                                            <td style={{ padding: '1.25rem 1.5rem', fontWeight: '850', color: item.flowType === 'INWARD' ? '#16A34A' : '#DC2626', fontSize: '0.92rem', whiteSpace: 'nowrap' }}>
+                                            <td style={{ padding: '0.625rem 0.78rem', fontWeight: '700', color: '#1E293B', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{item.party}</td>
+                                            <td style={{ padding: '0.625rem 0.78rem', color: '#475569', fontWeight: '600', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>{item.referenceNum}</td>
+                                            <td style={{ padding: '0.625rem 0.78rem', fontWeight: '600', color: '#475569', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{formatCurrency(item.originalAmount)}</td>
+                                            <td style={{ padding: '0.625rem 0.78rem', fontWeight: '850', color: item.flowType === 'INWARD' ? '#16A34A' : '#DC2626', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                                                 {item.flowType === 'INWARD' ? '+' : '-'}{formatCurrency(item.transactedAmount)}
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
-                                                <span style={{ display: 'inline-block', whiteSpace: 'nowrap', padding: '0.28rem 0.65rem', borderRadius: '6px', background: item.flowType === 'INWARD' ? '#F0FDF4' : '#FEF2F2', color: item.flowType === 'INWARD' ? '#1B6B3A' : '#EF4444', fontWeight: '800', fontSize: '0.75rem', border: item.flowType === 'INWARD' ? '1px solid #DCFCE7' : '1px solid #FECACA' }}>{item.mode}</span>
+                                            <td style={{ padding: '0.625rem 0.78rem', whiteSpace: 'nowrap' }}>
+                                                <span style={{ display: 'inline-block', whiteSpace: 'nowrap', padding: '0.2rem 0.5rem', borderRadius: '6px', background: item.flowType === 'INWARD' ? '#F0FDF4' : '#FEF2F2', color: item.flowType === 'INWARD' ? '#1B6B3A' : '#EF4444', fontWeight: '800', fontSize: '0.68rem', border: item.flowType === 'INWARD' ? '1px solid #DCFCE7' : '1px solid #FECACA' }}>{item.mode}</span>
                                             </td>
-                                            <td style={{ padding: '1.25rem 1.5rem', whiteSpace: 'nowrap' }}>
+                                            <td style={{ padding: '0.625rem 0.78rem', whiteSpace: 'nowrap' }}>
                                                 <span style={{ 
                                                     display: 'inline-block',
                                                     whiteSpace: 'nowrap',
-                                                    padding: '0.28rem 0.65rem', 
+                                                    padding: '0.2rem 0.5rem', 
                                                     borderRadius: '6px', 
                                                     background: item.status === 'MATCHED' ? '#ECFDF5' : (item.status === 'UNRECONCILED' ? '#FFFBEB' : '#EFF6FF'), 
                                                     color: item.status === 'MATCHED' ? '#059669' : (item.status === 'UNRECONCILED' ? '#D97706' : '#2563EB'), 
                                                     fontWeight: '800', 
-                                                    fontSize: '0.75rem',
+                                                    fontSize: '0.68rem',
                                                     border: item.status === 'MATCHED' ? '1px solid #A7F3D0' : (item.status === 'UNRECONCILED' ? '1px solid #FDE68A' : '1px solid #BFDBFE')
                                                 }}>
                                                     {item.status}
@@ -1964,7 +1893,7 @@ const BusinessPayments = ({
                         </div>
 
                         {/* Pagination Bar for Inward & Outward */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.85rem 1.5rem', borderTop: '1px solid #F1F5F9', background: '#FAFAFA', borderBottomLeftRadius: '32px', borderBottomRightRadius: '32px', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1.25rem', borderTop: '1px solid #F1F5F9', background: '#FAFAFA', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px', flexWrap: 'wrap', gap: '0.75rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                 <span style={{ fontSize: '0.82rem', color: '#64748B', fontWeight: '600' }}>
                                     Showing {totalTxCount === 0 ? 0 : (currentTxPage - 1) * txPageSize + 1} - {Math.min(currentTxPage * txPageSize, totalTxCount)} of {totalTxCount} transactions
