@@ -485,26 +485,10 @@ const BusinessPurchases = () => {
         queryFn: () => suppliersService.getSuppliers(activeBranchId)
     });
 
-    const { data: networkSuppliers = [] } = useQuery({
-        queryKey: ['networkSuppliers'],
-        queryFn: () => suppliersService.getRegisteredNetworkSuppliers().catch(() => [])
-    });
-
+    // Only show the business's own saved suppliers (do not pull all BNXMail users)
     const combinedSuppliers = React.useMemo(() => {
-        const list = [...(Array.isArray(suppliersList) ? suppliersList : [])];
-        const existingNames = new Set(list.map(s => (s.name || s.supplier_name || '').toLowerCase().trim()));
-        const existingEmails = new Set(list.map(s => (s.email || '').toLowerCase().trim()).filter(Boolean));
-
-        (Array.isArray(networkSuppliers) ? networkSuppliers : []).forEach(net => {
-            const netName = (net.name || net.supplier_name || '').toLowerCase().trim();
-            const netEmail = (net.email || '').toLowerCase().trim();
-            if (!existingNames.has(netName) && (!netEmail || !existingEmails.has(netEmail))) {
-                list.push(net);
-                existingNames.add(netName);
-            }
-        });
-        return list;
-    }, [suppliersList, networkSuppliers]);
+        return Array.isArray(suppliersList) ? suppliersList : [];
+    }, [suppliersList]);
 
     const handleSendPOWhatsapp = async (po) => {
         try {
@@ -761,7 +745,7 @@ const BusinessPurchases = () => {
     // Mutations
     const createMutation = useMutation({
         mutationFn: purchasesService.createPurchase,
-        onSuccess: (res) => {
+        onSuccess: (res, variables) => {
             queryClient.invalidateQueries({ queryKey: ['purchases'] });
             queryClient.invalidateQueries({ queryKey: ['stocks'] });
             queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -770,18 +754,26 @@ const BusinessPurchases = () => {
             queryClient.invalidateQueries({ queryKey: ['allExpensesDashboard'] });
             queryClient.invalidateQueries({ queryKey: ['dashboardSummary'] });
 
-            const docData = res?.data || res || {};
-            const inv = docData.whatsapp_invite;
+            const createdDocType = variables?.doc_type || createDocType;
 
             // 1. Instantly close modal
             setIsCreateModalOpen(false);
             setIsSubmitting(false);
 
-            // 2. Completely reset form details and generate fresh unique PO reference
-            resetPurchaseForm(createDocType);
+            // Switch to the matching tab (Purchase Bills, Returns, or POs)
+            if (createdDocType === 'BILL') {
+                setActiveTab('BILL');
+            } else if (createdDocType === 'RETURN') {
+                setActiveTab('RETURN');
+            } else if (createdDocType === 'PO') {
+                setActiveTab('PO');
+            }
+
+            // 2. Completely reset form details and generate fresh unique reference
+            resetPurchaseForm(createdDocType);
 
             // 3. Show non-blocking success toast
-            const docLabel = createDocType === 'PO' ? 'Purchase Order' : (createDocType === 'BILL' ? 'Purchase Bill' : 'Purchase Document');
+            const docLabel = createdDocType === 'PO' ? 'Purchase Order' : (createdDocType === 'BILL' ? 'Purchase Bill' : 'Purchase Document');
             setToastMessage(`${docLabel} registered successfully!`);
             setTimeout(() => setToastMessage(''), 4000);
         },

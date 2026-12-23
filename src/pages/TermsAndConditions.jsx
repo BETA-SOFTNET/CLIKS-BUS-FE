@@ -39,10 +39,14 @@ export default function TermsAndConditions() {
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>
-                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>3. Subscriptions, Billing &amp; Add-Ons</h2>
-                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
-                        Subscription plans (Starter, Micro, Standard, Growth, Elite) and optional add-ons are billed monthly or annually as selected. Plan quotas (such as invoices, purchase bills, E-Invoicing, E-Way Bills, and storage) apply according to your active tier. Payments are processed securely through Cashfree Payments.
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>3. Subscriptions, Payment Gateway &amp; No-Refund Policy</h2>
+                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155', marginBottom: '0.5rem' }}>
+                        Subscription plans (Starter, Micro, Standard, Growth, Elite) and optional add-ons are billed monthly or annually (excluding 18% GST, which is added at checkout). Plan quotas (such as invoices, purchase bills, E-Invoicing, E-Way Bills, and storage) apply according to your active tier.
                     </p>
+                    <ul style={{ paddingLeft: '1.25rem', fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
+                        <li><strong>Payment Gateway Processing:</strong> All subscription and add-on payments are processed securely through our authorized third-party payment gateway (<strong>Cashfree Payments</strong>) via UPI, cards, net banking, or supported wallets. By completing a transaction, you agree to the payment gateway&apos;s processing terms and verification checks.</li>
+                        <li><strong>Strictly Non-Refundable:</strong> All amounts paid for subscription plans, renewals, and add-ons through the payment gateway are <strong>final and non-refundable</strong>. Once a payment is processed, the amount <strong>will not be refunded</strong> under any circumstances, including mid-cycle cancellations, plan downgrades, unused API/invoice quotas, or unused subscription periods.</li>
+                    </ul>
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>

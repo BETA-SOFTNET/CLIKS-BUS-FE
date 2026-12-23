@@ -52,10 +52,14 @@ export default function PrivacyPolicy() {
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>
-                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>4. Third-Party Services &amp; Integrations</h2>
-                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#0F172A', marginBottom: '0.5rem' }}>4. Third-Party Services, Payment Gateway &amp; Billing</h2>
+                    <p style={{ fontSize: '0.92rem', lineHeight: 1.7, color: '#334155', marginBottom: '0.5rem' }}>
                         To deliver core features, Cliks Business integrates with trusted third-party providers including <strong>BNXMail / B2Auth</strong> (for Single Sign-On), <strong>Cashfree Payments</strong> (for subscription and payment processing), authorized <strong>GST/NIC portals</strong> (for E-Invoicing and E-Way Bills), and encrypted cloud object storage. Each provider processes data strictly as needed to perform its service.
                     </p>
+                    <ul style={{ paddingLeft: '1.25rem', fontSize: '0.92rem', lineHeight: 1.7, color: '#334155' }}>
+                        <li><strong>Payment Gateway Security:</strong> All subscription and add-on payments are processed securely through Cashfree Payments under PCI-DSS compliant standards. Cliks Business does <strong>not</strong> store your full debit/credit card numbers, CVV, UPI PINs, or net-banking credentials on our servers; we only retain transaction reference IDs, payment status, and GST billing records.</li>
+                        <li><strong>Non-Refundable Payments:</strong> All subscription, renewal, and add-on amounts processed through the payment gateway are final and <strong>strictly non-refundable</strong> once the payment is completed.</li>
+                    </ul>
                 </section>
 
                 <section style={{ marginBottom: '1.5rem' }}>

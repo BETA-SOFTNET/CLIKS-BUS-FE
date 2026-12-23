@@ -1184,14 +1184,6 @@ const BusinessWarehouse = () => {
                             <Sliders size={16} /> {isActivatingGodown ? 'Activating Godowns...' : 'Enable Godown Links'}
                         </button>
                     </div>
-                    {warehouseLimit > 1 && dbWarehouses.length < warehouseLimit && (
-                        <button
-                            onClick={() => setIsCreateModalOpen(true)}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}
-                        >
-                            <Plus size={15} /> Register Warehouse
-                        </button>
-                    )}
                 </div>
             </div>
         );
@@ -1222,14 +1214,6 @@ const BusinessWarehouse = () => {
                     >
                         <Truck size={15} /> Goods Inward Receiving
                     </button>
-                    {warehouseLimit > 1 && dbWarehouses.length < warehouseLimit && (
-                        <button
-                            onClick={() => setIsCreateModalOpen(true)}
-                            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.65rem 1rem', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}
-                        >
-                            <Plus size={15} /> Register Warehouse
-                        </button>
-                    )}
                 </div>
             </div>
 

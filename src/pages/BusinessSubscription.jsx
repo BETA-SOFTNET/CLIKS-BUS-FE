@@ -1473,10 +1473,11 @@ const BusinessSubscription = () => {
                 </div>
             )}
 
-            {/* Trial Period Option & Status Card (Controlled by Admin Settings) */}
+            {/* Trial Period Option & Status Card (Only shown for Trial or Free accounts, hidden on paid tiers like Elite) */}
             {activeCategory === 'business' && (() => {
                 const isOnTrial = selectedTier === 'Trial Plan';
                 const isOnFree = selectedTier === 'Free Plan';
+                if (!isOnTrial && !isOnFree) return null;
                 const canStartTrial = isOnFree && !user?.trial_used && trialConfig.trial_enabled;
                 const trialEnded = isOnFree && Boolean(user?.trial_used || user?.trial_expired);
 
@@ -1912,17 +1913,12 @@ const BusinessSubscription = () => {
                                         </span>
                                     </div>
                                     {isAnnual ? (
-                                        <>
-                                            <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem' }}>
-                                                Billed annually at {formatCurrency(price)} / yr (+18% GST)
-                                            </div>
-                                            <div style={{ fontSize: '0.71rem', fontWeight: '500', color: '#94A3B8', marginTop: '0.15rem' }}>
-                                                (Equivalent to {formatCurrency(monthlyEquiv)} per month • Excl. of GST)
-                                            </div>
-                                        </>
+                                        <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem' }}>
+                                            Billed annually at {formatCurrency(price)} / yr
+                                        </div>
                                     ) : (
                                         <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748B', marginTop: '0.35rem' }}>
-                                            (Billed every month • Excl. of 18% GST)
+                                            (Billed every month)
                                         </div>
                                     )}
                                 </div>

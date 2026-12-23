@@ -1532,10 +1532,8 @@ const BusinessStaffing = () => {
         }
         isSubmittingOnboardRef.current = true;
 
-        const activePlan = selectedPlan || user?.tier || 'Starter Plan';
-        const maxStaff = activePlan === 'Elite Suite' ? Infinity : (activePlan === 'Growth Plan' ? 25 : 5);
-        if (employees.length >= maxStaff) {
-            alert(`You have reached the maximum limit of ${maxStaff} staff profiles for your ${activePlan}. Upgrade your subscription plan for additional staff capacity.`);
+        if (staffLimit !== Infinity && employees.length >= staffLimit) {
+            alert(`You have reached the maximum limit of ${staffLimit} staff profiles for your ${activePlan}. Upgrade your subscription plan for additional staff capacity.`);
             isSubmittingOnboardRef.current = false;
             return;
         }
@@ -1777,7 +1775,7 @@ const BusinessStaffing = () => {
                 return;
             }
             const existingWithEsi = employees.find(emp => 
-                String(emp.id) !== String(currentSelectedEmployee?.id) && 
+                String(emp.id) !== String(selectedEmployee?.id) && 
                 (emp.esi_number || '').trim().toLowerCase() === cleanEditEsi.toLowerCase()
             );
             if (existingWithEsi) {
