@@ -36,7 +36,8 @@ import {
     AlertCircle,
     Barcode,
     Zap,
-    Sparkles
+    Sparkles,
+    Scissors
 } from 'lucide-react';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
@@ -635,6 +636,25 @@ const BusinessInventory = () => {
         }
     };
 
+    // Split Product / Yield Production Modal State
+    const [isSplitModalOpen, setIsSplitModalOpen] = useState(false);
+    const [splitTab, setSplitTab] = useState('split'); // 'split' | 'history'
+    const [isSplitSubmitting, setIsSplitSubmitting] = useState(false);
+    const [splitForm, setSplitForm] = useState({
+        parent_product_id: '',
+        consumed_qty: '',
+        location: 'Main Store',
+        wastage_qty: '',
+        notes: '',
+        outputs: [{ product_id: '', produced_qty: '' }]
+    });
+
+    const { data: splitHistory = [], isLoading: isSplitHistoryLoading, refetch: refetchSplitHistory } = useQuery({
+        queryKey: ['productSplits'],
+        queryFn: () => productsService.getProductSplits().catch(() => []),
+        enabled: isSplitModalOpen
+    });
+
     // Group Product / Recipe Builder State
     const [selectedRmId, setSelectedRmId] = useState('');
     const [selectedRmQty, setSelectedRmQty] = useState('');
@@ -794,6 +814,9 @@ const BusinessInventory = () => {
             isUnlimited: false,
             is_group_product: false,
             raw_materials: [],
+            is_split_output: false,
+            split_parent_id: '',
+            split_expected_yield: '',
             attributes: []
         });
         setSelectedRmId('');
@@ -1008,6 +1031,9 @@ const BusinessInventory = () => {
             zone: isService ? null : (formData.zone || null),
             rack_number: isService ? null : (formData.rack_number || null),
             rack_location: isService ? null : (formData.rack_number || null),
+            is_split_output: Boolean(formData.is_split_output || formData.split_parent_id),
+            split_parent_id: formData.split_parent_id ? parseInt(formData.split_parent_id, 10) : null,
+            split_expected_yield: formData.split_expected_yield !== '' && formData.split_expected_yield !== undefined ? parseFloat(formData.split_expected_yield) : null,
             shelf_number: isService ? null : (formData.shelf_number || null),
             bin_number: isService ? null : (formData.bin_number || null),
             is_group_product: isService ? 0 : (formData.is_group_product ? 1 : 0),
@@ -1296,6 +1322,33 @@ const BusinessInventory = () => {
                     <p style={{ color: '#64748B', fontSize: '0.82rem', fontWeight: '500', margin: 0 }}>Manage product specifications, service offerings, batch expiries, warehouses, and valuations.</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setSplitForm({
+                                parent_product_id: '',
+                                consumed_qty: '',
+                                location: dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Store',
+                                wastage_qty: '',
+                                notes: '',
+                                outputs: [{ product_id: '', produced_qty: '' }]
+                            });
+                            setSplitTab('split');
+                            setIsSplitModalOpen(true);
+                        }}
+                        style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '0.45rem',
+                            padding: '0.6rem 1.05rem', borderRadius: '10px',
+                            background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE',
+                            fontWeight: '750', fontSize: '0.82rem', cursor: 'pointer',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
+                            transition: 'all 0.15s'
+                        }}
+                        title="Split a bulk/raw product into finished cut/packed items"
+                    >
+                        <Scissors size={15} />
+                        Split Stock
+                    </button>
                     <button
                         onClick={() => navigate('/inventory/categories')}
                         style={{
@@ -3218,6 +3271,73 @@ const BusinessInventory = () => {
                                 )}
                             </div>
 
+                            {/* Split Product Link (Bulk -> Cut / Piece) */}
+                            <div style={{ background: '#FAF5FF', padding: '1.15rem 1.25rem', borderRadius: '20px', border: '1px solid #E9D5FF' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#EDE9FE', color: '#6D28D9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                            <Scissors size={18} />
+                                        </div>
+                                        <div>
+                                            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', color: '#0F172A' }}>Split / Derived From Bulk Product</h4>
+                                            <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: '#64748B' }}>Optional: Link this item to a parent bulk/raw product (e.g., sheet, roll, bulk pack) for quick splitting.</p>
+                                        </div>
+                                    </div>
+                                    <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px', cursor: 'pointer', flexShrink: 0 }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(formData.is_split_output || formData.split_parent_id)}
+                                            onChange={(e) => setFormData(prev => ({
+                                                ...prev,
+                                                is_split_output: e.target.checked,
+                                                split_parent_id: e.target.checked ? prev.split_parent_id : '',
+                                                split_expected_yield: e.target.checked ? prev.split_expected_yield : ''
+                                            }))}
+                                            style={{ opacity: 0, width: 0, height: 0 }}
+                                        />
+                                        <span style={{
+                                            position: 'absolute', inset: 0, borderRadius: '999px', transition: '0.2s',
+                                            background: (formData.is_split_output || formData.split_parent_id) ? '#7C3AED' : '#CBD5E1'
+                                        }}>
+                                            <span style={{
+                                                position: 'absolute', height: '18px', width: '18px', left: '3px', bottom: '3px',
+                                                background: 'white', borderRadius: '50%', transition: '0.2s',
+                                                transform: (formData.is_split_output || formData.split_parent_id) ? 'translateX(20px)' : 'translateX(0)'
+                                            }} />
+                                        </span>
+                                    </label>
+                                </div>
+                                {(formData.is_split_output || formData.split_parent_id) && (
+                                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.85rem', marginTop: '0.9rem', paddingTop: '0.9rem', borderTop: '1px solid #E9D5FF' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#5B21B6', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Parent Bulk Product</label>
+                                            <select
+                                                value={formData.split_parent_id || ''}
+                                                onChange={(e) => setFormData(prev => ({ ...prev, split_parent_id: e.target.value }))}
+                                                style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #DDD6FE', background: 'white', fontWeight: '700', fontSize: '0.82rem' }}
+                                            >
+                                                <option value="">-- Select Parent Bulk Product --</option>
+                                                {items.filter(p => !editingItem || String(p.id) !== String(editingItem.id)).map(p => (
+                                                    <option key={p.id} value={p.id}>{p.name} ({p.unit || 'pcs'})</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#5B21B6', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Est. Yield / 1 Parent (Optional)</label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="any"
+                                                value={formData.split_expected_yield || ''}
+                                                onChange={(e) => setFormData(prev => ({ ...prev, split_expected_yield: e.target.value }))}
+                                                placeholder="e.g. 24 (leave blank if variable)"
+                                                style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #DDD6FE', background: 'white', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             {/* Custom Attributes / Specifications */}
                             <div style={{ background: '#F8FAFC', padding: '1.25rem', borderRadius: '20px', border: '1px solid #E2E8F0' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '0.85rem' }}>
@@ -3752,6 +3872,321 @@ const BusinessInventory = () => {
                 }}
                 product={barcodeModalProduct}
             />
+
+            {/* SPLIT BULK / RAW PRODUCT STOCK MODAL */}
+            {isSplitModalOpen && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '1rem' }}>
+                    <div style={{ background: 'white', borderRadius: '24px', width: '100%', maxWidth: '760px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+                        {/* Header */}
+                        <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FAF5FF' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#7C3AED', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    <Scissors size={20} />
+                                </div>
+                                <div>
+                                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850', color: '#0F172A' }}>Split Stock / Yield Production</h3>
+                                    <p style={{ margin: 0, fontSize: '0.76rem', color: '#64748B' }}>Convert 1 bulk/raw product into finished cut or packed items with automatic cost allocation.</p>
+                                </div>
+                            </div>
+                            <button type="button" onClick={() => setIsSplitModalOpen(false)} style={{ border: 'none', background: 'white', borderRadius: '10px', width: '34px', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748B' }}>
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {/* Tabs */}
+                        <div style={{ display: 'flex', gap: '0.5rem', padding: '0.75rem 1.5rem', borderBottom: '1px solid #F1F5F9', background: '#F8FAFC' }}>
+                            <button
+                                type="button"
+                                onClick={() => setSplitTab('split')}
+                                style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', fontWeight: '750', fontSize: '0.8rem', cursor: 'pointer', background: splitTab === 'split' ? '#7C3AED' : 'white', color: splitTab === 'split' ? 'white' : '#475569' }}
+                            >
+                                New Split Run
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => { setSplitTab('history'); refetchSplitHistory(); }}
+                                style={{ padding: '0.45rem 0.95rem', borderRadius: '8px', border: 'none', fontWeight: '750', fontSize: '0.8rem', cursor: 'pointer', background: splitTab === 'history' ? '#7C3AED' : 'white', color: splitTab === 'history' ? 'white' : '#475569' }}
+                            >
+                                Split History ({splitHistory.length})
+                            </button>
+                        </div>
+
+                        {/* Body */}
+                        <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', flex: 1 }}>
+                            {splitTab === 'split' ? (() => {
+                                const selectedParent = items.find(p => String(p.id) === String(splitForm.parent_product_id));
+                                const parentAvail = parseFloat(selectedParent?.quantity) || 0;
+                                const parentCost = parseFloat(selectedParent?.purchase_price) || 0;
+                                const consumeNum = parseFloat(splitForm.consumed_qty) || 0;
+                                const totalInputCost = Math.round(consumeNum * parentCost * 100) / 100;
+                                const totalOutQty = splitForm.outputs.reduce((s, o) => s + (parseFloat(o.produced_qty) || 0), 0);
+
+                                return (
+                                    <form
+                                        onSubmit={async (e) => {
+                                            e.preventDefault();
+                                            if (!splitForm.parent_product_id || !(consumeNum > 0)) {
+                                                alert('Please select a source product and enter quantity to consume.');
+                                                return;
+                                            }
+                                            if (splitForm.outputs.some(o => !o.product_id || !(parseFloat(o.produced_qty) > 0))) {
+                                                alert('Each output row must have a product and produced quantity > 0.');
+                                                return;
+                                            }
+                                            setIsSplitSubmitting(true);
+                                            try {
+                                                await productsService.splitProductStock({
+                                                    parent_product_id: parseInt(splitForm.parent_product_id, 10),
+                                                    consumed_qty: consumeNum,
+                                                    location: splitForm.location || 'Main Store',
+                                                    wastage_qty: parseFloat(splitForm.wastage_qty) || 0,
+                                                    notes: splitForm.notes || '',
+                                                    outputs: splitForm.outputs.map(o => ({
+                                                        product_id: parseInt(o.product_id, 10),
+                                                        produced_qty: parseFloat(o.produced_qty)
+                                                    }))
+                                                });
+                                                await Promise.all([
+                                                    queryClient.invalidateQueries({ queryKey: ['products'] }),
+                                                    queryClient.invalidateQueries({ queryKey: ['productsCatalogSummary'] }),
+                                                    queryClient.invalidateQueries({ queryKey: ['productSplits'] }),
+                                                    queryClient.invalidateQueries({ queryKey: ['pos-catalog'] }),
+                                                    queryClient.invalidateQueries({ queryKey: ['stocks'] })
+                                                ]);
+                                                alert('Stock split completed successfully!');
+                                                setIsSplitModalOpen(false);
+                                            } catch (err) {
+                                                alert(err?.response?.data?.message || err?.message || 'Failed to split product stock.');
+                                            } finally {
+                                                setIsSplitSubmitting(false);
+                                            }
+                                        }}
+                                        style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+                                    >
+                                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.85rem' }}>
+                                            <div>
+                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Source Bulk Product *</label>
+                                                <select
+                                                    required
+                                                    value={splitForm.parent_product_id}
+                                                    onChange={(e) => {
+                                                        const pid = e.target.value;
+                                                        setSplitForm(prev => ({
+                                                            ...prev,
+                                                            parent_product_id: pid,
+                                                            outputs: prev.outputs.map(o => {
+                                                                const child = items.find(c => String(c.id) === String(o.product_id));
+                                                                if (child && String(child.split_parent_id) === String(pid) && child.split_expected_yield && prev.consumed_qty) {
+                                                                    return { ...o, produced_qty: String(Number(prev.consumed_qty) * Number(child.split_expected_yield)) };
+                                                                }
+                                                                return o;
+                                                            })
+                                                        }));
+                                                    }}
+                                                    style={{ width: '100%', padding: '0.7rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '700', fontSize: '0.84rem' }}
+                                                >
+                                                    <option value="">-- Select Source Product --</option>
+                                                    {items.filter(p => p.product_type !== 'service').map(p => (
+                                                        <option key={p.id} value={p.id}>
+                                                            {p.name} (Avail: {p.quantity >= 999000 ? '∞' : p.quantity} {p.unit || 'pcs'})
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Consume Qty *</label>
+                                                <input
+                                                    type="number"
+                                                    min="0.001"
+                                                    step="any"
+                                                    required
+                                                    value={splitForm.consumed_qty}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        setSplitForm(prev => ({
+                                                            ...prev,
+                                                            consumed_qty: val,
+                                                            outputs: prev.outputs.map(o => {
+                                                                const child = items.find(c => String(c.id) === String(o.product_id));
+                                                                if (child && child.split_expected_yield && val) {
+                                                                    return { ...o, produced_qty: String(Math.round(Number(val) * Number(child.split_expected_yield) * 100) / 100) };
+                                                                }
+                                                                return o;
+                                                            })
+                                                        }));
+                                                    }}
+                                                    placeholder="e.g. 5"
+                                                    style={{ width: '100%', padding: '0.7rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '700', fontSize: '0.84rem', boxSizing: 'border-box' }}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Location</label>
+                                                <select
+                                                    value={splitForm.location}
+                                                    onChange={(e) => setSplitForm(prev => ({ ...prev, location: e.target.value }))}
+                                                    style={{ width: '100%', padding: '0.7rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '700', fontSize: '0.84rem' }}
+                                                >
+                                                    {dbWarehouses.length > 0 ? dbWarehouses.map(w => {
+                                                        const wName = w.name || w.warehouse_name;
+                                                        return <option key={w.id || wName} value={wName}>{wName}</option>;
+                                                    }) : <option value="Main Store">Main Store</option>}
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        {/* Output Products */}
+                                        <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '1rem' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+                                                <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase' }}>Output Finished Products</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSplitForm(prev => ({ ...prev, outputs: [...prev.outputs, { product_id: '', produced_qty: '' }] }))}
+                                                    style={{ padding: '0.3rem 0.7rem', borderRadius: '8px', border: '1px solid #DDD6FE', background: '#FAF5FF', color: '#6D28D9', fontSize: '0.74rem', fontWeight: '750', cursor: 'pointer' }}
+                                                >
+                                                    + Add Output Item
+                                                </button>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                                                {splitForm.outputs.map((out, idx) => (
+                                                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: '0.65rem', alignItems: 'center' }}>
+                                                        <select
+                                                            required
+                                                            value={out.product_id}
+                                                            onChange={(e) => {
+                                                                const nextId = e.target.value;
+                                                                const child = items.find(c => String(c.id) === String(nextId));
+                                                                setSplitForm(prev => {
+                                                                    const nextOuts = [...prev.outputs];
+                                                                    let autoQty = nextOuts[idx].produced_qty;
+                                                                    if (child?.split_expected_yield && prev.consumed_qty) {
+                                                                        autoQty = String(Math.round(Number(prev.consumed_qty) * Number(child.split_expected_yield) * 100) / 100);
+                                                                    }
+                                                                    nextOuts[idx] = { product_id: nextId, produced_qty: autoQty };
+                                                                    return { ...prev, outputs: nextOuts };
+                                                                });
+                                                            }}
+                                                            style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: 'white', fontWeight: '700', fontSize: '0.82rem' }}
+                                                        >
+                                                            <option value="">-- Select Output Product --</option>
+                                                            {items.filter(p => p.product_type !== 'service' && String(p.id) !== String(splitForm.parent_product_id)).map(p => (
+                                                                <option key={p.id} value={p.id}>
+                                                                    {p.name} (Stock: {p.quantity >= 999000 ? '∞' : p.quantity} {p.unit || 'pcs'})
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        <input
+                                                            type="number"
+                                                            min="0.001"
+                                                            step="any"
+                                                            required
+                                                            value={out.produced_qty}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value;
+                                                                setSplitForm(prev => {
+                                                                    const nextOuts = [...prev.outputs];
+                                                                    nextOuts[idx] = { ...nextOuts[idx], produced_qty: val };
+                                                                    return { ...prev, outputs: nextOuts };
+                                                                });
+                                                            }}
+                                                            placeholder="Actual Qty"
+                                                            style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: 'white', fontWeight: '700', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                                                        />
+                                                        {splitForm.outputs.length > 1 && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setSplitForm(prev => ({ ...prev, outputs: prev.outputs.filter((_, i) => i !== idx) }))}
+                                                                style={{ border: 'none', background: '#FEE2E2', color: '#DC2626', borderRadius: '8px', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                                            >
+                                                                <Trash2 size={14} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.85rem' }}>
+                                            <div>
+                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Wastage / Trim Qty</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="any"
+                                                    value={splitForm.wastage_qty}
+                                                    onChange={(e) => setSplitForm(prev => ({ ...prev, wastage_qty: e.target.value }))}
+                                                    placeholder="0"
+                                                    style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                                                />
+                                            </div>
+                                            <div>
+                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#475569', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Job / Cut Notes</label>
+                                                <input
+                                                    type="text"
+                                                    value={splitForm.notes}
+                                                    onChange={(e) => setSplitForm(prev => ({ ...prev, notes: e.target.value }))}
+                                                    placeholder="e.g. Job #102 - 3.5x2 inch cut"
+                                                    style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '0.82rem', boxSizing: 'border-box' }}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Live Preview */}
+                                        {selectedParent && (
+                                            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '12px', padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.78rem', fontWeight: '700', color: '#065F46' }}>
+                                                <span>Source Stock: {parentAvail >= 999000 ? '∞' : `${parentAvail} → ${Math.max(0, parentAvail - consumeNum)}`}</span>
+                                                <span>Input Cost: {formatCurrency(totalInputCost)}</span>
+                                                <span>Est. Cost / Output Unit: {totalOutQty > 0 ? formatCurrency(totalInputCost / totalOutQty) : '—'}</span>
+                                            </div>
+                                        )}
+
+                                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem' }}>
+                                            <button type="button" onClick={() => setIsSplitModalOpen(false)} style={{ padding: '0.65rem 1.25rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: 'white', color: '#475569', fontWeight: '750', cursor: 'pointer' }}>
+                                                Cancel
+                                            </button>
+                                            <button type="submit" disabled={isSplitSubmitting} style={{ padding: '0.65rem 1.5rem', borderRadius: '10px', border: 'none', background: '#7C3AED', color: 'white', fontWeight: '800', cursor: isSplitSubmitting ? 'wait' : 'pointer' }}>
+                                                {isSplitSubmitting ? 'Splitting...' : 'Confirm Split Stock'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                );
+                            })() : (
+                                <div>
+                                    {isSplitHistoryLoading ? (
+                                        <p style={{ textAlign: 'center', color: '#64748B', padding: '2rem' }}>Loading split history...</p>
+                                    ) : splitHistory.length === 0 ? (
+                                        <p style={{ textAlign: 'center', color: '#64748B', padding: '2rem' }}>No stock split runs recorded yet.</p>
+                                    ) : (
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', textAlign: 'left' }}>
+                                            <thead>
+                                                <tr style={{ borderBottom: '1px solid #E2E8F0', color: '#64748B', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                                                    <th style={{ padding: '0.6rem' }}>Date</th>
+                                                    <th style={{ padding: '0.6rem' }}>Location</th>
+                                                    <th style={{ padding: '0.6rem' }}>Source Consumed</th>
+                                                    <th style={{ padding: '0.6rem' }}>Outputs Produced</th>
+                                                    <th style={{ padding: '0.6rem' }}>Wastage</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {splitHistory.map(h => (
+                                                    <tr key={h.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                        <td style={{ padding: '0.6rem', color: '#64748B', whiteSpace: 'nowrap' }}>{String(h.created_at || '').slice(0, 10)}</td>
+                                                        <td style={{ padding: '0.6rem', fontWeight: '700' }}>{h.location || 'Main Store'}</td>
+                                                        <td style={{ padding: '0.6rem', fontWeight: '700', color: '#B91C1C' }}>-{h.consumed_qty} × {h.parent_product_name}</td>
+                                                        <td style={{ padding: '0.6rem', fontWeight: '700', color: '#047857' }}>
+                                                            {(h.outputs || []).map(o => `+${o.produced_qty} × ${o.output_product_name} (${formatCurrency(o.allocated_unit_cost)}/unit)`).join(', ')}
+                                                        </td>
+                                                        <td style={{ padding: '0.6rem', color: '#64748B' }}>{h.wastage_qty || 0}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

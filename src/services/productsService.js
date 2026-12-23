@@ -129,6 +129,9 @@ export const productsService = {
     // Actions
     blockProduct: (id) => apiClient.post(`/products/${id}/block`).then(res => res.data.data || res.data),
     unblockProduct: (id) => apiClient.post(`/products/${id}/unblock`).then(res => res.data.data || res.data),
+    splitProductStock: (data) => apiClient.post('/products/split', data).then(res => res.data.data || res.data),
+    getProductSplits: () => apiClient.get('/products/splits').then(res => res.data.data || res.data),
+    getSplitChildren: (id) => apiClient.get(`/products/${id}/split-children`).then(res => res.data.data || res.data),
 
     // Summaries & History
     getDashboardSummary: () => apiClient.get('/products/dashboard-summary').then(res => res.data.data || res.data),
