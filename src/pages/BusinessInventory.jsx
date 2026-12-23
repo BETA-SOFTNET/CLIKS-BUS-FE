@@ -445,6 +445,7 @@ const BusinessInventory = () => {
         refetchOnWindowFocus: false
     });
 
+    const [customCreatedCategories, setCustomCreatedCategories] = useState([]);
     const availableCategories = React.useMemo(() => {
         const set = new Set();
         if (dbCategoriesData) {
@@ -463,8 +464,11 @@ const BusinessInventory = () => {
                 }
             });
         }
+        customCreatedCategories.forEach(c => {
+            if (c) set.add(c);
+        });
         return Array.from(set);
-    }, [dbCategoriesData]);
+    }, [dbCategoriesData, customCreatedCategories]);
 
     React.useEffect(() => {
         const catParam = searchParams.get('category');
@@ -1610,11 +1614,24 @@ const BusinessInventory = () => {
                                                 <span style={{ fontSize: '0.74rem', color: '#64748B', display: 'block', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                     {row.brand ? `Brand: ${row.brand}` : 'No Brand'}
                                                 </span>
-                                                {row.product_type === 'product' && (
-                                                    <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                        📍 {row.warehouse || 'Main Godown'}{(row.rack_number || row.rack_location) ? ` • Rack ${row.rack_number || row.rack_location}` : ''}
-                                                    </span>
-                                                )}
+                                                {row.product_type === 'product' && (() => {
+                                                    const rawLoc = String(row.warehouse || row.warehouse_id || '').trim();
+                                                    const rawLower = rawLoc.toLowerCase();
+                                                    const matchedWh = dbWarehouses.find(w =>
+                                                        String(w.id) === rawLoc ||
+                                                        String(w.code || '').toLowerCase() === rawLower ||
+                                                        String(w.name || w.warehouse_name || '').toLowerCase() === rawLower
+                                                    );
+                                                    const isMainLoc = !rawLoc ||
+                                                        ['general', 'main store', 'main godown', 'main-store', 'main', 'unassigned'].includes(rawLower) ||
+                                                        Boolean(matchedWh?.is_main_store);
+                                                    const locationLabel = isMainLoc ? 'Main' : (matchedWh?.name || matchedWh?.warehouse_name || 'Warehouse');
+                                                    return (
+                                                        <span style={{ fontSize: '0.7rem', color: '#94A3B8', display: 'block', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                            📍 {locationLabel}{(row.rack_number || row.rack_location) ? ` • Rack ${row.rack_number || row.rack_location}` : ''}
+                                                        </span>
+                                                    );
+                                                })()}
                                             </div>
                                         </td>
                                         <td style={{ width: '14%', padding: '0.85rem 0.9rem', verticalAlign: 'middle' }}>
@@ -2071,17 +2088,27 @@ const BusinessInventory = () => {
                             </div>
 
                             {/* Classification details */}
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.85fr 1.3fr 0.9fr', gap: '1rem' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Category</label>
                                     <select
                                         value={formData.category}
-                                        onChange={(e) => {
+                                        onChange={async (e) => {
                                             let nextCat = e.target.value;
                                             if (nextCat === '+ Custom') {
-                                                const customVal = prompt("Enter custom category:");
+                                                const customVal = prompt("Enter new category name:");
                                                 if (customVal && customVal.trim()) {
                                                     nextCat = customVal.trim().slice(0, 30);
+                                                    const exists = availableCategories.some(c => c.toLowerCase() === nextCat.toLowerCase());
+                                                    if (!exists) {
+                                                        setCustomCreatedCategories(prev => [...prev, nextCat]);
+                                                        try {
+                                                            await productsService.createCategory({ category_name: nextCat });
+                                                            queryClient.invalidateQueries({ queryKey: ['productCategories'] });
+                                                        } catch (err) {
+                                                            console.warn('Failed to persist custom category:', err?.message || err);
+                                                        }
+                                                    }
                                                 } else {
                                                     return;
                                                 }
@@ -2101,9 +2128,9 @@ const BusinessInventory = () => {
                                                 };
                                             });
                                         }}
-                                        style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A' }}
+                                        style={{ width: '100%', padding: '0.85rem 0.75rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A' }}
                                     >
-                                        <option value="">-- Select Category --</option>
+                                        <option value="">Select Category</option>
                                         {availableCategories.map(cat => (
                                             <option key={cat} value={cat}>{cat}</option>
                                         ))}
