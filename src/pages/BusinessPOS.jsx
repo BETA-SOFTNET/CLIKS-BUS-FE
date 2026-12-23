@@ -101,8 +101,8 @@ const BusinessPOS = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [posPage, setPosPage] = useState(1);
-    const POS_PAGE_SIZE = 24;
-    const [posCatalogMeta, setPosCatalogMeta] = useState({ total: 0, page: 1, limit: 24, totalPages: 1, hasMore: false });
+    const POS_PAGE_SIZE = 40;
+    const [posCatalogMeta, setPosCatalogMeta] = useState({ total: 0, page: 1, limit: 40, totalPages: 1, hasMore: false });
     const [allCatalogTotal, setAllCatalogTotal] = useState(0);
     const [selectedCategory, setSelectedCategory] = useState('All');
 
@@ -1819,25 +1819,30 @@ const BusinessPOS = () => {
                 });
 
                 const uniqueMap = new Map();
+                const seenSkus = new Map();
                 const seenNames = new Map();
                 allItems.forEach(item => {
                     if (!item.name) return;
                     const skuPart = (item.sku || '').toLowerCase().trim();
                     const namePart = (item.name || '').toLowerCase().trim();
 
-                    // Only merge across sources (products/legacy/stock) when name matches,
-                    // or when both SKU and name match — never collapse distinct products sharing a code.
-                    const compositeKey = skuPart ? `${skuPart}::${namePart}` : namePart;
-                    const existingKey = uniqueMap.has(compositeKey)
-                        ? compositeKey
-                        : (namePart && seenNames.has(namePart) ? seenNames.get(namePart) : null);
-
-                    const key = existingKey || compositeKey;
+                    // Never collapse distinct central catalog products (each DB row has a unique id);
+                    // only deduplicate legacy/stock entries against existing catalog/legacy items.
+                    let key;
+                    if (item.source === 'products' && item.id != null) {
+                        key = `prod_${item.id}`;
+                    } else {
+                        const existingKey =
+                            (skuPart && seenSkus.has(skuPart) ? seenSkus.get(skuPart) : null) ||
+                            (namePart && seenNames.has(namePart) ? seenNames.get(namePart) : null);
+                        key = existingKey || (skuPart ? `extra_${skuPart}::${namePart}` : `extra_${namePart}`);
+                    }
                     if (!key) return;
 
                     if (!uniqueMap.has(key)) {
                         uniqueMap.set(key, item);
-                        if (namePart) seenNames.set(namePart, key);
+                        if (skuPart && !seenSkus.has(skuPart)) seenSkus.set(skuPart, key);
+                        if (namePart && !seenNames.has(namePart)) seenNames.set(namePart, key);
                     } else {
                         const existing = uniqueMap.get(key);
                         const isUnlimitedMerged = Boolean(item.isUnlimited || existing.isUnlimited);
