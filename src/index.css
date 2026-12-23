@@ -1667,4 +1667,86 @@ html, body, .sidebar, .topbar, .main-content-area, .card, .stat-card {
   border-color: #334155 !important;
   color: #CBD5E1 !important;
 }
-
+
+/* Shared Cliks Page Header & Table Styles (for Referral & shared pages) */
+.cliks-page-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+  margin-bottom: 0.453rem;
+  flex-wrap: wrap;
+}
+
+.cliks-header-icon {
+  width: var(--header-icon-size, 42px);
+  height: var(--header-icon-size, 42px);
+  min-width: var(--header-icon-size, 42px);
+  min-height: var(--header-icon-size, 42px);
+  border-radius: var(--header-icon-radius, 14px);
+  background: var(--cliks-header-icon-bg, linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%));
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 16px rgba(27, 107, 58, 0.2);
+}
+
+.cliks-page-title {
+  font-size: var(--page-title-size, 1.812rem);
+  font-weight: var(--page-title-weight, 850);
+  color: var(--text-main, #064E3B);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.cliks-page-subtitle {
+  font-size: var(--page-subtitle-size, 0.906rem);
+  font-weight: 500;
+  color: var(--page-subtitle-color, #475569);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.cliks-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  -ms-overflow-style: auto;
+}
+
+.cliks-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.78rem;
+}
+
+.cliks-table th,
+.cliks-table td {
+  padding: 0.56rem 0.78rem;
+  vertical-align: middle;
+}
+
+.cell-nowrap {
+  white-space: nowrap;
+}
+
+.cell-actions {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.badge-nowrap {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+
+
