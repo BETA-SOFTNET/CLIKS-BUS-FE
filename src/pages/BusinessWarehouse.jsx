@@ -121,31 +121,13 @@ const BusinessWarehouse = () => {
     const [isViewListModalOpen, setIsViewListModalOpen] = useState(false);
     const [targetWarehouseForList, setTargetWarehouseForList] = useState(null);
     const [viewListSearch, setViewListSearch] = useState('');
+    const [locationFilter, setLocationFilter] = useState('all');
 
     // Live Warehouses database via useQuery
     const { data: dbWarehouses = [], isLoading: isLoadingWarehouses } = useQuery({
         queryKey: ['warehouses'],
         queryFn: () => warehouseService.getWarehouses()
     });
-
-    const autoProvisionedRef = React.useRef(false);
-    useEffect(() => {
-        if (!isLoadingWarehouses && Array.isArray(dbWarehouses) && dbWarehouses.length === 0 && !autoProvisionedRef.current) {
-            autoProvisionedRef.current = true;
-            warehouseService.createWarehouse({
-                name: 'GENERAL',
-                code: 'WH-GEN-01',
-                location: 'Main Storage Facility',
-                type: 'godown',
-                status: 'active'
-            }).then(() => {
-                queryClient.invalidateQueries({ queryKey: ['warehouses'] });
-            }).catch(err => {
-                console.warn('[Auto-provision GENERAL client error]', err);
-                autoProvisionedRef.current = false;
-            });
-        }
-    }, [dbWarehouses, isLoadingWarehouses, queryClient]);
 
     // Live Stocks database via useQuery
     const { data: dbStocks = [] } = useQuery({
@@ -282,13 +264,17 @@ const BusinessWarehouse = () => {
             return true;
         })
         .map(w => ({
-            warehouse_id: `WH-0${w.id}`,
+            warehouse_id: w.is_main_store ? 'MAIN-STORE' : `WH-0${w.id}`,
             id: w.id,
-            warehouse_code: w.code || `WH-${w.id}`,
-            warehouse_name: w.name || 'Warehouse Profile',
-            warehouse_type: w.type || 'godown',
+            warehouse_code: w.code || (w.is_main_store ? 'MAIN-STORE' : `WH-${w.id}`),
+            warehouse_name: w.name || (w.is_main_store ? 'Main Store' : 'Warehouse'),
+            warehouse_type: w.type || (w.is_main_store ? 'store' : 'godown'),
             warehouse_status: w.status || 'active',
-            address: w.address || 'Unspecified',
+            is_main_store: Boolean(w.is_main_store),
+            total_items: Number(w.total_items || 0),
+            total_quantity: Number(w.total_quantity || 0),
+            total_value: Number(w.total_value || 0),
+            address: w.address || (w.is_main_store ? 'Primary Retail Store' : 'Unspecified'),
             city: w.city || 'N/A',
             state: w.state || '',
             pincode: w.pincode || '',
@@ -298,7 +284,7 @@ const BusinessWarehouse = () => {
             total_capacity: w.total_capacity || 10000,
             capacity_utilization: w.capacity_utilization || '0%'
         }))
-        .sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+        .sort((a, b) => (a.is_main_store === b.is_main_store ? 0 : (a.is_main_store ? -1 : 1)));
 
     // Stateful Warehouse Stock Database mapped from live DB Stocks
     const whStocks = React.useMemo(() => {
@@ -1256,27 +1242,34 @@ const BusinessWarehouse = () => {
             </div>
 
             {/* Section tabs */}
-            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                {[
-                    { id: 'profiles', label: 'Registered Godowns & Locations', icon: WarehouseIcon, gradient: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', shadowColor: 'rgba(236, 72, 153, 0.15)' },
-                    { id: 'stock', label: 'Warehouse Stock Registry', icon: Layers, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadowColor: 'rgba(59, 130, 246, 0.15)' },
-                    { id: 'operations', label: 'Goods Inward Historical logs', icon: FileText, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' }
-                ].map(tab => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        style={{
-                            padding: '0.5rem 1rem', borderRadius: '8px',
-                            background: activeTab === tab.id ? tab.gradient : 'white',
-                            color: activeTab === tab.id ? 'white' : '#64748B',
-                            border: '1px solid #E2E8F0', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', gap: '0.4rem',
-                            boxShadow: activeTab === tab.id ? `0 4px 10px ${tab.shadowColor}` : 'none'
-                        }}
-                    >
-                        <tab.icon size={16} /> {tab.label}
-                    </button>
-                ))}
+            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    {[
+                        { id: 'profiles', label: 'Store & Warehouse Locations', icon: WarehouseIcon, gradient: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', shadowColor: 'rgba(236, 72, 153, 0.15)' },
+                        { id: 'stock', label: 'Location Stock Registry', icon: Layers, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadowColor: 'rgba(59, 130, 246, 0.15)' },
+                        { id: 'operations', label: 'Goods Inward Historical logs', icon: FileText, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' }
+                    ].map(tab => (
+                        <button
+                            key={tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            style={{
+                                padding: '0.5rem 1rem', borderRadius: '8px',
+                                background: activeTab === tab.id ? tab.gradient : 'white',
+                                color: activeTab === tab.id ? 'white' : '#64748B',
+                                border: '1px solid #E2E8F0', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer',
+                                display: 'flex', alignItems: 'center', gap: '0.4rem',
+                                boxShadow: activeTab === tab.id ? `0 4px 10px ${tab.shadowColor}` : 'none'
+                            }}
+                        >
+                            <tab.icon size={16} /> {tab.label}
+                        </button>
+                    ))}
+                </div>
+                {warehouseLimit === 0 && (
+                    <div style={{ fontSize: '0.76rem', fontWeight: '700', color: '#92400E', background: '#FEF3C7', border: '1px solid #FDE68A', padding: '0.4rem 0.85rem', borderRadius: '10px' }}>
+                        Default: <strong>Main Store</strong> only • Upgrade subscription to unlock <strong>Warehouse</strong>
+                    </div>
+                )}
             </div>
 
             {/* Central Auto-Scrolling Frame */}
@@ -1295,7 +1288,10 @@ const BusinessWarehouse = () => {
                                     </div>
                                 </div>
 
-                                <h3 style={{ fontSize: '1.2rem', fontWeight: '850', color: '#1E293B', marginBottom: '1rem' }}>{wh.warehouse_name}</h3>
+                                <h3 style={{ fontSize: '1.2rem', fontWeight: '850', color: '#1E293B', marginBottom: '0.35rem' }}>{wh.warehouse_name}</h3>
+                                <div style={{ fontSize: '0.78rem', fontWeight: '700', color: '#047857', marginBottom: '1rem' }}>
+                                    Available Stock: {wh.total_items} SKUs • {wh.total_quantity.toLocaleString()} Units
+                                </div>
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', borderTop: '1px solid #F1F5F9', paddingTop: '1.25rem' }}>
                                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.85rem', color: '#475569' }}>
@@ -1357,7 +1353,8 @@ const BusinessWarehouse = () => {
                                     >
                                         ✏️ Edit
                                     </button>
-                                    {confirmingDeleteId === wh.id ? (
+                                    {!wh.is_main_store && (
+                                        confirmingDeleteId === wh.id ? (
                                         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                                             <button
                                                 onClick={async (e) => {
@@ -1395,20 +1392,51 @@ const BusinessWarehouse = () => {
                                         >
                                             <Trash2 size={14} />
                                         </button>
-                                    )}
+                                    ))}
                                 </div>
                             </div>
                         ))}
                     </div>
                 )}
 
-                {/* Tab 2: Warehouse Stock Registry */}
+                {/* Tab 2: Location Stock Registry */}
                 {activeTab === 'stock' && (
                     <div style={{ background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 1.25rem 0', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.76rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginRight: '0.25rem' }}>Location:</span>
+                            <button
+                                type="button"
+                                onClick={() => setLocationFilter('all')}
+                                style={{ padding: '0.35rem 0.8rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: locationFilter === 'all' ? '#0F172A' : 'white', color: locationFilter === 'all' ? 'white' : '#475569', fontSize: '0.76rem', fontWeight: '750', cursor: 'pointer' }}
+                            >
+                                All Locations ({whStocks.length})
+                            </button>
+                            {warehouses.map(w => {
+                                const wKey = String(w.warehouse_name || '').toLowerCase();
+                                const countForLoc = whStocks.filter(st => {
+                                    const stName = String(st.warehouse_name || '').toLowerCase();
+                                    if (w.is_main_store) {
+                                        return !stName || stName === 'general' || stName === 'unassigned' || stName === 'main store' || stName === 'main godown' || stName === wKey;
+                                    }
+                                    return stName === wKey || String(st.warehouse_id) === String(w.id);
+                                }).length;
+                                const isSel = locationFilter === wKey;
+                                return (
+                                    <button
+                                        key={w.id}
+                                        type="button"
+                                        onClick={() => setLocationFilter(wKey)}
+                                        style={{ padding: '0.35rem 0.8rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: isSel ? '#1B6B3A' : 'white', color: isSel ? 'white' : '#475569', fontSize: '0.76rem', fontWeight: '750', cursor: 'pointer' }}
+                                    >
+                                        {w.warehouse_name} ({countForLoc})
+                                    </button>
+                                );
+                            })}
+                        </div>
                         <div style={{ overflowX: 'auto', padding: '1rem' }}>
                             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                                 <FilterableTableHead columns={[
-                                    { key: 'warehouse_name', label: 'Warehouse Facility', placeholder: 'Name' },
+                                    { key: 'warehouse_name', label: 'Location', placeholder: 'Name' },
                                     { key: 'product_name', label: 'Product Description', placeholder: 'Product' },
                                     { key: 'zone', label: 'Storage Zone', placeholder: 'Zone A' },
                                     { key: 'current_stock', label: 'Current Stock', placeholder: 'e.g. 100' },
@@ -1417,7 +1445,17 @@ const BusinessWarehouse = () => {
                                     { key: 'valuation', label: 'Sourcing Valuation', placeholder: 'e.g. 50000' }
                                 ]} onFilterChange={setColFilters} />
                                 <tbody>
-                                    {whStocks.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((st) => (
+                                    {whStocks
+                                        .filter(item => {
+                                            if (locationFilter === 'all') return true;
+                                            const stName = String(item.warehouse_name || '').toLowerCase();
+                                            if (locationFilter === 'main store') {
+                                                return !stName || stName === 'general' || stName === 'unassigned' || stName === 'main store' || stName === 'main godown';
+                                            }
+                                            return stName === locationFilter;
+                                        })
+                                        .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
+                                        .map((st) => (
                                         <tr key={st.wh_stock_id} style={{ borderBottom: '1px solid #F8FAFC', cursor: 'pointer', transition: 'background 0.15s' }} onClick={() => setSelectedStock(st)} onMouseOver={(e) => e.currentTarget.style.background = '#F0FDF4'} onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}>
                                             <td style={{ padding: '1.5rem 2rem', maxWidth: '240px' }}>
                                                 <p style={{ fontWeight: '800', color: '#064E3B', fontSize: '0.95rem', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>

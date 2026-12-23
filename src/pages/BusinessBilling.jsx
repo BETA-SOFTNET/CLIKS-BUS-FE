@@ -7175,7 +7175,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         onChange={(e) => setSelectedWarehouseForMove(e.target.value)}
                                         style={{ width: '100%', padding: '0.7rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', outline: 'none', fontSize: '0.88rem', fontWeight: '600', background: 'white', cursor: 'pointer' }}
                                     >
-                                        <option value="">-- Select Registered Warehouse --</option>
+                                        <option value="">-- Select Store / Warehouse --</option>
                                         {dbWarehousesList.map((wh, idx) => (
                                             <option key={idx} value={wh.name || wh.id}>
                                                 {wh.name} {wh.code ? `(${wh.code})` : ''} {wh.location ? `— ${wh.location}` : ''}
