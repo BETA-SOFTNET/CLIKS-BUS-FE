@@ -101,8 +101,9 @@ const BusinessPOS = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [posPage, setPosPage] = useState(1);
-    const POS_PAGE_SIZE = 500;
-    const [posCatalogMeta, setPosCatalogMeta] = useState({ total: 0, page: 1, limit: 500, totalPages: 1, hasMore: false });
+    const POS_PAGE_SIZE = 24;
+    const [posCatalogMeta, setPosCatalogMeta] = useState({ total: 0, page: 1, limit: 24, totalPages: 1, hasMore: false });
+    const [allCatalogTotal, setAllCatalogTotal] = useState(0);
     const [selectedCategory, setSelectedCategory] = useState('All');
 
     React.useEffect(() => {
@@ -1662,8 +1663,12 @@ const BusinessPOS = () => {
                     includeLegacy ? stockService.getStocks().catch(() => []) : Promise.resolve([])
                 ]);
                 const prodRes = Array.isArray(prodPageRes?.products) ? prodPageRes.products : [];
+                const nextTotal = Number(prodPageRes?.total ?? prodRes.length) || 0;
+                if (selectedCategory === 'All' && !debouncedSearchTerm) {
+                    setAllCatalogTotal(nextTotal);
+                }
                 setPosCatalogMeta({
-                    total: Number(prodPageRes?.total ?? prodRes.length) || 0,
+                    total: nextTotal,
                     page: Number(prodPageRes?.page ?? posPage) || 1,
                     limit: Number(prodPageRes?.limit ?? POS_PAGE_SIZE) || POS_PAGE_SIZE,
                     totalPages: Number(prodPageRes?.totalPages) || 1,
@@ -2826,34 +2831,72 @@ const BusinessPOS = () => {
         return map;
     }, [posCategoryMeta]);
 
-    // Derived Categories - Case-insensitively deduplicated & sorted
+    // Derived Categories - Uses authoritative backend category metadata + current page fallback
     const categories = React.useMemo(() => {
-        const raw = inventory.map(i => i.category).filter(Boolean);
         const map = new Map();
-        raw.forEach(cat => {
-            const trimmed = String(cat).trim();
+        const metaGroups = Array.isArray(posCategoryMeta?.groups) && posCategoryMeta.groups.length > 0
+            ? posCategoryMeta.groups
+            : (Array.isArray(posCategoryMeta?.categories) ? posCategoryMeta.categories.filter(c => !c.parent_id) : []);
+        metaGroups.forEach(c => {
+            const trimmed = String(c?.category_name || '').trim();
             if (!trimmed) return;
             const lower = trimmed.toLowerCase();
             if (!map.has(lower)) {
-                const formatted = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
-                map.set(lower, formatted);
+                map.set(lower, trimmed);
+            }
+        });
+        inventory.forEach(i => {
+            const trimmed = String(i?.category || '').trim();
+            if (!trimmed) return;
+            const lower = trimmed.toLowerCase();
+            if (!map.has(lower)) {
+                map.set(lower, trimmed.charAt(0).toUpperCase() + trimmed.slice(1));
             }
         });
         const unique = Array.from(map.values()).sort((a, b) => a.localeCompare(b));
         return ['All', ...unique];
-    }, [inventory]);
+    }, [posCategoryMeta, inventory]);
 
     const categoryCounts = React.useMemo(() => {
-        const counts = { All: inventory.length };
+        const metaGroups = Array.isArray(posCategoryMeta?.groups) && posCategoryMeta.groups.length > 0
+            ? posCategoryMeta.groups
+            : (Array.isArray(posCategoryMeta?.categories) ? posCategoryMeta.categories.filter(c => !c.parent_id) : []);
+        const metaCountByLower = new Map();
+        let metaTotal = 0;
+        metaGroups.forEach(c => {
+            const name = String(c?.category_name || '').trim().toLowerCase();
+            const cnt = Number(c?.product_count ?? 0) || 0;
+            if (name) {
+                metaCountByLower.set(name, cnt);
+                metaTotal += cnt;
+            }
+        });
+
+        const invCountsByLower = new Map();
         inventory.forEach(i => {
-            const cat = String(i.category || '').trim();
+            const cat = String(i?.category || '').trim().toLowerCase();
             if (!cat) return;
+            invCountsByLower.set(cat, (invCountsByLower.get(cat) || 0) + 1);
+        });
+
+        const allCount = allCatalogTotal > 0
+            ? allCatalogTotal
+            : (posCatalogMeta.total > 0 && selectedCategory === 'All' && !debouncedSearchTerm
+                ? posCatalogMeta.total
+                : (metaTotal > 0 ? metaTotal : inventory.length));
+
+        const counts = { All: allCount };
+        categories.forEach(cat => {
+            if (cat === 'All') return;
             const lower = cat.toLowerCase();
-            const matched = categories.find(c => c.toLowerCase() === lower) || cat;
-            counts[matched] = (counts[matched] || 0) + 1;
+            if (metaCountByLower.has(lower)) {
+                counts[cat] = metaCountByLower.get(lower);
+            } else {
+                counts[cat] = invCountsByLower.get(lower) || 0;
+            }
         });
         return counts;
-    }, [inventory, categories]);
+    }, [posCategoryMeta, inventory, categories, allCatalogTotal, posCatalogMeta.total, selectedCategory, debouncedSearchTerm]);
 
     const filteredCategories = React.useMemo(() => {
         if (!categorySearchQuery.trim()) return categories;
