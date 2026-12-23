@@ -2697,36 +2697,39 @@ const BusinessInventory = () => {
                                                 )}
                                             </select>
                                         </div>
-                                    </div>
-
-                                    {!isStarterPlan && (
+                                        {!isStarterPlan && (
+                                            <div>
+                                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warehouse Storage Facility</label>
+                                                <select
+                                                    required={formData.product_type === 'product'}
+                                                    value={formData.warehouse}
+                                                    onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
+                                                    style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: formData.warehouse ? '#0F172A' : '#94A3B8' }}
+                                                >
+                                                    <option value="" disabled hidden>Select your warehouse</option>
+                                                    {dbWarehouses.length > 0 ? (
+                                                        dbWarehouses.map(w => {
+                                                            const wName = w.name || w.warehouse_name;
+                                                            return (
+                                                                <option key={w.id} value={wName} style={{ color: '#0F172A' }}>
+                                                                    {wName}
+                                                                </option>
+                                                            );
+                                                        })
+                                                    ) : (
+                                                        <option value="Main Godown">Main Godown</option>
+                                                    )}
+                                                    {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Godown' && (
+                                                        <option value={formData.warehouse}>{formData.warehouse}</option>
+                                                    )}
+                                                </select>
+                                            </div>
+                                        )}
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warehouse Storage Facility</label>
-                                            <select
-                                                required={formData.product_type === 'product'}
-                                                value={formData.warehouse}
-                                                onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
-                                                style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: formData.warehouse ? '#0F172A' : '#94A3B8' }}
-                                            >
-                                                <option value="" disabled hidden>Select your warehouse</option>
-                                                {dbWarehouses.length > 0 ? (
-                                                    dbWarehouses.map(w => {
-                                                        const wName = w.name || w.warehouse_name;
-                                                        return (
-                                                            <option key={w.id} value={wName} style={{ color: '#0F172A' }}>
-                                                                {wName}
-                                                            </option>
-                                                        );
-                                                    })
-                                                ) : (
-                                                    <option value="Main Godown">Main Godown</option>
-                                                )}
-                                                {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Godown' && (
-                                                    <option value={formData.warehouse}>{formData.warehouse}</option>
-                                                )}
-                                            </select>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Batch Identifier</label>
+                                            <input type="text" value={formData.batch_number} onChange={(e) => setFormData({ ...formData, batch_number: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white' }} placeholder="B-8902" />
                                         </div>
-                                    )}
+                                    </div>
 
                                     {/* Dedicated Storage Zone & Coordinates Component */}
                                     <div style={{ background: '#F0FDF4', border: '1px solid #DCF2E4', borderRadius: '16px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -2754,177 +2757,167 @@ const BusinessInventory = () => {
                                         </div>
                                     </div>
 
-                                    {/* Batch Identifier (Placed after Storage Zone, near Expiry & Warranty) */}
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Batch Identifier</label>
-                                        <input type="text" value={formData.batch_number} onChange={(e) => setFormData({ ...formData, batch_number: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white' }} placeholder="B-8902" />
-                                    </div>
-
                                     {/* =================================================================== */}
-                                    {/* HAS EXPIRY / EXPIRY APPLICABLE TOGGLE                               */}
+                                    {/* EXPIRY APPLICABLE (LEFT) + WARRANTY DETAILS (RIGHT)                 */}
                                     {/* =================================================================== */}
-                                    {(() => {
-                                        const foodCat = isFoodCategory(formData.category);
-                                        const isExpiryRequired = foodCat || Boolean(formData.has_expiry);
-                                        return (
-                                            <div className="p-3.5 rounded-2xl space-y-3" style={{ background: foodCat ? '#FEF2F2' : '#F8FAFC', border: foodCat ? '1.5px solid #FCA5A5' : '1px solid #E2E8F0', borderRadius: '16px', padding: '1rem', transition: 'all 0.2s' }}>
-                                                <label className="flex items-center gap-2.5 select-none" style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', cursor: foodCat ? 'default' : 'pointer', userSelect: 'none' }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={foodCat ? true : Boolean(formData.has_expiry)}
-                                                        disabled={foodCat}
-                                                        onChange={(e) => {
-                                                            if (foodCat) return;
-                                                            const checked = e.target.checked;
-                                                            setFormData(prev => ({
-                                                                ...prev,
-                                                                has_expiry: checked,
-                                                                is_perishable: checked,
-                                                                expiry_date: checked ? prev.expiry_date : '',
-                                                                mfg_date: checked ? (prev.mfg_date || prev.manufacturing_date) : '',
-                                                                manufacturing_date: checked ? (prev.mfg_date || prev.manufacturing_date) : ''
-                                                            }));
-                                                        }}
-                                                        className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300"
-                                                        style={{ width: '18px', height: '18px', accentColor: foodCat ? '#DC2626' : '#059669', cursor: foodCat ? 'default' : 'pointer', marginTop: '2px' }}
-                                                    />
-                                                    <div style={{ flex: 1 }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                            <span className="text-xs font-bold" style={{ fontSize: '0.85rem', fontWeight: '800', color: foodCat ? '#991B1B' : '#1E293B' }}>
-                                                                Expiry Applicable / Perishable Product
-                                                            </span>
-                                                            {foodCat && (
-                                                                <span style={{ fontSize: '0.68rem', fontWeight: '850', background: '#FEE2E2', color: '#B91C1C', border: '1px solid #FCA5A5', padding: '1px 8px', borderRadius: '6px' }}>
-                                                                    ⚠️ COMPULSORY FOR FOOD CATEGORY
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <p className="text-[10px] font-medium" style={{ margin: '3px 0 0 0', fontSize: '0.73rem', color: foodCat ? '#B91C1C' : '#64748B' }}>
-                                                            {foodCat
-                                                                ? 'Food items, snacks, dairy, and beverages strictly require valid expiration tracking under food safety regulations.'
-                                                                : 'Enable only for items with limited shelf-life (food, pharma, cosmetics). Leave unchecked for electronics, hardware, furniture, etc.'}
-                                                        </p>
-                                                    </div>
-                                                </label>
-
-                                                {/* Show MFG & Expiry Date inputs when hasExpiry is checked or Food Category */}
-                                                {isExpiryRequired && (
-                                                    <div className="grid grid-cols-2 gap-3 pt-1 border-t border-gray-200/60 animate-in fade-in" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', paddingTop: '0.75rem', marginTop: '0.5rem', borderTop: foodCat ? '1px solid #FECACA' : '1px solid #E2E8F0' }}>
-                                                        <div>
-                                                            <label className="text-[10px] font-bold uppercase block mb-1" style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                                                                Manufacturing Date (MFG)
-                                                            </label>
-                                                            <input
-                                                                type="date"
-                                                                value={formData.mfg_date || formData.manufacturing_date || ''}
-                                                                onChange={(e) => setFormData(prev => ({ ...prev, mfg_date: e.target.value, manufacturing_date: e.target.value }))}
-                                                                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none"
-                                                                style={{ width: '100%', padding: '0.75rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '12px', fontSize: '0.82rem', fontWeight: '600', color: '#1E293B', boxSizing: 'border-box' }}
-                                                            />
-                                                        </div>
-                                                        <div>
-                                                            <label className="text-[10px] font-bold uppercase block mb-1" style={{ display: 'block', fontSize: '0.72rem', fontWeight: '800', color: foodCat ? '#DC2626' : '#64748B', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-                                                                Expiry Date * {foodCat && <span style={{ color: '#DC2626' }}>(Compulsory)</span>}
-                                                            </label>
-                                                            <input
-                                                                type="date"
-                                                                min={!editingItem ? new Date().toISOString().split('T')[0] : undefined}
-                                                                value={formData.expiry_date || ''}
-                                                                onChange={(e) => setFormData(prev => ({ ...prev, expiry_date: e.target.value }))}
-                                                                className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600"
-                                                                style={{ width: '100%', padding: '0.75rem', background: 'white', border: foodCat && !formData.expiry_date ? '1.5px solid #EF4444' : '1px solid #CBD5E1', borderRadius: '12px', fontSize: '0.82rem', fontWeight: '600', color: '#1E293B', boxSizing: 'border-box' }}
-                                                                required={isExpiryRequired}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })()}
-
-                                    {/* Warranty Details */}
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', borderTop: '1px solid #DCF2E4', paddingTop: '1rem' }}>
-                                        <div>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warranty Details</label>
-                                            <div style={{ display: 'flex', gap: '0.35rem', background: 'white', padding: '4px', borderRadius: '12px', border: '1px solid #DCF2E4' }}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setFormData({ ...formData, has_warranty: 'Yes', warranty_period: formData.warranty_period || '1 Year' })}
-                                                    style={{
-                                                        flex: 1, padding: '0.55rem', borderRadius: '9px', border: 'none',
-                                                        background: formData.has_warranty === 'Yes' ? '#1B6B3A' : 'transparent',
-                                                        color: formData.has_warranty === 'Yes' ? 'white' : '#64748B',
-                                                        fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer'
-                                                    }}
-                                                >
-                                                    Yes
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setFormData({ ...formData, has_warranty: 'No', warranty_period: '' })}
-                                                    style={{
-                                                        flex: 1, padding: '0.55rem', borderRadius: '9px', border: 'none',
-                                                        background: formData.has_warranty !== 'Yes' ? '#64748B' : 'transparent',
-                                                        color: formData.has_warranty !== 'Yes' ? 'white' : '#64748B',
-                                                        fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer'
-                                                    }}
-                                                >
-                                                    No
-                                                </button>
-                                            </div>
-                                        </div>
-                                        {formData.has_warranty === 'Yes' && (() => {
-                                            const standardOptions = ['6 Months', '1 Year', '2 Years', '3 Years', '5 Years'];
-                                            const isStandard = standardOptions.includes(formData.warranty_period);
-                                            const selectedOption = isStandard ? formData.warranty_period : (formData.warranty_period ? 'Custom' : '1 Year');
-
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'start' }}>
+                                        {(() => {
+                                            const foodCat = isFoodCategory(formData.category);
+                                            const isExpiryRequired = foodCat || Boolean(formData.has_expiry);
                                             return (
-                                                <>
-                                                    <div>
-                                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warranty Period *</label>
-                                                        <select
-                                                            value={selectedOption}
+                                                <div style={{ background: foodCat ? '#FEF2F2' : '#F8FAFC', border: foodCat ? '1.5px solid #FCA5A5' : '1px solid #E2E8F0', borderRadius: '14px', padding: '0.85rem 1rem', transition: 'all 0.2s' }}>
+                                                    <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', cursor: foodCat ? 'default' : 'pointer', userSelect: 'none' }}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={foodCat ? true : Boolean(formData.has_expiry)}
+                                                            disabled={foodCat}
                                                             onChange={(e) => {
-                                                                const val = e.target.value;
-                                                                if (val === 'Custom') {
-                                                                    setFormData({ ...formData, warranty_period: 'Custom', custom_warranty_text: '' });
-                                                                } else {
-                                                                    setFormData({ ...formData, warranty_period: val, custom_warranty_text: '' });
-                                                                }
+                                                                if (foodCat) return;
+                                                                const checked = e.target.checked;
+                                                                setFormData(prev => ({
+                                                                    ...prev,
+                                                                    has_expiry: checked,
+                                                                    is_perishable: checked,
+                                                                    expiry_date: checked ? prev.expiry_date : '',
+                                                                    mfg_date: checked ? (prev.mfg_date || prev.manufacturing_date) : '',
+                                                                    manufacturing_date: checked ? (prev.mfg_date || prev.manufacturing_date) : ''
+                                                                }));
                                                             }}
-                                                            style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A', cursor: 'pointer' }}
-                                                        >
-                                                            <option value="6 Months">6 Months</option>
-                                                            <option value="1 Year">1 Year</option>
-                                                            <option value="2 Years">2 Years</option>
-                                                            <option value="3 Years">3 Years</option>
-                                                            <option value="5 Years">5 Years</option>
-                                                            <option value="Custom">Custom</option>
-                                                        </select>
-                                                    </div>
-                                                    {selectedOption === 'Custom' && (
-                                                        <div>
-                                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Custom Warranty *</label>
-                                                            <input
-                                                                type="text"
-                                                                required
-                                                                value={formData.custom_warranty_text !== undefined ? formData.custom_warranty_text : (isStandard ? '' : (formData.warranty_period === 'Custom' ? '' : formData.warranty_period))}
-                                                                onChange={(e) => {
-                                                                    const customVal = e.target.value;
-                                                                    setFormData({
-                                                                        ...formData,
-                                                                        custom_warranty_text: customVal,
-                                                                        warranty_period: customVal || 'Custom'
-                                                                    });
-                                                                }}
-                                                                style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A' }}
-                                                                placeholder="e.g. 18 Months / 90 Days"
-                                                            />
+                                                            style={{ width: '16px', height: '16px', accentColor: foodCat ? '#DC2626' : '#059669', cursor: foodCat ? 'default' : 'pointer', marginTop: '2px', flexShrink: 0 }}
+                                                        />
+                                                        <div style={{ flex: 1 }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                                <span style={{ fontSize: '0.82rem', fontWeight: '800', color: foodCat ? '#991B1B' : '#1E293B' }}>
+                                                                    Expiry Applicable / Perishable Product
+                                                                </span>
+                                                                {foodCat && (
+                                                                    <span style={{ fontSize: '0.65rem', fontWeight: '850', background: '#FEE2E2', color: '#B91C1C', border: '1px solid #FCA5A5', padding: '1px 6px', borderRadius: '6px' }}>
+                                                                        ⚠️ COMPULSORY
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p style={{ margin: '2px 0 0 0', fontSize: '0.7rem', color: foodCat ? '#B91C1C' : '#64748B' }}>
+                                                                {foodCat ? 'Required for food/dairy/beverage items.' : 'Enable for items with shelf-life (food, pharma, cosmetics).'}
+                                                            </p>
+                                                        </div>
+                                                    </label>
+
+                                                    {isExpiryRequired && (
+                                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', paddingTop: '0.65rem', marginTop: '0.65rem', borderTop: foodCat ? '1px solid #FECACA' : '1px solid #E2E8F0' }}>
+                                                            <div>
+                                                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                                                                    MFG Date
+                                                                </label>
+                                                                <input
+                                                                    type="date"
+                                                                    value={formData.mfg_date || formData.manufacturing_date || ''}
+                                                                    onChange={(e) => setFormData(prev => ({ ...prev, mfg_date: e.target.value, manufacturing_date: e.target.value }))}
+                                                                    style={{ width: '100%', padding: '0.55rem 0.65rem', background: 'white', border: '1px solid #CBD5E1', borderRadius: '10px', fontSize: '0.78rem', fontWeight: '600', color: '#1E293B', boxSizing: 'border-box' }}
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: foodCat ? '#DC2626' : '#64748B', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                                                                    Expiry Date *
+                                                                </label>
+                                                                <input
+                                                                    type="date"
+                                                                    min={!editingItem ? new Date().toISOString().split('T')[0] : undefined}
+                                                                    value={formData.expiry_date || ''}
+                                                                    onChange={(e) => setFormData(prev => ({ ...prev, expiry_date: e.target.value }))}
+                                                                    style={{ width: '100%', padding: '0.55rem 0.65rem', background: 'white', border: foodCat && !formData.expiry_date ? '1.5px solid #EF4444' : '1px solid #CBD5E1', borderRadius: '10px', fontSize: '0.78rem', fontWeight: '600', color: '#1E293B', boxSizing: 'border-box' }}
+                                                                    required={isExpiryRequired}
+                                                                />
+                                                            </div>
                                                         </div>
                                                     )}
-                                                </>
+                                                </div>
                                             );
                                         })()}
+
+                                        {/* Warranty Details (Right Side of Expiry Applicable) */}
+                                        <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+                                                <label style={{ fontSize: '0.82rem', fontWeight: '800', color: '#1E293B', margin: 0 }}>Warranty Details</label>
+                                                <div style={{ display: 'flex', gap: '0.25rem', background: 'white', padding: '3px', borderRadius: '10px', border: '1px solid #DCF2E4', width: '130px' }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setFormData({ ...formData, has_warranty: 'Yes', warranty_period: formData.warranty_period || '1 Year' })}
+                                                        style={{
+                                                            flex: 1, padding: '0.4rem', borderRadius: '8px', border: 'none',
+                                                            background: formData.has_warranty === 'Yes' ? '#1B6B3A' : 'transparent',
+                                                            color: formData.has_warranty === 'Yes' ? 'white' : '#64748B',
+                                                            fontWeight: '800', fontSize: '0.76rem', cursor: 'pointer'
+                                                        }}
+                                                    >
+                                                        Yes
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setFormData({ ...formData, has_warranty: 'No', warranty_period: '' })}
+                                                        style={{
+                                                            flex: 1, padding: '0.4rem', borderRadius: '8px', border: 'none',
+                                                            background: formData.has_warranty !== 'Yes' ? '#64748B' : 'transparent',
+                                                            color: formData.has_warranty !== 'Yes' ? 'white' : '#64748B',
+                                                            fontWeight: '800', fontSize: '0.76rem', cursor: 'pointer'
+                                                        }}
+                                                    >
+                                                        No
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            {formData.has_warranty === 'Yes' && (() => {
+                                                const standardOptions = ['6 Months', '1 Year', '2 Years', '3 Years', '5 Years'];
+                                                const isStandard = standardOptions.includes(formData.warranty_period);
+                                                const selectedOption = isStandard ? formData.warranty_period : (formData.warranty_period ? 'Custom' : '1 Year');
+
+                                                return (
+                                                    <div style={{ display: 'grid', gridTemplateColumns: selectedOption === 'Custom' ? '1fr 1fr' : '1fr', gap: '0.65rem', paddingTop: '0.5rem', borderTop: '1px solid #E2E8F0' }}>
+                                                        <div>
+                                                            <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#1B6B3A', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Warranty Period *</label>
+                                                            <select
+                                                                value={selectedOption}
+                                                                onChange={(e) => {
+                                                                    const val = e.target.value;
+                                                                    if (val === 'Custom') {
+                                                                        setFormData({ ...formData, warranty_period: 'Custom', custom_warranty_text: '' });
+                                                                    } else {
+                                                                        setFormData({ ...formData, warranty_period: val, custom_warranty_text: '' });
+                                                                    }
+                                                                }}
+                                                                style={{ width: '100%', padding: '0.55rem 0.65rem', borderRadius: '10px', border: '1px solid #CBD5E1', outline: 'none', background: 'white', fontWeight: '700', fontSize: '0.78rem', color: '#0F172A', cursor: 'pointer' }}
+                                                            >
+                                                                <option value="6 Months">6 Months</option>
+                                                                <option value="1 Year">1 Year</option>
+                                                                <option value="2 Years">2 Years</option>
+                                                                <option value="3 Years">3 Years</option>
+                                                                <option value="5 Years">5 Years</option>
+                                                                <option value="Custom">Custom</option>
+                                                            </select>
+                                                        </div>
+                                                        {selectedOption === 'Custom' && (
+                                                            <div>
+                                                                <label style={{ display: 'block', fontSize: '0.68rem', fontWeight: '800', color: '#1B6B3A', textTransform: 'uppercase', marginBottom: '0.25rem' }}>Custom Warranty *</label>
+                                                                <input
+                                                                    type="text"
+                                                                    required
+                                                                    value={formData.custom_warranty_text !== undefined ? formData.custom_warranty_text : (isStandard ? '' : (formData.warranty_period === 'Custom' ? '' : formData.warranty_period))}
+                                                                    onChange={(e) => {
+                                                                        const customVal = e.target.value;
+                                                                        setFormData({
+                                                                            ...formData,
+                                                                            custom_warranty_text: customVal,
+                                                                            warranty_period: customVal || 'Custom'
+                                                                        });
+                                                                    }}
+                                                                    style={{ width: '100%', padding: '0.55rem 0.65rem', borderRadius: '10px', border: '1px solid #CBD5E1', outline: 'none', background: 'white', fontWeight: '700', fontSize: '0.78rem', color: '#0F172A' }}
+                                                                    placeholder="e.g. 18 Months"
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
+                                        </div>
                                     </div>
                                 </div>
                             )}
