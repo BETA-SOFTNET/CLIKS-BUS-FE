@@ -84,10 +84,10 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
         pincode: details.pincode ? String(details.pincode).replace(/\D/g, '').slice(0, 6) : prev.pincode,
         taxpayer_type: details.registrationType || prev.taxpayer_type
       }));
-      setStatusFeedback({
-        type: 'info',
-        message: `Auto-filled details for ${clean} from Masters India (${activeEnv}).`
-      });
+      // setStatusFeedback({
+      //   type: 'info',
+      //   message: `Auto-filled details for ${clean} from Masters India (${activeEnv}).`
+      // });
     } catch (err) {
       const msg = err?.response?.data?.error?.message || err?.response?.data?.message || err.message;
       setStatusFeedback({ type: 'error', message: `GSTIN lookup failed: ${msg}` });
