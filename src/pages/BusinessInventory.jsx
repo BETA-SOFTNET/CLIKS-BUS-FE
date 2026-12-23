@@ -780,7 +780,7 @@ const BusinessInventory = () => {
             primary_unit: 'pcs',
             secondary_unit: 'box',
             conversion_rate: 1,
-            warehouse: dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Godown',
+            warehouse: dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Store',
             zone: '',
             rack_number: '',
             shelf_number: '',
@@ -808,7 +808,7 @@ const BusinessInventory = () => {
             ? item.gst_percentage
             : (item.tax_percentage !== undefined && item.tax_percentage !== null ? item.tax_percentage : 18);
         const resolvedGst = isNaN(Number(rawGst)) ? 18 : Number(rawGst);
-        const resolvedWarehouse = item.warehouse || item.warehouse_id || (isService ? '' : (dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Godown'));
+        const resolvedWarehouse = item.warehouse || item.warehouse_id || (isService ? '' : (dbWarehouses[0]?.name || dbWarehouses[0]?.warehouse_name || 'Main Store'));
 
         setFormData({
             product_code: item.product_code || `PRO-${item.id}`,
@@ -2717,9 +2717,9 @@ const BusinessInventory = () => {
                                                             );
                                                         })
                                                     ) : (
-                                                        <option value="Main Godown">Main Godown</option>
+                                                        <option value="Main Store">Main Store</option>
                                                     )}
-                                                    {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Godown' && (
+                                                    {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Store' && (
                                                         <option value={formData.warehouse}>{formData.warehouse}</option>
                                                     )}
                                                 </select>
