@@ -261,18 +261,6 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <select
-            value={activeEnv}
-            onChange={(e) => {
-              setEnvironment(e.target.value);
-              setSelectedGstin('');
-              setStatusFeedback(null);
-            }}
-            style={{ padding: '0.45rem 0.75rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '700', fontSize: '0.8rem', background: '#F8FAFC', color: '#0F172A' }}
-          >
-            <option value="sandbox">Sandbox (Testing)</option>
-            <option value="production">Production (Live IRP/NIC)</option>
-          </select>
           {renderStatusBadge()}
         </div>
       </div>
@@ -499,6 +487,24 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
               value={form.gstin}
               onChange={(e) => {
                 const next = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+                if (!next) {
+                  lastFetchedGstinRef.current = '';
+                  setStatusFeedback(null);
+                  setForm((p) => ({
+                    ...p,
+                    gstin: '',
+                    legal_name: '',
+                    trade_name: '',
+                    address1: '',
+                    address2: '',
+                    location: '',
+                    pincode: '',
+                    taxpayer_type: 'REG',
+                    is_exempt_entity: false,
+                    exempt_reason: ''
+                  }));
+                  return;
+                }
                 setForm((p) => ({ ...p, gstin: next }));
                 if (
                   next.length === 15 &&
