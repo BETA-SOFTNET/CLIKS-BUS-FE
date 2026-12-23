@@ -752,7 +752,7 @@ const BusinessInventory = () => {
             name: '',
             short_name: '',
             description: '',
-            category: 'Electronics',
+            category: '',
             brand: '',
             purchase_price: 0,
             selling_price: 0,
@@ -819,7 +819,7 @@ const BusinessInventory = () => {
             name: item.name || '',
             short_name: item.short_name || item.display_name || '',
             description: item.description || '',
-            category: item.category || (isService ? 'Services' : 'Electronics'),
+            category: item.category || (isService ? 'Services' : ''),
             brand: item.brand || '',
             purchase_price: item.purchase_price !== undefined && item.purchase_price !== null ? item.purchase_price : 0,
             selling_price: item.selling_price !== undefined && item.selling_price !== null ? item.selling_price : 0,
@@ -1502,20 +1502,29 @@ const BusinessInventory = () => {
                                                             }} 
                                                             title={row.name}
                                                         >
-                                                            {row.name}
+                                                            {(() => {
+                                                                let rawName = String(row.name || '').trim();
+                                                                let attrs = [];
+                                                                if (Array.isArray(row.attributes)) attrs = row.attributes;
+                                                                else if (typeof row.attributes === 'string' && row.attributes.trim()) {
+                                                                    try {
+                                                                        const parsed = JSON.parse(row.attributes);
+                                                                        if (Array.isArray(parsed)) attrs = parsed;
+                                                                    } catch { /* ignore */ }
+                                                                }
+                                                                attrs.forEach(a => {
+                                                                    const val = String(a?.value || '').trim();
+                                                                    if (val) {
+                                                                        const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                                                        rawName = rawName.replace(new RegExp(`\\s*[-–|]\\s*${escaped}$`, 'i'), '').trim();
+                                                                    }
+                                                                });
+                                                                return rawName || row.name;
+                                                            })()}
                                                         </p>
-                                                        {row.product_type === 'service' ? (
+                                                        {row.product_type === 'service' && (
                                                             <span style={{ fontSize: '0.68rem', fontWeight: '800', background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', padding: '1px 6px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
                                                                 ⚡ Service Offering
-                                                            </span>
-                                                        ) : (
-                                                            <span style={{ fontSize: '0.68rem', fontWeight: '800', background: '#F0FDF4', color: '#166534', border: '1px solid #BBF7D0', padding: '1px 6px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                                                                📦 Physical Product
-                                                            </span>
-                                                        )}
-                                                        {(row.is_group_product === 1 || row.is_group_product === true || String(row.is_group_product) === '1' || (row.raw_materials && row.raw_materials !== '[]')) && (
-                                                            <span style={{ fontSize: '0.68rem', fontWeight: '800', background: '#DCFCE7', color: '#15803D', padding: '2px 6px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                                                                <Layers size={11} /> Recipe
                                                             </span>
                                                         )}
                                                     </div>
@@ -2094,6 +2103,7 @@ const BusinessInventory = () => {
                                         }}
                                         style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A' }}
                                     >
+                                        <option value="">-- Select Category --</option>
                                         {availableCategories.map(cat => (
                                             <option key={cat} value={cat}>{cat}</option>
                                         ))}
@@ -2689,40 +2699,34 @@ const BusinessInventory = () => {
                                         </div>
                                     </div>
 
-                                    <div style={{ display: 'grid', gridTemplateColumns: !isStarterPlan ? '1fr 2fr' : '1fr', gap: '1rem' }}>
+                                    {!isStarterPlan && (
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Batch Identifier</label>
-                                            <input type="text" value={formData.batch_number} onChange={(e) => setFormData({ ...formData, batch_number: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white' }} placeholder="B-8902" />
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warehouse Storage Facility</label>
+                                            <select
+                                                required={formData.product_type === 'product'}
+                                                value={formData.warehouse}
+                                                onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
+                                                style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: formData.warehouse ? '#0F172A' : '#94A3B8' }}
+                                            >
+                                                <option value="" disabled hidden>Select your warehouse</option>
+                                                {dbWarehouses.length > 0 ? (
+                                                    dbWarehouses.map(w => {
+                                                        const wName = w.name || w.warehouse_name;
+                                                        return (
+                                                            <option key={w.id} value={wName} style={{ color: '#0F172A' }}>
+                                                                {wName}
+                                                            </option>
+                                                        );
+                                                    })
+                                                ) : (
+                                                    <option value="Main Godown">Main Godown</option>
+                                                )}
+                                                {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Godown' && (
+                                                    <option value={formData.warehouse}>{formData.warehouse}</option>
+                                                )}
+                                            </select>
                                         </div>
-                                        {!isStarterPlan && (
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warehouse Storage Facility</label>
-                                                <select
-                                                    required={formData.product_type === 'product'}
-                                                    value={formData.warehouse}
-                                                    onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
-                                                    style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: formData.warehouse ? '#0F172A' : '#94A3B8' }}
-                                                >
-                                                    <option value="" disabled hidden>Select your warehouse</option>
-                                                    {dbWarehouses.length > 0 ? (
-                                                        dbWarehouses.map(w => {
-                                                            const wName = w.name || w.warehouse_name;
-                                                            return (
-                                                                <option key={w.id} value={wName} style={{ color: '#0F172A' }}>
-                                                                    {wName}
-                                                                </option>
-                                                            );
-                                                        })
-                                                    ) : (
-                                                        <option value="Main Godown">Main Godown</option>
-                                                    )}
-                                                    {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Godown' && (
-                                                        <option value={formData.warehouse}>{formData.warehouse}</option>
-                                                    )}
-                                                </select>
-                                            </div>
-                                        )}
-                                    </div>
+                                    )}
 
                                     {/* Dedicated Storage Zone & Coordinates Component */}
                                     <div style={{ background: '#F0FDF4', border: '1px solid #DCF2E4', borderRadius: '16px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -2748,6 +2752,12 @@ const BusinessInventory = () => {
                                                 <input type="text" value={formData.bin_number} onChange={(e) => setFormData({ ...formData, bin_number: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontSize: '0.85rem' }} placeholder="Bin B1" />
                                             </div>
                                         </div>
+                                    </div>
+
+                                    {/* Batch Identifier (Placed after Storage Zone, near Expiry & Warranty) */}
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Batch Identifier</label>
+                                        <input type="text" value={formData.batch_number} onChange={(e) => setFormData({ ...formData, batch_number: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white' }} placeholder="B-8902" />
                                     </div>
 
                                     {/* =================================================================== */}
