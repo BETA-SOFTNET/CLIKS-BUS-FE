@@ -63,17 +63,40 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
   const [showSetupGuide, setShowSetupGuide] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState(null);
   const [isFetchingGstin, setIsFetchingGstin] = useState(false);
+  const [fetchCountOverride, setFetchCountOverride] = useState(null);
   const lastFetchedGstinRef = React.useRef('');
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['einvoice-settings', environment || 'auto'],
+    queryFn: () => complianceService.getEinvoiceSettings(environment || undefined),
+    staleTime: 60 * 1000
+  });
+
+  const activeEnv = environment || data?.environment || '';
+  const fetchLimit = data?.gstin_fetch_limit ?? 2;
+  const fetchCount = fetchCountOverride !== null ? fetchCountOverride : (data?.gstin_fetch_count ?? 0);
+  const isFetchLimitReached = fetchCount >= fetchLimit;
 
   const handleFetchGstinDetails = async (gstinInput) => {
     const clean = String(gstinInput || form.gstin || '').trim().toUpperCase();
     if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(clean)) {
+      setStatusFeedback({ type: 'error', message: 'Please enter a valid 15-character GSTIN before fetching.' });
       return;
     }
+    if (isFetchLimitReached) {
+      setStatusFeedback({ type: 'error', message: `GSTIN fetch limit reached (${fetchLimit}/${fetchLimit} used). 3rd fetch is not allowed.` });
+      return;
+    }
+    setStatusFeedback(null);
     setIsFetchingGstin(true);
     try {
       const details = await complianceService.verifyGstin(clean, activeEnv);
       lastFetchedGstinRef.current = `${activeEnv}:${clean}`;
+      if (typeof details?.fetchCount === 'number') {
+        setFetchCountOverride(details.fetchCount);
+      } else {
+        setFetchCountOverride((prev) => (prev !== null ? prev + 1 : fetchCount + 1));
+      }
       setForm((prev) => ({
         ...prev,
         gstin: clean,
@@ -84,25 +107,16 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
         pincode: details.pincode ? String(details.pincode).replace(/\D/g, '').slice(0, 6) : prev.pincode,
         taxpayer_type: details.registrationType || prev.taxpayer_type
       }));
-      // setStatusFeedback({
-      //   type: 'info',
-      //   message: `Auto-filled details for ${clean} from Masters India (${activeEnv}).`
-      // });
     } catch (err) {
+      if (err?.response?.status === 429) {
+        setFetchCountOverride(fetchLimit);
+      }
       const msg = err?.response?.data?.error?.message || err?.response?.data?.message || err.message;
       setStatusFeedback({ type: 'error', message: `GSTIN lookup failed: ${msg}` });
     } finally {
       setIsFetchingGstin(false);
     }
   };
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['einvoice-settings', environment || 'auto'],
-    queryFn: () => complianceService.getEinvoiceSettings(environment || undefined),
-    staleTime: 60 * 1000
-  });
-
-  const activeEnv = environment || data?.environment || '';
 
   const savedList = data?.settings || [];
   const prefill = data?.prefill || {};
@@ -266,7 +280,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
       </div>
 
       {/* Multi-GSTIN Selector Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem', padding: '0.75rem', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+      {/* <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem', padding: '0.75rem', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
         <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase' }}>
           Configured GSTINs:
         </span>
@@ -351,7 +365,7 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
         >
           <Plus size={14} /> Add Another GSTIN
         </button>
-      </div>
+      </div> */}
 
       {/* Collapsible Government Portal Setup Guide */}
       <div style={{ marginTop: '1rem', border: '1px solid #DBEAFE', borderRadius: '12px', background: '#EFF6FF' }}>
@@ -465,19 +479,40 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
               </label>
               <button
                 type="button"
-                disabled={isFetchingGstin || form.gstin.trim().length !== 15}
+                disabled={isFetchingGstin || isFetchLimitReached || form.gstin.trim().length !== 15}
                 onClick={() => handleFetchGstinDetails(form.gstin)}
                 style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: form.gstin.trim().length === 15 ? '#2563EB' : '#94A3B8',
+                  border: '1px solid',
+                  borderColor: isFetchLimitReached
+                    ? '#FCA5A5'
+                    : form.gstin.trim().length === 15
+                    ? '#2563EB'
+                    : '#CBD5E1',
+                  borderRadius: '6px',
+                  background: isFetchLimitReached
+                    ? '#FEF2F2'
+                    : form.gstin.trim().length === 15
+                    ? '#EFF6FF'
+                    : '#F8FAFC',
+                  color: isFetchLimitReached
+                    ? '#B91C1C'
+                    : form.gstin.trim().length === 15
+                    ? '#1D4ED8'
+                    : '#94A3B8',
                   fontSize: '0.72rem',
                   fontWeight: '800',
-                  cursor: form.gstin.trim().length === 15 ? 'pointer' : 'default',
-                  padding: 0
+                  cursor:
+                    !isFetchingGstin && !isFetchLimitReached && form.gstin.trim().length === 15
+                      ? 'pointer'
+                      : 'not-allowed',
+                  padding: '2px 8px'
                 }}
               >
-                {isFetchingGstin ? 'Fetching...' : 'Fetch Details'}
+                {isFetchingGstin
+                  ? 'Fetching...'
+                  : isFetchLimitReached
+                  ? `Limit Reached (${fetchLimit}/${fetchLimit})`
+                  : `Fetch (${Math.max(0, fetchLimit - fetchCount)}/${fetchLimit} left)`}
               </button>
             </div>
             <input
@@ -506,13 +541,6 @@ export default function EinvoiceSettingsPanel({ defaultGstin = '' }) {
                   return;
                 }
                 setForm((p) => ({ ...p, gstin: next }));
-                if (
-                  next.length === 15 &&
-                  /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(next) &&
-                  lastFetchedGstinRef.current !== `${activeEnv}:${next}`
-                ) {
-                  handleFetchGstinDetails(next);
-                }
               }}
               placeholder="29ABCDE1234F1Z5"
               style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '700', boxSizing: 'border-box' }}
