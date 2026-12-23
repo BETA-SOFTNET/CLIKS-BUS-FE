@@ -225,9 +225,6 @@ const BusinessPOS = () => {
     const [discountType, setDiscountType] = useState('percentage'); // 'percentage' | 'flat'
     const [discountVal, setDiscountVal] = useState(0);
     const [taxRate, setTaxRate] = useState(18); // Default GST
-    const [customTaxPercent, setCustomTaxPercent] = useState(null);
-    const [isTaxManuallyEdited, setIsTaxManuallyEdited] = useState(false);
-    const [isEditingTaxInSummary, setIsEditingTaxInSummary] = useState(false);
     const [paymentMode] = useState('Cash');
     const [loyaltyPointsEarned, setLoyaltyPointsEarned] = useState(0);
     const [loyaltyPointsRedeemed, setLoyaltyPointsRedeemed] = useState(0);
@@ -2144,9 +2141,6 @@ const BusinessPOS = () => {
             setActiveHeldCartInfo(null);
             setIsCreditMode(false);
             setCreditReceivedAmount('');
-            setCustomTaxPercent(null);
-            setIsTaxManuallyEdited(false);
-            setIsEditingTaxInSummary(false);
 
             // Refetch to reflect updated inventory, customers & stats
             queryClient.invalidateQueries({ queryKey: ['business-customers'] });
@@ -3592,14 +3586,8 @@ const BusinessPOS = () => {
         return acc + (discountedItemTotal * (itemTaxRate / 100));
     }, 0));
 
-    // Effective tax: owner's custom percentage override or auto-calculated from items
-    const effectiveTax = isTaxManuallyEdited && customTaxPercent !== null
-        ? Math.max(0, Math.round(discountedTotal * ((parseFloat(customTaxPercent) || 0) / 100) * 100) / 100)
-        : calculatedTax;
-
-    const currentGstPercent = isTaxManuallyEdited && customTaxPercent !== null
-        ? customTaxPercent
-        : (discountedTotal > 0 ? Math.round((calculatedTax / discountedTotal) * 10000) / 100 : 0);
+    // Effective tax: auto-calculated from items
+    const effectiveTax = calculatedTax;
 
     // Customer loyalty points allocation follows master settings / loyalty program settings
     const loyaltyEnabled = loyaltyProgramSettings?.loyaltyEnabled !== undefined
@@ -3856,9 +3844,6 @@ const BusinessPOS = () => {
             setIsPtsEarnedManuallyEdited(false);
             setDiscountVal(0);
             setActiveHeldCartInfo(null);
-            setCustomTaxPercent(null);
-            setIsTaxManuallyEdited(false);
-            setIsEditingTaxInSummary(false);
         }
     };
 
@@ -7165,12 +7150,12 @@ const BusinessPOS = () => {
                                             </div>
                                         )}
 
-                                        {/* Total GST with Click-to-Expand CGST & SGST Breakdown and Owner Edit */}
+                                        {/* Total GST with Click-to-Expand CGST & SGST Breakdown */}
                                         <div 
                                             style={{ 
                                                 background: '#F8FAFC', 
                                                 borderRadius: '6px', 
-                                                border: isTaxManuallyEdited ? '1px solid #93C5FD' : '1px solid #E2E8F0', 
+                                                border: '1px solid #E2E8F0', 
                                                 padding: '0.35rem 0.5rem', 
                                                 display: 'flex', 
                                                 flexDirection: 'column', 
@@ -7178,83 +7163,19 @@ const BusinessPOS = () => {
                                                 transition: 'all 0.15s ease'
                                             }}
                                         >
-                                            {/* Top Summary Row: Total GST with Owner Edit */}
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <div 
-                                                    style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }} 
-                                                    onClick={() => setIsGstBreakdownExpanded(prev => !prev)}
-                                                    title="Click to view/hide CGST and SGST breakdown"
-                                                >
+                                            {/* Top Summary Row: Total GST */}
+                                            <div 
+                                                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
+                                                onClick={() => setIsGstBreakdownExpanded(prev => !prev)}
+                                                title="Click to view/hide CGST and SGST breakdown"
+                                            >
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                     <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569' }}>Total GST</span>
-                                                    {isTaxManuallyEdited && (
-                                                        <span style={{ fontSize: '0.55rem', fontWeight: '800', background: '#FEF3C7', color: '#B45309', padding: '1px 4px', borderRadius: '4px' }}>
-                                                            Custom ({customTaxPercent}%)
-                                                        </span>
-                                                    )}
                                                     {isGstBreakdownExpanded ? <ChevronUp size={12} color="#64748B" /> : <ChevronDown size={12} color="#64748B" />}
                                                 </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                    {isEditingTaxInSummary ? (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }} onClick={(e) => e.stopPropagation()}>
-                                                            <input
-                                                                type="number"
-                                                                step="any"
-                                                                min="0"
-                                                                max="100"
-                                                                value={customTaxPercent !== null ? customTaxPercent : currentGstPercent}
-                                                                onChange={(e) => {
-                                                                    const val = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
-                                                                    setCustomTaxPercent(val);
-                                                                    setIsTaxManuallyEdited(true);
-                                                                }}
-                                                                style={{ width: '58px', padding: '1px 4px', fontSize: '0.76rem', fontWeight: '800', border: '1.5px solid #2563EB', borderRadius: '4px', outline: 'none', background: '#FFFFFF' }}
-                                                                autoFocus
-                                                            />
-                                                            <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748B' }}>%</span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setIsEditingTaxInSummary(false)}
-                                                                title="Done editing tax"
-                                                                style={{ border: 'none', background: '#10B981', color: 'white', padding: '2px 5px', borderRadius: '4px', fontSize: '0.62rem', fontWeight: '800', cursor: 'pointer' }}
-                                                            >
-                                                                <Check size={11} />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    setCustomTaxPercent(null);
-                                                                    setIsTaxManuallyEdited(false);
-                                                                    setIsEditingTaxInSummary(false);
-                                                                }}
-                                                                title="Reset to auto-calculated GST"
-                                                                style={{ border: 'none', background: '#E2E8F0', color: '#475569', padding: '2px 5px', borderRadius: '4px', fontSize: '0.62rem', fontWeight: '750', cursor: 'pointer' }}
-                                                            >
-                                                                Auto
-                                                            </button>
-                                                        </div>
-                                                    ) : (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                                            <span 
-                                                                onClick={() => setIsEditingTaxInSummary(true)} 
-                                                                title="Click to edit Total GST"
-                                                                style={{ fontSize: '0.74rem', fontWeight: '800', color: isTaxManuallyEdited ? '#2563EB' : '#1E293B', cursor: 'pointer', textDecoration: isTaxManuallyEdited ? 'underline solid #2563EB' : 'underline dotted #94A3B8' }}
-                                                            >
-                                                                {formatCurrency(effectiveTax)}
-                                                            </span>
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setIsEditingTaxInSummary(true);
-                                                                }}
-                                                                title="Owner Edit Total GST"
-                                                                style={{ border: 'none', background: '#EFF6FF', padding: '2px 5px', borderRadius: '4px', cursor: 'pointer', color: '#2563EB', display: 'flex', alignItems: 'center', gap: '2px', fontSize: '0.62rem', fontWeight: '750' }}
-                                                            >
-                                                                <Edit2 size={10} /> Edit
-                                                            </button>
-                                                        </div>
-                                                    )}
-                                                </div>
+                                                <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#1E293B' }}>
+                                                    {formatCurrency(effectiveTax)}
+                                                </span>
                                             </div>
 
                                             {/* Expandable Breakdown for CGST, SGST, IGST */}
