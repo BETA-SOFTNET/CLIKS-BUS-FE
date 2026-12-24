@@ -53,7 +53,8 @@ import {
     Zap,
     Copy,
     QrCode,
-    Store
+    Store,
+    RefreshCw
 } from 'lucide-react';
 import { complianceService } from '../services/complianceService';
 import { validateEmail, validateGstin, validatePhone, validatePan } from '../utils/validationRules';
@@ -1145,6 +1146,60 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
 
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
     const [localDropdowns, setLocalDropdowns] = useState(null);
+    const DEFAULT_INVOICE_UI_PREFS = React.useMemo(() => ({
+        showSalesperson: true,
+        showPlaceOfSupply: false,
+        showOverallDiscount: true,
+        showProductDiscount: true,
+        enableEwayBill: false,
+        showOverallGst: true,
+        showProductGst: true,
+        showAdditionalCharges: true,
+        showAddProductInline: true,
+        showExpiryMfg: false,
+        showReturnValidity: false,
+        showOfferFreeQty: false,
+        showTime: false,
+        showSizeColour: false,
+        enabledProductAttributes: ['Size', 'Color', 'Colour'],
+        itemHeadings: {
+            sno: 'S.No',
+            description: 'Description',
+            hsn: 'HSN',
+            price: 'Single Piece Price',
+            qty: 'Qty',
+            unit: 'Unit',
+            discount: 'Dis (% & Flat)',
+            gst: 'GST (%)',
+            total: 'Total Price'
+        }
+    }), []);
+
+    const invoiceUiPrefs = React.useMemo(() => {
+        const remote = activeConfig?.invoiceUiPrefs || {};
+        const merged = { ...DEFAULT_INVOICE_UI_PREFS, ...remote };
+        return {
+            ...merged,
+            itemHeadings: {
+                ...DEFAULT_INVOICE_UI_PREFS.itemHeadings,
+                ...(remote.itemHeadings || {})
+            }
+        };
+    }, [activeConfig, DEFAULT_INVOICE_UI_PREFS]);
+
+    const [localUiPrefs, setLocalUiPrefs] = useState(null);
+    const heldCarts = React.useMemo(() => (
+        Array.isArray(activeConfig?.heldInvoices) ? activeConfig.heldInvoices : []
+    ), [activeConfig?.heldInvoices]);
+    const persistHeldCarts = (next) => {
+        updateSettingsMutation.mutate({ heldInvoices: next });
+    };
+    const [isHoldListOpen, setIsHoldListOpen] = useState(false);
+    const [isInlineProductModalOpen, setIsInlineProductModalOpen] = useState(false);
+    const [inlineProductForm, setInlineProductForm] = useState({ name: '', sku: '', hsn_code: '', selling_price: '', gst_percentage: '18', unit: 'Pcs', quantity: '100' });
+    const [inlineProductTargetIdx, setInlineProductTargetIdx] = useState(null);
+    const [isExchangeMode, setIsExchangeMode] = useState(false);
+    const [sameAsBillingAddr, setSameAsBillingAddr] = useState(true);
 
     const updateSettingsMutation = useMutation({
         mutationFn: (newSettings) => settingsService.updateSettings(newSettings),
@@ -1156,8 +1211,9 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
     React.useEffect(() => {
         if (isSettingsModalOpen) {
             setLocalDropdowns(JSON.parse(JSON.stringify(dropdownOptions)));
+            setLocalUiPrefs(JSON.parse(JSON.stringify(invoiceUiPrefs)));
         }
-    }, [isSettingsModalOpen, dropdownOptions]);
+    }, [isSettingsModalOpen, dropdownOptions, invoiceUiPrefs]);
 
     const handleSettingsOptionAdd = (key) => {
         const titleMap = {
@@ -1203,7 +1259,8 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const handleSaveChanges = () => {
         updateSettingsMutation.mutate({
             ...activeConfig,
-            invoiceDropdownOptions: localDropdowns
+            invoiceDropdownOptions: localDropdowns,
+            invoiceUiPrefs: localUiPrefs || invoiceUiPrefs
         }, {
             onSuccess: () => {
                 setIsSettingsModalOpen(false);
@@ -1496,6 +1553,30 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         }, 500);
     };
 
+    // Convert number to Indian Rupee words
+    const numberToWordsINR = (num) => {
+        const n = Math.round(parseFloat(num) || 0);
+        if (n === 0) return 'Zero Rupees Only';
+        const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+        const twoDigits = (v) => v < 20 ? ones[v] : `${tens[Math.floor(v / 10)]}${v % 10 ? ' ' + ones[v % 10] : ''}`;
+        const threeDigits = (v) => {
+            const h = Math.floor(v / 100);
+            const r = v % 100;
+            return `${h ? ones[h] + ' Hundred' : ''}${h && r ? ' ' : ''}${r ? twoDigits(r) : ''}`;
+        };
+        let rem = n;
+        const crore = Math.floor(rem / 10000000); rem %= 10000000;
+        const lakh = Math.floor(rem / 100000); rem %= 100000;
+        const thousand = Math.floor(rem / 1000); rem %= 1000;
+        const parts = [];
+        if (crore) parts.push(`${twoDigits(crore)} Crore`);
+        if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+        if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+        if (rem) parts.push(threeDigits(rem));
+        return `${parts.join(' ').trim()} Rupees Only`;
+    };
+
     // Calculate totals when items change
     const calculateTotals = (items, taxType, currentFormData = {}) => {
         let subtotal = 0;
@@ -1505,13 +1586,13 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         items.forEach(item => {
             const qty = Math.max(0, parseFloat(item.quantity) || 0);
             const prc = Math.max(0, parseFloat(item.price) || 0);
-            const discPct = parseFloat(item.discount_percent) || 0;
-            const discAmt = parseFloat(item.discount_amount) || 0;
-            const txRate = activeConfig.enableGst === false ? 0 : (parseFloat(item.tax_rate) || 0);
+            const discPct = invoiceUiPrefs?.enableProductDiscount === false ? 0 : (parseFloat(item.discount_percent) || 0);
+            const discAmt = invoiceUiPrefs?.enableProductDiscount === false ? 0 : (parseFloat(item.discount_amount) || 0);
+            const txRate = (activeConfig.enableGst === false || invoiceUiPrefs?.enableProductGst === false) ? 0 : (parseFloat(item.tax_rate) || 0);
 
             const basePrice = qty * prc;
             
-            // Calculate Item Discount
+            // Calculate Item Discount (% + Flat)
             const itemDiscount = (basePrice * (discPct / 100)) + discAmt;
             const priceAfterDiscount = Math.max(0, basePrice - itemDiscount);
             
@@ -1534,7 +1615,30 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             item.total = parseFloat(itemFinalTotal) || 0;
         });
 
-        const rawTotal = (parseFloat(subtotal) || 0) + (parseFloat(totalTax) || 0);
+        const addChargesObj = currentFormData.additional_charges;
+        const additionalChargesTotal = invoiceUiPrefs?.enableAdditionalCharges === false
+            ? 0
+            : (typeof addChargesObj === 'object' && addChargesObj !== null
+                ? (parseFloat(addChargesObj.delivery) || 0) + (parseFloat(addChargesObj.packaging) || 0) + (parseFloat(addChargesObj.other) || 0)
+                : (parseFloat(addChargesObj) || 0));
+
+        let overallDiscountAmt = 0;
+        if (invoiceUiPrefs?.enableOverallDiscount !== false) {
+            const oVal = Math.max(0, parseFloat(currentFormData.overall_discount_value) || 0);
+            if (currentFormData.overall_discount_type === 'percent') {
+                overallDiscountAmt = ((parseFloat(subtotal) || 0) + (parseFloat(totalTax) || 0)) * (Math.min(100, oVal) / 100);
+            } else {
+                overallDiscountAmt = oVal;
+            }
+        }
+        totalDiscount += overallDiscountAmt;
+
+        if (invoiceUiPrefs?.enableOverallGst !== false && parseFloat(currentFormData.overall_gst_rate) > 0 && activeConfig.enableGst !== false) {
+            const oGst = Math.max(0, (parseFloat(subtotal) || 0) * ((parseFloat(currentFormData.overall_gst_rate) || 0) / 100));
+            totalTax += oGst;
+        }
+
+        const rawTotal = Math.max(0, (parseFloat(subtotal) || 0) + (parseFloat(totalTax) || 0) + additionalChargesTotal - overallDiscountAmt);
         
         // Settings for Loyalty
         const rsPer1Point = activeConfig.loyaltyRsPer1Point !== undefined ? Number(activeConfig.loyaltyRsPer1Point) : 100;
@@ -1572,6 +1676,8 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             amount: parseFloat(subtotal) || 0,
             tax_amount: parseFloat(totalTax) || 0,
             discount_amount: parseFloat(totalDiscount) || 0,
+            overall_discount_amount: parseFloat(overallDiscountAmt) || 0,
+            additional_charges_total: parseFloat(additionalChargesTotal) || 0,
             total_amount: parseFloat(roundedTotal) || 0,
             round_off: parseFloat(roundOff) || 0,
             earned_points: parseInt(earnedPts) || 0
@@ -1668,6 +1774,13 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                     tax_rate: (selectedProd.gst_percentage !== undefined && selectedProd.gst_percentage !== null) ? parseInt(selectedProd.gst_percentage, 10) : ((selectedProd.tax_percentage !== undefined && selectedProd.tax_percentage !== null) ? parseInt(selectedProd.tax_percentage, 10) : 18),
                     unit: assignedUnit,
                     quantity: defaultQty,
+                    free_quantity: newItems[index].free_quantity || 0,
+                    available_stock: parseFloat(selectedProd.quantity != null ? selectedProd.quantity : (selectedProd.stock != null ? selectedProd.stock : 0)) || 0,
+                    size: selectedProd.size || newItems[index].size || '',
+                    colour: selectedProd.colour || selectedProd.color || newItems[index].colour || '',
+                    mfg_date: selectedProd.mfg_date || newItems[index].mfg_date || '',
+                    expiry_date: selectedProd.expiry_date || newItems[index].expiry_date || '',
+                    return_valid_till: selectedProd.return_valid_till || newItems[index].return_valid_till || '',
                     total: defaultQty * parseFloat(selectedProd.selling_price || selectedProd.price || 0)
                 };
             } else {
@@ -1689,12 +1802,15 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                         tax_rate: parseInt(selectedInvItem.gst_rate || 18),
                         unit: assignedUnit,
                         quantity: defaultQty,
+                        free_quantity: newItems[index].free_quantity || 0,
+                        available_stock: parseFloat(selectedInvItem.quantity != null ? selectedInvItem.quantity : (selectedInvItem.stock != null ? selectedInvItem.stock : 0)) || 0,
                         total: defaultQty * parseFloat(selectedInvItem.price || 0)
                     };
                 } else {
                     newItems[index][field] = value;
                     newItems[index].inventory_id = null;
                     newItems[index].product_id = null;
+                    newItems[index].available_stock = null;
                 }
             }
         } else {
@@ -2726,23 +2842,39 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         setShowLivePreview(false); // Reset live preview mode
         setSelectedCustomerObject(null);
         setFetchedLoyaltyCustomer(null);
+        setIsExchangeMode(false);
+        const todayStr = new Date().toISOString().split('T')[0];
+        const defaultDue = calculateDueDateFromTerms(todayStr, 'Net 30');
+        const targetPrefix = getPrefixForType('GST');
         setFormData({
-            invoice_number: '',
+            invoice_number: standaloneCreateMode ? `${targetPrefix}000001` : '',
             client_name: activeConfig?.cashSale ? 'Cash Customer' : '',
             client_email: activeConfig.cashSale ? 'cash@customer.local' : '',
+            client_phone: '',
+            alternate_phone: '',
+            salesperson_name: '',
             client_gstin: '',
             billing_address: '',
             shipping_address: '',
             amount: 0,
             tax_amount: 0,
+            additional_charges: 0,
+            additional_charges_label: 'Delivery / Packaging',
+            overall_discount_type: 'flat',
+            overall_discount_value: 0,
             total_amount: 0,
             paid_amount: 0,
             due_amount: 0,
             bank_account_id: '',
+            card_mode: 'Debit Card',
+            split_payments: { cash: 0, upi: 0, bank: 0, card: 0 },
             discount_amount: 0,
             round_off: 0,
             status: 'Unpaid',
-            due_date: new Date().toISOString().split('T')[0],
+            invoice_date: todayStr,
+            date: todayStr,
+            terms: 'Net 30',
+            due_date: defaultDue,
             payment_mode: activeConfig.cashSale ? 'Cash' : 'Bank',
             invoice_type: 'GST',
             tax_type: activeConfig.inclusiveTax ? 'Inclusive' : 'Exclusive',
@@ -2751,15 +2883,26 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             items: [{ 
                 description: '', 
                 quantity: 1, 
+                free_quantity: 0,
                 price: 0, 
                 tax_rate: 18, 
                 unit: 'Pcs',
                 hsn_code: '',
                 discount_percent: 0,
                 discount_amount: 0,
+                mfg_date: '',
+                expiry_date: '',
+                return_validity_date: '',
+                size: '',
+                colour: '',
                 total: 0 
             }]
         });
+        if (standaloneCreateMode) {
+            billingService.getNextNumber('GST', null, targetPrefix).then(nextNum => {
+                if (nextNum) setFormData(prev => ({ ...prev, invoice_number: nextNum }));
+            }).catch(() => {});
+        }
     };
 
     // Navigation and history handlers so pressing browser Back or UI Back returns cleanly
@@ -2772,6 +2915,10 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
     }, []);
 
     const handleExitInvoiceWorkspace = React.useCallback(() => {
+        if (standaloneCreateMode) {
+            navigate('/sales/invoice');
+            return;
+        }
         if (window.history.state?.cliksView === 'live_preview') {
             setShowLivePreview(false);
             closeModal();
@@ -2782,7 +2929,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         } else {
             closeModal();
         }
-    }, []);
+    }, [standaloneCreateMode, navigate]);
 
     React.useEffect(() => {
         if (isModalOpen) {
@@ -2917,8 +3064,9 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         }
     }, [searchParams, invoices]);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+    const handleSubmit = (e, forcedAction = null) => {
+        if (e && e.preventDefault) e.preventDefault();
+        const submitAction = forcedAction || e?.nativeEvent?.submitter?.dataset?.action || 'save';
 
         // ── Global Field Validations ──
         const emailErr = validateEmail(formData.client_email, activeConfig.billingType !== 'lite');
@@ -2974,7 +3122,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         const due = Math.max(0, total - paid);
         
         let calculatedStatus = formData.status;
-        if (formData.status === 'Draft') {
+        if (submitAction === 'draft' || formData.status === 'Draft') {
             calculatedStatus = 'Draft';
         } else if (formData.status === 'Unpaid' || paid === 0) {
             calculatedStatus = 'Unpaid';
@@ -2982,6 +3130,25 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             calculatedStatus = 'Partially Paid';
         } else {
             calculatedStatus = 'Paid';
+        }
+
+        // Auto-save new customer to Sales -> Customers if not present
+        if (formData.client_name?.trim() && !activeConfig.blockParties) {
+            const existingCust = (customersList || []).find(
+                c => (c.name || '').trim().toLowerCase() === formData.client_name.trim().toLowerCase()
+            );
+            if (!existingCust && typeof customersService?.createCustomer === 'function') {
+                customersService.createCustomer({
+                    name: formData.client_name.trim(),
+                    email: formData.client_email || '',
+                    phone: formData.client_phone || '',
+                    gstin: formData.client_gstin || '',
+                    billing_address: formData.billing_address || '',
+                    shipping_address: formData.shipping_address || ''
+                }).then(() => {
+                    queryClient.invalidateQueries(['customers']);
+                }).catch(() => {});
+            }
         }
 
         // Extract payload and EXCLUDE loyalty points fields which don't exist on backend table schema
@@ -3041,6 +3208,19 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             }
 
             createMutation.mutate(payload);
+        }
+
+        if (submitAction === 'print') {
+            setTimeout(() => { window.print(); }, 350);
+        } else if (submitAction === 'share') {
+            const shareText = `Invoice ${formData.invoice_number} for ${formData.client_name || 'Customer'} - Total: ${formatCurrency(formData.total_amount)}`;
+            if (navigator.share) {
+                navigator.share({ title: `Invoice ${formData.invoice_number}`, text: shareText }).catch(() => {});
+            } else if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(shareText).then(() => {
+                    alert('Invoice summary copied to clipboard for sharing!');
+                }).catch(() => {});
+            }
         }
     };
 
@@ -3152,7 +3332,90 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                         </span>
                     </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const nextState = !isExchangeMode;
+                            setIsExchangeMode(nextState);
+                            setFormData(prev => ({
+                                ...prev,
+                                invoice_type: nextState ? 'Return' : 'GST'
+                            }));
+                        }}
+                        title="Toggle Exchange Bill mode"
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '5px',
+                            padding: '0.45rem 0.75rem', borderRadius: '8px',
+                            background: isExchangeMode ? '#FEF3C7' : '#F1F5F9',
+                            color: isExchangeMode ? '#92400E' : '#475569',
+                            border: isExchangeMode ? '1px solid #FDE68A' : '1px solid transparent',
+                            fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
+                        }}
+                    >
+                        <RotateCcw size={14} /> {isExchangeMode ? 'Exchange Bill ON' : 'Exchange Bill'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const snapshot = {
+                                id: Date.now(),
+                                heldAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                                client_name: formData.client_name || 'Walk-in Customer',
+                                total_amount: formData.total_amount || 0,
+                                formData
+                            };
+                            const next = [snapshot, ...heldCarts].slice(0, 15);
+                            persistHeldCarts(next);
+                            closeModal();
+                            if (!standaloneCreateMode) setIsModalOpen(true);
+                        }}
+                        title="Hold current invoice cart"
+                        style={{
+                            display: 'flex', alignItems: 'center', gap: '5px',
+                            padding: '0.45rem 0.75rem', borderRadius: '8px',
+                            background: '#EFF6FF', color: '#1D4ED8',
+                            border: '1px solid #BFDBFE',
+                            fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
+                        }}
+                    >
+                        Hold Cart
+                    </button>
+                    {heldCarts.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setIsHoldListOpen(prev => !prev)}
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: '5px',
+                                padding: '0.45rem 0.75rem', borderRadius: '8px',
+                                background: '#FEF2F2', color: '#B91C1C',
+                                border: '1px solid #FECACA',
+                                fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
+                            }}
+                        >
+                            Held ({heldCarts.length})
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            queryClient.invalidateQueries({ queryKey: ['products'] });
+                            queryClient.invalidateQueries({ queryKey: ['customers'] });
+                            const targetPrefix = getPrefixForType(formData.invoice_type || 'GST');
+                            billingService.getNextNumber(formData.invoice_type || 'GST', null, targetPrefix).then(nextNum => {
+                                if (nextNum) setFormData(prev => ({ ...prev, invoice_number: nextNum }));
+                            }).catch(() => {});
+                        }}
+                        title="Refresh invoice number, products & customers"
+                        style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            padding: '0.45rem 0.6rem', borderRadius: '8px',
+                            background: '#F1F5F9', color: '#475569',
+                            border: '1px solid transparent', cursor: 'pointer'
+                        }}
+                    >
+                        <RefreshCw size={15} />
+                    </button>
                     <button 
                         type="button"
                         onClick={() => setIsSettingsModalOpen(true)}
@@ -3165,7 +3428,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                             fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
                         }}
                     >
-                        <Settings size={15} /> Settings
+                        <Settings size={15} /> Invoice Settings
                     </button>
                     {!activeConfig.noInvoicePreview && (
                         <button 
@@ -3203,15 +3466,55 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                 transition: 'all 0.3s ease'
                             }}>
                                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: activeConfig.invoiceBillNo !== false ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)', gap: '1rem' }}>
+                            {/* Held Carts Quick Resume Bar */}
+                            {isHoldListOpen && heldCarts.length > 0 && (
+                                <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '0.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                                    <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#92400E', textTransform: 'uppercase' }}>Held Invoices:</span>
+                                    {heldCarts.map(hc => (
+                                        <div key={hc.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'white', border: '1px solid #FCD34D', borderRadius: '8px', padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setFormData(hc.formData);
+                                                    const remaining = heldCarts.filter(x => x.id !== hc.id);
+                                                    persistHeldCarts(remaining);
+                                                    setIsHoldListOpen(false);
+                                                }}
+                                                style={{ border: 'none', background: 'transparent', fontWeight: '750', color: '#0F172A', cursor: 'pointer', padding: 0 }}
+                                            >
+                                                {hc.client_name} • {formatCurrency(hc.total_amount)} ({hc.heldAt})
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const remaining = heldCarts.filter(x => x.id !== hc.id);
+                                                    persistHeldCarts(remaining);
+                                                }}
+                                                style={{ border: 'none', background: 'transparent', color: '#DC2626', cursor: 'pointer', padding: 0, display: 'flex' }}
+                                            >
+                                                <X size={13} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Row 1: Invoice Number | Type | Tax Mode | Date | Salesperson */}
+                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${3 + (activeConfig.invoiceBillNo !== false ? 1 : 0) + (invoiceUiPrefs.showSalesperson ? 1 : 0)}, minmax(0, 1fr))`, gap: '0.85rem' }}>
                                 {activeConfig.invoiceBillNo !== false && (
                                     <div>
-                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Invoice #</label>
-                                        <input readOnly type="text" value={formData.invoice_number} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#64748B', fontSize: '0.85rem' }} />
+                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Invoice Number</label>
+                                        <input
+                                            type="text"
+                                            value={formData.invoice_number || ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, invoice_number: e.target.value }))}
+                                            placeholder="INV-000001"
+                                            style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', color: '#0F172A', fontSize: '0.85rem', fontWeight: '700', boxSizing: 'border-box' }}
+                                        />
                                     </div>
                                 )}
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Type</label>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Type</label>
                                     <select value={formData.invoice_type} onChange={(e) => {
                                         const nextType = e.target.value;
                                         const targetPrefix = getPrefixForType(nextType);
@@ -3228,14 +3531,14 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         }).catch(() => {
                                             setFormData(prev => ({ ...prev, invoice_number: `${targetPrefix}000001` }));
                                         });
-                                    }} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.85rem' }}>
+                                    }} style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', fontWeight: '600', boxSizing: 'border-box' }}>
                                         {(dropdownOptions.invoiceTypes || DEFAULT_DROPDOWNS.invoiceTypes).map((type, idx) => (
                                             <option key={idx}>{type}</option>
                                         ))}
                                     </select>
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Tax Mode</label>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Tax Mode</label>
                                     <select 
                                         value={formData.tax_type || 'Exclusive'} 
                                         onChange={(e) => {
@@ -3247,156 +3550,145 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                 ...totals
                                             }));
                                         }} 
-                                        style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.85rem', fontWeight: '700', color: '#0F172A' }}
+                                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', fontWeight: '700', color: '#0F172A', boxSizing: 'border-box' }}
                                     >
                                         <option value="Exclusive">Tax Exclusive (GST extra)</option>
                                         <option value="Inclusive">Tax Inclusive (Price includes GST)</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Status</label>
-                                    <select 
-                                        value={formData.status} 
-                                        onChange={(e) => {
-                                            const newStatus = e.target.value;
-                                            const total = parseFloat(formData.total_amount) || 0;
-                                            if (newStatus === 'Unpaid' || newStatus === 'Draft' || newStatus === 'Overdue') {
-                                                setFormData(prev => ({
-                                                    ...prev, 
-                                                    status: newStatus,
-                                                    paid_amount: 0,
-                                                    due_amount: total
-                                                }));
-                                            } else if (newStatus === 'Paid') {
-                                                setFormData(prev => ({
-                                                    ...prev, 
-                                                    status: newStatus,
-                                                    paid_amount: total,
-                                                    due_amount: 0
-                                                }));
-                                            } else {
-                                                setFormData(prev => ({
-                                                    ...prev, 
-                                                    status: newStatus
-                                                }));
-                                            }
-                                        }} 
-                                        style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.85rem' }}
-                                    >
-                                        {(dropdownOptions.invoiceStatuses || DEFAULT_DROPDOWNS.invoiceStatuses).map((status, idx) => (
-                                            <option key={idx}>{status}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* ZOHO BOOKS INVOICE DATES & PAYMENT TERMS SECTION */}
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', background: '#F8FAFC', padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#475569', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
-                                        📅 Invoice Date *
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>
+                                        Date {invoiceUiPrefs.showTime ? `(${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''}
                                     </label>
                                     <input 
                                         type="date" 
                                         value={formData.invoice_date || formData.date || new Date().toISOString().split('T')[0]} 
                                         onChange={(e) => handleInvoiceDateChange(e.target.value)} 
-                                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', fontWeight: '600', color: '#0F172A' }} 
+                                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', fontWeight: '600', color: '#0F172A', boxSizing: 'border-box' }} 
                                     />
                                 </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#475569', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
-                                        ⏳ Terms
-                                    </label>
-                                    <select 
-                                        value={formData.terms || 'Net 30'} 
-                                        onChange={(e) => handleTermsChange(e.target.value)} 
-                                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', fontWeight: '600', color: '#0F172A' }}
-                                    >
-                                        <option value="Due on Receipt">Due on Receipt (0 days)</option>
-                                        <option value="Net 15">Net 15 (15 days)</option>
-                                        <option value="Net 30">Net 30 (30 days)</option>
-                                        <option value="Net 45">Net 45 (45 days)</option>
-                                        <option value="Net 60">Net 60 (60 days)</option>
-                                        <option value="Custom">Custom Date</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#475569', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
-                                        ⏰ Due Date
-                                    </label>
-                                    <input 
-                                        type="date" 
-                                        value={formData.due_date || new Date().toISOString().split('T')[0]} 
-                                        onChange={(e) => handleDueDateChange(e.target.value)} 
-                                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', fontWeight: '600', color: '#0F172A' }} 
-                                    />
-                                </div>
+                                {invoiceUiPrefs.showSalesperson && (
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Salesperson</label>
+                                        <input
+                                            type="text"
+                                            value={formData.salesperson_name || ''}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, salesperson_name: e.target.value }))}
+                                            placeholder="Salesperson name"
+                                            style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.85rem', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+                                )}
                             </div>
 
-                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${2 + (activeConfig.billingName ? 1 : 0) + (activeConfig.placeSupply ? 1 : 0) + (activeConfig.customerPo ? 1 : 0) + (activeConfig.ewayBill ? 1 : 0)}, 1fr)`, gap: '1rem' }}>
+                            {/* Row 4: Client Name | Mail | Mobile Num | Alternate Mobile Num (optional) | GSTIN (optional) */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '0.85rem' }}>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Client Name</label>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Client Name *</label>
                                     <input 
                                         required 
                                         type="text" 
                                         list="customer-suggestions"
                                         value={formData.client_name} 
                                         onChange={(e) => handleClientChange(e.target.value)} 
-                                        style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} 
+                                        placeholder="Select or type new client"
+                                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} 
                                     />
                                     <datalist id="customer-suggestions">
                                         {(() => {
                                             const safeCust = Array.isArray(customers) ? customers : [];
                                             return safeCust.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(c => (
-                                            <option key={c.id} value={c.name}>{c.company || 'Personal'}</option>
-                                        ));
+                                                <option key={c.id} value={c.name}>{c.company || 'Personal'}</option>
+                                            ));
                                         })()}
                                     </datalist>
                                 </div>
-                                {activeConfig.billingName && (
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Billing Name</label>
-                                        <input 
-                                            type="text" 
-                                            value={formData.billing_name || ''} 
-                                            onChange={(e) => setFormData({...formData, billing_name: e.target.value})} 
-                                            style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} 
-                                            placeholder="Trade / Billing Name"
-                                        />
-                                    </div>
-                                )}
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Client Email</label>
-                                    <input required={activeConfig.billingType !== 'lite'} type="email" value={formData.client_email} onChange={(e) => setFormData({...formData, client_email: e.target.value})} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} />
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Mail</label>
+                                    <input required={activeConfig.billingType !== 'lite'} type="email" value={formData.client_email} onChange={(e) => setFormData({...formData, client_email: e.target.value})} placeholder="client@mail.com" style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Client GSTIN</label>
-                                    <input type="text" value={formData.client_gstin} onChange={(e) => setFormData({...formData, client_gstin: e.target.value.toUpperCase()})} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} placeholder="Optional" />
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Mobile Num</label>
+                                    <input type="tel" value={formData.client_phone || ''} onChange={(e) => setFormData({...formData, client_phone: e.target.value.replace(/\D/g, '').slice(0, 12)})} placeholder="9876543210" style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
                                 </div>
-                                {activeConfig.placeSupply && (
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Place of Supply</label>
-                                        <input type="text" value={formData.place_of_supply || ''} onChange={(e) => setFormData({...formData, place_of_supply: e.target.value})} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} placeholder="e.g. Maharashtra" />
-                                    </div>
-                                )}
-                                {activeConfig.customerPo && (
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Customer P.O. No.</label>
-                                        <input type="text" value={formData.customer_po_number || ''} onChange={(e) => setFormData({...formData, customer_po_number: e.target.value})} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} placeholder="PO-12345" />
-                                    </div>
-                                )}
-                                {activeConfig.ewayBill && (
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>E-way Bill No.</label>
-                                        <input type="text" value={formData.eway_bill_number || ''} onChange={(e) => setFormData({...formData, eway_bill_number: e.target.value})} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.85rem' }} placeholder="12-digit number" />
-                                    </div>
-                                )}
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Alt Mobile (Opt)</label>
+                                    <input type="tel" value={formData.alternate_phone || ''} onChange={(e) => setFormData({...formData, alternate_phone: e.target.value.replace(/\D/g, '').slice(0, 12)})} placeholder="Optional" style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
+                                </div>
+                                <div>
+                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>GSTIN (Optional)</label>
+                                    <input type="text" maxLength={15} value={formData.client_gstin} onChange={(e) => setFormData({...formData, client_gstin: e.target.value.toUpperCase()})} style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} placeholder="Optional" />
+                                </div>
                             </div>
 
+                            {(invoiceUiPrefs.showPlaceOfSupply || activeConfig.placeSupply || invoiceUiPrefs.enableEwayBill || activeConfig.ewayBill || activeConfig.customerPo) && (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.85rem' }}>
+                                    {(invoiceUiPrefs.showPlaceOfSupply || activeConfig.placeSupply) && (
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Place of Supply</label>
+                                            <input type="text" value={formData.place_of_supply || ''} onChange={(e) => setFormData({...formData, place_of_supply: e.target.value})} style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} placeholder="e.g. Tamil Nadu" />
+                                        </div>
+                                    )}
+                                    {(invoiceUiPrefs.enableEwayBill || activeConfig.ewayBill) && (
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>E-Way Bill No.</label>
+                                            <input type="text" value={formData.eway_bill_number || ''} onChange={(e) => setFormData({...formData, eway_bill_number: e.target.value})} style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} placeholder="12-digit EWB No." />
+                                        </div>
+                                    )}
+                                    {activeConfig.customerPo && (
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Customer P.O. No.</label>
+                                            <input type="text" value={formData.customer_po_number || ''} onChange={(e) => setFormData({...formData, customer_po_number: e.target.value})} style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} placeholder="PO-12345" />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Rows 7-8: Billing Address (Left) | Shipping Address (Optional, Right) */}
                             {activeConfig.billingType !== 'lite' && (
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Shipping Address</label>
-                                    <textarea value={formData.shipping_address} onChange={(e) => setFormData({...formData, shipping_address: e.target.value})} style={{ width: '100%', padding: '0.6rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', minHeight: '60px', fontSize: '0.85rem' }} />
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Billing Address</label>
+                                        <textarea
+                                            value={formData.billing_address || ''}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setFormData(prev => ({
+                                                    ...prev,
+                                                    billing_address: val,
+                                                    shipping_address: sameAsBillingAddr ? val : prev.shipping_address
+                                                }));
+                                            }}
+                                            placeholder="Enter billing address..."
+                                            style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', minHeight: '58px', fontSize: '0.84rem', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
+                                    <div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                                            <label style={{ fontSize: '0.7rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', margin: 0 }}>Shipping Address (Optional)</label>
+                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', fontWeight: '700', color: '#1B6B3A', cursor: 'pointer' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={sameAsBillingAddr}
+                                                    onChange={(e) => {
+                                                        const checked = e.target.checked;
+                                                        setSameAsBillingAddr(checked);
+                                                        if (checked) {
+                                                            setFormData(prev => ({ ...prev, shipping_address: prev.billing_address || '' }));
+                                                        }
+                                                    }}
+                                                />
+                                                Same as Billing
+                                            </label>
+                                        </div>
+                                        <textarea
+                                            value={formData.shipping_address || ''}
+                                            disabled={sameAsBillingAddr}
+                                            onChange={(e) => setFormData({ ...formData, shipping_address: e.target.value })}
+                                            placeholder="Shipping address (optional)..."
+                                            style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', minHeight: '58px', fontSize: '0.84rem', background: sameAsBillingAddr ? '#F8FAFC' : 'white', boxSizing: 'border-box' }}
+                                        />
+                                    </div>
                                 </div>
                             )}
 
@@ -3473,190 +3765,282 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                             />
                                         </div>
                                     </div>
-                                    <button type="button" onClick={addItem} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#BE185D', background: '#FCE7F3', border: 'none', padding: '0.4rem 0.85rem', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '0.8rem' }}>
-                                        <Plus size={14} /> Add Item
-                                    </button>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                        {invoiceUiPrefs?.enableAddProductInline !== false && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setInlineProductTargetIdx(null);
+                                                    setInlineProductForm({ name: '', sku: '', hsn_code: '', selling_price: '', purchase_price: '', gst_percentage: 18, primary_unit: 'Pcs', quantity: 10, size: '', colour: '' });
+                                                    setIsInlineProductModalOpen(true);
+                                                }}
+                                                style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#0F766E', background: '#CCFBF1', border: 'none', padding: '0.4rem 0.75rem', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '0.78rem' }}
+                                            >
+                                                <Plus size={14} /> Add Product to Inventory
+                                            </button>
+                                        )}
+                                        <button type="button" onClick={addItem} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#BE185D', background: '#FCE7F3', border: 'none', padding: '0.4rem 0.85rem', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '0.8rem' }}>
+                                            <Plus size={14} /> Add Item
+                                        </button>
+                                    </div>
                                 </div>
-                                
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '380px', overflowY: 'auto', paddingRight: '0.25rem' }}>
-                                    {formData.items.map((item, idx) => {
-                                        let gridCols = '1.5fr';
-                                        if (activeConfig.enableGst !== false) gridCols += ' 70px';
-                                        gridCols += ' 60px';
-                                        if (activeConfig.freeQty === true) gridCols += ' 60px';
-                                        gridCols += ' 65px';
-                                        gridCols += ' 75px';
-                                        if (activeConfig.txnDiscount !== false) gridCols += ' 60px';
-                                        if (activeConfig.txnTax !== false) gridCols += ' 65px';
-                                        gridCols += ' 30px';
 
-                                        return (
-                                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '0.5rem', alignItems: 'end', padding: '0.6rem 0.75rem', background: '#F8FAFC', borderRadius: '8px' }}>
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '0.6rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.25rem' }}>DESCRIPTION</label>
-                                                <input 
-                                                    required 
-                                                    type="text" 
-                                                    list="inventory-suggestions"
-                                                    value={item.description} 
-                                                    onChange={(e) => handleItemChange(idx, 'description', e.target.value)} 
-                                                    style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '0.8rem' }} 
-                                                />
-                                                <datalist id="inventory-suggestions">
-                                                    {(() => {
-                                                        const safeProds = Array.isArray(catalogProducts) ? catalogProducts : [];
-                                                        return safeProds
-                                                            .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
-                                                            .filter(prod => {
-                                                                const stockQty = parseFloat(prod.quantity != null ? prod.quantity : (prod.stock != null ? prod.stock : 0)) || 0;
-                                                                return stockQty > 0 || (item.description && (item.description === prod.name || item.description === prod.product_name));
-                                                            })
-                                                            .map(prod => (
-                                                            <option key={`prod-${prod.id}`} value={prod.name || prod.product_name}>
-                                                                📦 Catalog: {prod.sku || 'N/A'} - Stock: {prod.quantity || 0} 
-                                                                {activeConfig.displayPurchase && ` - Purchase Price: ${formatCurrency(prod.purchase_price || 0)}`}
-                                                                {activeConfig.showLast5Sale && ` - Last Sale: ${formatCurrency(prod.price || prod.sale_price || 0)}`}
-                                                                {activeConfig.showLast5Purchase && ` - Last Purchase: ${formatCurrency(prod.purchase_price || 0)}`}
-                                                            </option>
-                                                        ));
-                                                    })()}
-                                                    {(() => {
-                                                        const safeInv = Array.isArray(inventoryItems) ? inventoryItems : [];
-                                                        return safeInv
-                                                            .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
-                                                            .filter(inv => {
-                                                                const stockQty = parseFloat(inv.quantity != null ? inv.quantity : (inv.stock != null ? inv.stock : 0)) || 0;
-                                                                return stockQty > 0 || (item.description && item.description === inv.name);
-                                                            })
-                                                            .map(inv => (
-                                                            <option key={`inv-${inv.id}`} value={inv.name}>📋 Legacy Inv: {inv.sku || 'N/A'} - Stock: {inv.quantity || 0}</option>
-                                                        ));
-                                                    })()}
-                                                </datalist>
+                                {(() => {
+                                    const h = invoiceUiPrefs?.itemHeadings || {};
+                                    const showHsn = activeConfig.enableGst !== false;
+                                    const showFree = invoiceUiPrefs?.enableOfferFreeQty === true || activeConfig.freeQty === true;
+                                    const showDisc = invoiceUiPrefs?.enableProductDiscount !== false && activeConfig.txnDiscount !== false;
+                                    const showGst = invoiceUiPrefs?.enableProductGst !== false && activeConfig.txnTax !== false;
+                                    let gridCols = '36px 1.6fr';
+                                    if (showHsn) gridCols += ' 74px';
+                                    gridCols += ' 88px';
+                                    gridCols += ' 64px';
+                                    if (showFree) gridCols += ' 58px';
+                                    gridCols += ' 68px';
+                                    if (showDisc) gridCols += ' 112px';
+                                    if (showGst) gridCols += ' 68px';
+                                    gridCols += ' 88px';
+                                    gridCols += ' 28px';
+
+                                    return (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '420px', overflowY: 'auto', paddingRight: '0.25rem' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '0.45rem', alignItems: 'center', padding: '0.45rem 0.75rem', background: '#E2E8F0', borderRadius: '8px', fontSize: '0.62rem', fontWeight: '800', color: '#334155', textTransform: 'uppercase' }}>
+                                                <span>{h.sNo || 'S.No'}</span>
+                                                <span>{h.description || 'Description'}</span>
+                                                {showHsn && <span>{h.hsn || 'HSN'}</span>}
+                                                <span>{h.price || 'Single Piece Price'}</span>
+                                                <span>{h.qty || 'Qty'}</span>
+                                                {showFree && <span>{h.free || 'Free'}</span>}
+                                                <span>{h.unit || 'Unit'}</span>
+                                                {showDisc && <span>{h.discount || 'Dis (% & Flat)'}</span>}
+                                                {showGst && <span>{h.gst || 'GST %'}</span>}
+                                                <span style={{ textAlign: 'right' }}>{h.total || 'Total Price'}</span>
+                                                <span></span>
                                             </div>
-                                            {activeConfig.enableGst !== false && (
-                                                <div>
-                                                    <label style={{ display: 'block', fontSize: '0.6rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.25rem' }}>HSN</label>
-                                                    <input type="text" value={item.hsn_code || ''} onChange={(e) => handleItemChange(idx, 'hsn_code', e.target.value)} style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '0.8rem' }} />
-                                                </div>
-                                            )}
-                                            {(() => {
+
+                                            {formData.items.map((item, idx) => {
                                                 const isWeighted = isProductWeighted(item);
+                                                const matchedProd = catalogProducts.find(p => (item.product_id && String(p.id) === String(item.product_id)) || (item.description && (p.name === item.description || p.product_name === item.description)));
+                                                const matchedInv = !matchedProd ? inventoryItems.find(i => (item.inventory_id && String(i.id) === String(item.inventory_id)) || (item.description && i.name === item.description)) : null;
+                                                const availStock = matchedProd
+                                                    ? (parseFloat(matchedProd.quantity != null ? matchedProd.quantity : (matchedProd.stock != null ? matchedProd.stock : 0)) || 0)
+                                                    : (matchedInv ? (parseFloat(matchedInv.quantity != null ? matchedInv.quantity : (matchedInv.stock != null ? matchedInv.stock : 0)) || 0) : null);
+                                                const totalReqQty = (parseFloat(item.quantity) || 0) + (parseFloat(item.free_quantity) || 0);
+                                                const isOverStock = availStock !== null && totalReqQty > availStock;
+                                                const isUnknownItem = !matchedProd && !matchedInv && (item.description || '').trim().length > 0;
+                                                const hasExtraRow = isOverStock || isUnknownItem || invoiceUiPrefs?.enableSizeColour || invoiceUiPrefs?.enableExpiryMfg || invoiceUiPrefs?.enableReturnValidity || (Array.isArray(invoiceUiPrefs?.customAttributeKeys) && invoiceUiPrefs.customAttributeKeys.length > 0);
+
                                                 return (
-                                                    <>
-                                                        <div>
-                                                            <label style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '0.6rem', fontWeight: '800', color: isWeighted ? '#047857' : '#94A3B8', marginBottom: '0.25rem' }}>
-                                                                {isWeighted ? '⚖️ WEIGHT' : 'QTY'}
-                                                            </label>
-                                                            <input 
-                                                                required 
-                                                                type="number" 
-                                                                min="0"
-                                                                step={isWeighted ? "0.001" : "any"}
-                                                                placeholder={isWeighted ? "1.000" : "0"}
-                                                                value={item.quantity} 
-                                                                onWheel={(e) => e.target.blur()}
-                                                                onChange={(e) => { const raw = e.target.value.slice(0, 14); handleItemChange(idx, 'quantity', Math.max(0, parseFloat(raw) || 0)); }} 
-                                                                onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
-                                                                style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: isWeighted ? '1.5px solid #10B981' : '1px solid #E2E8F0', background: isWeighted ? '#F0FDF4' : '#FFFFFF', fontSize: '0.8rem', fontWeight: isWeighted ? '700' : 'normal' }} 
-                                                            />
-                                                        </div>
-                                                        {activeConfig.freeQty === true && (
+                                                    <div key={idx} style={{ padding: '0.55rem 0.75rem', background: isOverStock ? '#FEF2F2' : '#F8FAFC', border: isOverStock ? '1px solid #FECACA' : '1px solid #E2E8F0', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                                                        <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: '0.45rem', alignItems: 'center' }}>
+                                                            <div style={{ fontSize: '0.78rem', fontWeight: '800', color: '#475569', textAlign: 'center' }}>{idx + 1}</div>
                                                             <div>
-                                                                <label style={{ display: 'block', fontSize: '0.6rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.25rem' }}>FREE</label>
-                                                                <input 
-                                                                    type="number" 
-                                                                    min="0" 
-                                                                    placeholder="0" 
-                                                                    value={item.free_quantity || ''} 
-                                                                    onWheel={(e) => e.target.blur()}
-                                                                    onChange={(e) => { const raw = e.target.value.slice(0, 14); handleItemChange(idx, 'free_quantity', Math.max(0, parseFloat(raw) || 0)); }} 
-                                                                    onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
-                                                                    style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '0.8rem' }} 
+                                                                <input
+                                                                    required
+                                                                    type="text"
+                                                                    list="inventory-suggestions"
+                                                                    placeholder="Item name or scan..."
+                                                                    value={item.description}
+                                                                    onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                                                                    style={{ width: '100%', padding: '0.4rem 0.55rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.8rem', background: 'white' }}
                                                                 />
+                                                                {idx === 0 && (
+                                                                    <datalist id="inventory-suggestions">
+                                                                        {(() => {
+                                                                            const safeProds = Array.isArray(catalogProducts) ? catalogProducts : [];
+                                                                            return safeProds
+                                                                                .filter(p => applyTableFilters(p, typeof colFilters !== "undefined" ? colFilters : {}))
+                                                                                .filter(prod => {
+                                                                                    const stockQty = parseFloat(prod.quantity != null ? prod.quantity : (prod.stock != null ? prod.stock : 0)) || 0;
+                                                                                    return stockQty > 0 || (item.description && (item.description === prod.name || item.description === prod.product_name));
+                                                                                })
+                                                                                .map(prod => (
+                                                                                    <option key={`prod-${prod.id}`} value={prod.name || prod.product_name}>
+                                                                                        📦 {prod.sku || 'N/A'} - Stock: {prod.quantity || 0}
+                                                                                    </option>
+                                                                                ));
+                                                                        })()}
+                                                                        {(() => {
+                                                                            const safeInv = Array.isArray(inventoryItems) ? inventoryItems : [];
+                                                                            return safeInv
+                                                                                .filter(i => applyTableFilters(i, typeof colFilters !== "undefined" ? colFilters : {}))
+                                                                                .filter(inv => {
+                                                                                    const stockQty = parseFloat(inv.quantity != null ? inv.quantity : (inv.stock != null ? inv.stock : 0)) || 0;
+                                                                                    return stockQty > 0 || (item.description && item.description === inv.name);
+                                                                                })
+                                                                                .map(inv => (
+                                                                                    <option key={`inv-${inv.id}`} value={inv.name}>📋 {inv.sku || 'N/A'} - Stock: {inv.quantity || 0}</option>
+                                                                                ));
+                                                                        })()}
+                                                                    </datalist>
+                                                                )}
                                                             </div>
-                                                        )}
-                                                        <div>
-                                                            <label style={{ display: 'block', fontSize: '0.6rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.25rem' }}>UNIT</label>
-                                                            <select value={item.unit} onChange={(e) => handleItemChange(idx, 'unit', e.target.value)} style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.8rem' }}>
-                                                                {(dropdownOptions.units || DEFAULT_DROPDOWNS.units).map((unit, uIdx) => (
-                                                                    <option key={uIdx}>{unit}</option>
-                                                                ))}
-                                                            </select>
-                                                        </div>
-                                                        <div>
-                                                            <label style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '0.6rem', fontWeight: '800', color: isWeighted ? '#047857' : '#94A3B8', marginBottom: '0.25rem' }}>
-                                                                {isWeighted ? `PRICE / ${item.unit || 'KG'}` : `PRICE (${currency.symbol})`}
-                                                                {!isMainBranch && <span title="Locked by Main Branch" style={{ fontSize: '0.65rem' }}>🔒</span>}
-                                                            </label>
-                                                            <input 
-                                                                required 
-                                                                type="number" 
+                                                            {showHsn && (
+                                                                <input type="text" placeholder="HSN" value={item.hsn_code || ''} onChange={(e) => handleItemChange(idx, 'hsn_code', e.target.value)} style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem', background: 'white' }} />
+                                                            )}
+                                                            <input
+                                                                required
+                                                                type="number"
                                                                 min="0"
                                                                 step="any"
-                                                                value={item.price} 
+                                                                value={item.price}
                                                                 disabled={!isMainBranch}
                                                                 readOnly={!isMainBranch}
-                                                                title={!isMainBranch ? "Price can only be set or adjusted by the Main Branch" : "Set price"}
+                                                                title={!isMainBranch ? "Price can only be set by Main Branch" : "Single Piece Price"}
                                                                 onWheel={(e) => e.target.blur()}
-                                                                onKeyDown={(e) => {
-                                                                    if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                                                                        e.preventDefault();
-                                                                    }
-                                                                }}
-                                                                onPaste={(e) => {
-                                                                    if (!isMainBranch) return;
-                                                                    const pasted = e.clipboardData.getData('text');
-                                                                    if (pasted.includes('-') || parseFloat(pasted) < 0) {
-                                                                        e.preventDefault();
-                                                                        const sanitized = Math.max(0, parseFloat(pasted) || 0);
-                                                                        handleItemChange(idx, 'price', sanitized);
-                                                                    }
-                                                                }}
+                                                                onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                                                                 onChange={(e) => {
                                                                     if (!isMainBranch) return;
                                                                     const raw = e.target.value.slice(0, 14);
                                                                     const parsed = parseFloat(raw);
-                                                                    const sanitized = isNaN(parsed) ? '' : Math.max(0, parsed);
-                                                                    handleItemChange(idx, 'price', sanitized);
-                                                                }} 
-                                                                style={{ 
-                                                                    width: '100%', 
-                                                                    padding: '0.4rem 0.6rem', 
-                                                                    borderRadius: '6px', 
-                                                                    border: '1px solid #E2E8F0', 
-                                                                    fontSize: '0.8rem',
-                                                                    background: !isMainBranch ? '#F1F5F9' : '#FFFFFF',
-                                                                    color: !isMainBranch ? '#64748B' : '#0F172A',
-                                                                    cursor: !isMainBranch ? 'not-allowed' : 'text'
-                                                                }} 
+                                                                    handleItemChange(idx, 'price', isNaN(parsed) ? '' : Math.max(0, parsed));
+                                                                }}
+                                                                style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem', background: !isMainBranch ? '#F1F5F9' : '#FFFFFF' }}
                                                             />
+                                                            <input
+                                                                required
+                                                                type="number"
+                                                                min="0"
+                                                                step={isWeighted ? "0.001" : "any"}
+                                                                placeholder={isWeighted ? "1.000" : "1"}
+                                                                value={item.quantity}
+                                                                onWheel={(e) => e.target.blur()}
+                                                                onChange={(e) => { const raw = e.target.value.slice(0, 14); handleItemChange(idx, 'quantity', Math.max(0, parseFloat(raw) || 0)); }}
+                                                                onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
+                                                                style={{ width: '100%', padding: '0.4rem 0.5rem', borderRadius: '6px', border: isWeighted ? '1.5px solid #10B981' : '1px solid #CBD5E1', background: isWeighted ? '#F0FDF4' : '#FFFFFF', fontSize: '0.78rem', fontWeight: isWeighted ? '700' : 'normal' }}
+                                                            />
+                                                            {showFree && (
+                                                                <input
+                                                                    type="number"
+                                                                    min="0"
+                                                                    placeholder="0"
+                                                                    value={item.free_quantity || ''}
+                                                                    onWheel={(e) => e.target.blur()}
+                                                                    onChange={(e) => { const raw = e.target.value.slice(0, 14); handleItemChange(idx, 'free_quantity', Math.max(0, parseFloat(raw) || 0)); }}
+                                                                    onKeyDown={(e) => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
+                                                                    style={{ width: '100%', padding: '0.4rem 0.45rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem', background: 'white' }}
+                                                                />
+                                                            )}
+                                                            <select value={item.unit} onChange={(e) => handleItemChange(idx, 'unit', e.target.value)} style={{ width: '100%', padding: '0.4rem 0.35rem', borderRadius: '6px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.78rem' }}>
+                                                                {(dropdownOptions.units || DEFAULT_DROPDOWNS.units).map((unit, uIdx) => (
+                                                                    <option key={uIdx}>{unit}</option>
+                                                                ))}
+                                                            </select>
+                                                            {showDisc && (
+                                                                <div style={{ display: 'flex', gap: '0.25rem' }}>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        max="100"
+                                                                        placeholder="%"
+                                                                        title="Discount %"
+                                                                        value={item.discount_percent || ''}
+                                                                        onWheel={(e) => e.target.blur()}
+                                                                        onChange={(e) => handleItemChange(idx, 'discount_percent', Math.max(0, parseFloat(e.target.value) || 0))}
+                                                                        style={{ width: '50%', padding: '0.4rem 0.35rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.75rem', background: 'white' }}
+                                                                    />
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        placeholder="₹"
+                                                                        title="Flat Discount"
+                                                                        value={item.discount_amount || ''}
+                                                                        onWheel={(e) => e.target.blur()}
+                                                                        onChange={(e) => handleItemChange(idx, 'discount_amount', Math.max(0, parseFloat(e.target.value) || 0))}
+                                                                        style={{ width: '50%', padding: '0.4rem 0.35rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.75rem', background: 'white' }}
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                            {showGst && (
+                                                                <select value={item.tax_rate} onChange={(e) => handleItemChange(idx, 'tax_rate', parseFloat(e.target.value) || 0)} style={{ width: '100%', padding: '0.4rem 0.35rem', borderRadius: '6px', border: '1px solid #CBD5E1', background: 'white', fontSize: '0.78rem' }}>
+                                                                    {(dropdownOptions.gstRates || DEFAULT_DROPDOWNS.gstRates).map((gRate, gIdx) => {
+                                                                        const rateVal = parseFloat(gRate.replace(/[^0-9.]/g, '')) || 0;
+                                                                        return <option key={gIdx} value={rateVal}>{gRate}</option>;
+                                                                    })}
+                                                                </select>
+                                                            )}
+                                                            <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#0F172A', textAlign: 'right' }}>
+                                                                {formatCurrency(item.total || 0)}
+                                                            </div>
+                                                            <button type="button" onClick={() => removeItem(idx)} style={{ color: '#EF4444', border: 'none', background: 'transparent', cursor: 'pointer', display: 'flex', justifyContent: 'center' }}><Trash2 size={15} /></button>
                                                         </div>
-                                                    </>
+
+                                                        {hasExtraRow && (
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', paddingLeft: '44px', fontSize: '0.72rem' }}>
+                                                                {isOverStock && (
+                                                                    <span style={{ color: '#DC2626', fontWeight: '700', background: '#FEE2E2', padding: '0.15rem 0.5rem', borderRadius: '4px' }}>
+                                                                        ⚠ Stock Exceeded: Available {availStock} {item.unit || 'Pcs'}, requested {totalReqQty}
+                                                                    </span>
+                                                                )}
+                                                                {isUnknownItem && invoiceUiPrefs?.enableAddProductInline !== false && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            setInlineProductTargetIdx(idx);
+                                                                            setInlineProductForm({
+                                                                                name: item.description,
+                                                                                sku: '',
+                                                                                hsn_code: item.hsn_code || '',
+                                                                                selling_price: item.price || '',
+                                                                                purchase_price: '',
+                                                                                gst_percentage: item.tax_rate || 18,
+                                                                                primary_unit: item.unit || 'Pcs',
+                                                                                quantity: item.quantity || 10,
+                                                                                size: item.size || '',
+                                                                                colour: item.colour || ''
+                                                                            });
+                                                                            setIsInlineProductModalOpen(true);
+                                                                        }}
+                                                                        style={{ background: '#ECFEFF', color: '#0E7490', border: '1px solid #A5F3FC', borderRadius: '4px', padding: '0.15rem 0.5rem', fontWeight: '700', cursor: 'pointer', fontSize: '0.7rem' }}
+                                                                    >
+                                                                        + Add "{item.description}" to Inventory
+                                                                    </button>
+                                                                )}
+                                                                {invoiceUiPrefs?.enableSizeColour && (
+                                                                    <>
+                                                                        <input type="text" placeholder="Size" value={item.size || ''} onChange={(e) => handleItemChange(idx, 'size', e.target.value)} style={{ width: '75px', padding: '0.2rem 0.4rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }} />
+                                                                        <input type="text" placeholder="Colour" value={item.colour || ''} onChange={(e) => handleItemChange(idx, 'colour', e.target.value)} style={{ width: '85px', padding: '0.2rem 0.4rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }} />
+                                                                    </>
+                                                                )}
+                                                                {invoiceUiPrefs?.enableExpiryMfg && (
+                                                                    <>
+                                                                        <label style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#64748B', fontWeight: '700' }}>
+                                                                            MFG:
+                                                                            <input type="date" value={item.mfg_date || ''} onChange={(e) => handleItemChange(idx, 'mfg_date', e.target.value)} style={{ padding: '0.15rem 0.35rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }} />
+                                                                        </label>
+                                                                        <label style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#64748B', fontWeight: '700' }}>
+                                                                            EXP:
+                                                                            <input type="date" value={item.expiry_date || ''} onChange={(e) => handleItemChange(idx, 'expiry_date', e.target.value)} style={{ padding: '0.15rem 0.35rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }} />
+                                                                        </label>
+                                                                    </>
+                                                                )}
+                                                                {invoiceUiPrefs?.enableReturnValidity && (
+                                                                    <label style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#64748B', fontWeight: '700' }}>
+                                                                        Return Valid Till:
+                                                                        <input type="date" value={item.return_valid_till || ''} onChange={(e) => handleItemChange(idx, 'return_valid_till', e.target.value)} style={{ padding: '0.15rem 0.35rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }} />
+                                                                    </label>
+                                                                )}
+                                                                {(invoiceUiPrefs?.customAttributeKeys || []).map(attrKey => (
+                                                                    <input
+                                                                        key={attrKey}
+                                                                        type="text"
+                                                                        placeholder={attrKey}
+                                                                        value={(item.custom_attributes && item.custom_attributes[attrKey]) || ''}
+                                                                        onChange={(e) => {
+                                                                            const nextAttrs = { ...(item.custom_attributes || {}), [attrKey]: e.target.value };
+                                                                            handleItemChange(idx, 'custom_attributes', nextAttrs);
+                                                                        }}
+                                                                        style={{ width: '95px', padding: '0.2rem 0.4rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }}
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                 );
-                                            })()}
-                                            {activeConfig.txnDiscount !== false && (
-                                                <div>
-                                                    <label style={{ display: 'block', fontSize: '0.6rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.25rem' }}>DISC %</label>
-                                                    <input type="number" value={item.discount_percent} onWheel={(e) => e.target.blur()} onChange={(e) => handleItemChange(idx, 'discount_percent', parseFloat(e.target.value) || 0)} style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '0.8rem' }} />
-                                                </div>
-                                            )}
-                                            {activeConfig.txnTax !== false && (
-                                                <div>
-                                                    <label style={{ display: 'block', fontSize: '0.6rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.25rem' }}>GST %</label>
-                                                    <select value={item.tax_rate} onChange={(e) => handleItemChange(idx, 'tax_rate', parseFloat(e.target.value) || 0)} style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', fontSize: '0.8rem' }}>
-                                                        {(dropdownOptions.gstRates || DEFAULT_DROPDOWNS.gstRates).map((gRate, gIdx) => {
-                                                            const rateVal = parseFloat(gRate.replace(/[^0-9.]/g, '')) || 0;
-                                                            return <option key={gIdx} value={rateVal}>{gRate}</option>;
-                                                        })}
-                                                    </select>
-                                                </div>
-                                            )}
-                                            <button type="button" onClick={() => removeItem(idx)} style={{ color: '#EF4444', border: 'none', background: 'transparent', cursor: 'pointer', paddingBottom: '0.4rem' }}><Trash2 size={16} /></button>
+                                            })}
                                         </div>
-                                        );
-                                    })}
-                                </div>
+                                    );
+                                })()}
                             </div>
 
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1rem', padding: '1rem', background: '#EFF6FF', borderRadius: '12px' }}>
@@ -3664,30 +4048,36 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                     <div>
                                         <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#1E3A8A', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Payment Mode</label>
                                         <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
-                                            {(dropdownOptions.paymentModes || DEFAULT_DROPDOWNS.paymentModes).map(mode => (
+                                            {Array.from(new Set([...(dropdownOptions.paymentModes || DEFAULT_DROPDOWNS.paymentModes), 'Split'])).map(mode => (
                                                 <button 
                                                     key={mode}
                                                     type="button"
                                                     onClick={() => {
                                                         const isUnpaid = formData.status === 'Unpaid' || formData.status === 'Draft' || formData.status === 'Overdue';
+                                                        const total = parseFloat(formData.total_amount) || 0;
                                                         let paid = 0;
                                                         let newStatus = formData.status;
                                                         if (mode === 'Credit') {
                                                             paid = 0;
                                                             newStatus = 'Unpaid';
+                                                        } else if (mode === 'Split') {
+                                                            const sp = formData.split_payments || { cash: 0, upi: 0, bank: 0, card: 0 };
+                                                            paid = Math.min(total, (parseFloat(sp.cash) || 0) + (parseFloat(sp.upi) || 0) + (parseFloat(sp.bank) || 0) + (parseFloat(sp.card) || 0));
+                                                            newStatus = paid === 0 ? 'Unpaid' : (paid < total ? 'Partially Paid' : 'Paid');
                                                         } else if (isUnpaid) {
                                                             paid = 0;
                                                         } else if (formData.status === 'Paid') {
-                                                            paid = formData.total_amount;
+                                                            paid = total;
                                                         } else {
-                                                            paid = Math.min(parseFloat(formData.paid_amount) || 0, formData.total_amount);
+                                                            const curPaid = parseFloat(formData.paid_amount) || 0;
+                                                            paid = mode === 'Cash' ? curPaid : Math.min(curPaid, total);
                                                         }
                                                         setFormData({
                                                             ...formData, 
                                                             payment_mode: mode,
                                                             status: newStatus,
                                                             paid_amount: paid,
-                                                            due_amount: Math.max(0, formData.total_amount - paid)
+                                                            due_amount: Math.max(0, total - paid)
                                                         });
                                                     }}
                                                     style={{ 
@@ -3704,6 +4094,41 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                             ))}
                                         </div>
                                     </div>
+
+                                    {formData.payment_mode === 'Split' && (
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.45rem', padding: '0.6rem', background: 'white', borderRadius: '8px', border: '1px solid #DBEAFE' }}>
+                                            {['cash', 'upi', 'bank', 'card'].map(key => {
+                                                const sp = formData.split_payments || { cash: 0, upi: 0, bank: 0, card: 0 };
+                                                return (
+                                                    <div key={key}>
+                                                        <label style={{ display: 'block', fontSize: '0.62rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase', marginBottom: '0.2rem' }}>{key}</label>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            value={sp[key] || ''}
+                                                            placeholder="0"
+                                                            onWheel={(e) => e.target.blur()}
+                                                            onChange={(e) => {
+                                                                const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                                                const nextSp = { ...sp, [key]: val };
+                                                                const total = parseFloat(formData.total_amount) || 0;
+                                                                const sumPaid = Math.min(total, (parseFloat(nextSp.cash) || 0) + (parseFloat(nextSp.upi) || 0) + (parseFloat(nextSp.bank) || 0) + (parseFloat(nextSp.card) || 0));
+                                                                const newStatus = sumPaid === 0 ? 'Unpaid' : (sumPaid < total ? 'Partially Paid' : 'Paid');
+                                                                setFormData({
+                                                                    ...formData,
+                                                                    split_payments: nextSp,
+                                                                    status: newStatus,
+                                                                    paid_amount: sumPaid,
+                                                                    due_amount: Math.max(0, total - sumPaid)
+                                                                });
+                                                            }}
+                                                            style={{ width: '100%', padding: '0.35rem 0.45rem', borderRadius: '6px', border: '1px solid #CBD5E1', fontSize: '0.78rem' }}
+                                                        />
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
 
                                     {formData.payment_mode === 'Bank' && (
                                         <div>
@@ -3743,12 +4168,16 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#1E3A8A', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Paid Amount ({currency.symbol})</label>
                                             <input 
                                                 type="number" 
+                                                readOnly={formData.payment_mode === 'Split' || formData.payment_mode === 'Credit'}
                                                 value={formData.paid_amount || 0} 
                                                 onWheel={(e) => e.target.blur()}
                                                 onChange={(e) => {
+                                                    if (formData.payment_mode === 'Split' || formData.payment_mode === 'Credit') return;
                                                     const raw = e.target.value.slice(0, 14);
-                                                    const paid = Math.max(0, parseFloat(raw) || 0);
+                                                    const parsedPaid = Math.max(0, parseFloat(raw) || 0);
                                                     const total = parseFloat(formData.total_amount) || 0;
+                                                    // Overpayment allowed ONLY in Cash mode
+                                                    const paid = formData.payment_mode === 'Cash' ? parsedPaid : Math.min(parsedPaid, total);
                                                     let newStatus = formData.status;
                                                     if (paid === 0) {
                                                         newStatus = 'Unpaid';
@@ -3764,8 +4193,13 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                         due_amount: Math.max(0, total - paid)
                                                     });
                                                 }}
-                                                style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid #DBEAFE', fontSize: '0.8rem' }} 
+                                                style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid #DBEAFE', background: (formData.payment_mode === 'Split' || formData.payment_mode === 'Credit') ? '#F8FAFC' : 'white', fontSize: '0.8rem' }} 
                                             />
+                                            {formData.payment_mode === 'Cash' && (parseFloat(formData.paid_amount) || 0) > (parseFloat(formData.total_amount) || 0) && (
+                                                <div style={{ fontSize: '0.68rem', color: '#047857', fontWeight: '700', marginTop: '0.2rem' }}>
+                                                    Change / Return: {formatCurrency((parseFloat(formData.paid_amount) || 0) - (parseFloat(formData.total_amount) || 0))}
+                                                </div>
+                                            )}
                                         </div>
                                         <div>
                                             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#1E3A8A', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Due Amount ({currency.symbol})</label>
@@ -3888,9 +4322,9 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         </div>
                                     )}
                                 </div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', justifyContent: 'center' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', justifyContent: 'center' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontWeight: '600', fontSize: '0.8rem', gap: '0.5rem' }}>
-                                        <span>Subtotal:</span>
+                                        <span>Sub Total:</span>
                                         <span style={{ maxWidth: '65%', overflowWrap: 'break-word', wordBreak: 'break-all', textAlign: 'right' }}>{formatCurrency(formData.amount)}</span>
                                     </div>
                                     {activeConfig.countItems === true && (
@@ -3899,14 +4333,96 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                             <span>{formData.items.length} items ({formData.items.reduce((sum, i) => sum + (parseInt(i.quantity) || 0), 0)} Qty)</span>
                                         </div>
                                     )}
+                                    {invoiceUiPrefs?.enableAdditionalCharges !== false && (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#64748B', fontWeight: '600', fontSize: '0.78rem', gap: '0.4rem' }}>
+                                            <span>Additional Charges:</span>
+                                            <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
+                                                {['delivery', 'packaging', 'other'].map(cKey => {
+                                                    const ch = typeof formData.additional_charges === 'object' && formData.additional_charges ? formData.additional_charges : {};
+                                                    return (
+                                                        <input
+                                                            key={cKey}
+                                                            type="number"
+                                                            min="0"
+                                                            placeholder={cKey.charAt(0).toUpperCase() + cKey.slice(1, 4)}
+                                                            title={`${cKey} charge`}
+                                                            value={ch[cKey] || ''}
+                                                            onWheel={(e) => e.target.blur()}
+                                                            onChange={(e) => {
+                                                                const nextCharges = { ...ch, [cKey]: Math.max(0, parseFloat(e.target.value) || 0) };
+                                                                const tmp = { ...formData, additional_charges: nextCharges };
+                                                                const t = calculateTotals(formData.items, formData.tax_type, tmp);
+                                                                setFormData({ ...tmp, ...t });
+                                                            }}
+                                                            style={{ width: '58px', padding: '0.2rem 0.35rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', textAlign: 'right', background: 'white' }}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {invoiceUiPrefs?.enableOverallDiscount !== false && (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#64748B', fontWeight: '600', fontSize: '0.78rem', gap: '0.4rem' }}>
+                                            <span>Overall Discount:</span>
+                                            <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
+                                                <select
+                                                    value={formData.overall_discount_type || 'flat'}
+                                                    onChange={(e) => {
+                                                        const tmp = { ...formData, overall_discount_type: e.target.value };
+                                                        const t = calculateTotals(formData.items, formData.tax_type, tmp);
+                                                        setFormData({ ...tmp, ...t });
+                                                    }}
+                                                    style={{ padding: '0.2rem 0.3rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', background: 'white' }}
+                                                >
+                                                    <option value="flat">₹</option>
+                                                    <option value="percent">%</option>
+                                                </select>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    placeholder="0"
+                                                    value={formData.overall_discount_value || ''}
+                                                    onWheel={(e) => e.target.blur()}
+                                                    onChange={(e) => {
+                                                        const tmp = { ...formData, overall_discount_value: Math.max(0, parseFloat(e.target.value) || 0) };
+                                                        const t = calculateTotals(formData.items, formData.tax_type, tmp);
+                                                        setFormData({ ...tmp, ...t });
+                                                    }}
+                                                    style={{ width: '74px', padding: '0.2rem 0.35rem', borderRadius: '4px', border: '1px solid #CBD5E1', fontSize: '0.72rem', textAlign: 'right', background: 'white' }}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
                                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontWeight: '600', fontSize: '0.8rem', gap: '0.5rem' }}>
                                         <span>Total Discount:</span>
                                         <span style={{ color: '#EF4444', maxWidth: '65%', overflowWrap: 'break-word', wordBreak: 'break-all', textAlign: 'right' }}>- {formatCurrency(formData.discount_amount)}</span>
                                     </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontWeight: '600', fontSize: '0.8rem', gap: '0.5rem' }}>
-                                        <span>GST Amount:</span>
-                                        <span style={{ maxWidth: '65%', overflowWrap: 'break-word', wordBreak: 'break-all', textAlign: 'right' }}>{formatCurrency(formData.tax_amount)}</span>
-                                    </div>
+                                    {activeConfig.enableGst !== false && (() => {
+                                        const sellerState = (settings?.gstin || '').slice(0, 2);
+                                        const buyerState = (formData.client_gstin || '').slice(0, 2);
+                                        const isInterState = sellerState && buyerState && sellerState !== buyerState;
+                                        const taxAmt = parseFloat(formData.tax_amount) || 0;
+                                        return (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontWeight: '600', fontSize: '0.8rem', gap: '0.5rem' }}>
+                                                    <span>GST ({isInterState ? 'IGST' : 'CGST + SGST'}):</span>
+                                                    <span style={{ textAlign: 'right' }}>{formatCurrency(taxAmt)}</span>
+                                                </div>
+                                                {taxAmt > 0 && (
+                                                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', fontSize: '0.7rem', color: '#64748B' }}>
+                                                        {isInterState ? (
+                                                            <span>IGST: {formatCurrency(taxAmt)}</span>
+                                                        ) : (
+                                                            <>
+                                                                <span>CGST: {formatCurrency(taxAmt / 2)}</span>
+                                                                <span>SGST: {formatCurrency(taxAmt / 2)}</span>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
                                     {loyaltyEnabled && formData.redeemed_points > 0 && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16A34A', fontWeight: '700', fontSize: '0.8rem' }}>
                                             <span style={{ display: 'flex', alignItems: 'center', gap: '2px' }}><Tag size={10} /> Loyalty Discount:</span>
@@ -3922,6 +4438,9 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#1E3A8A', fontWeight: '900', fontSize: String(formData.total_amount || '').length > 10 ? '0.95rem' : '1.25rem', marginTop: '0.3rem', borderTop: '1px dashed #DBEAFE', paddingTop: '0.4rem', gap: '0.5rem', alignItems: 'center' }}>
                                         <span>Total:</span>
                                         <span style={{ maxWidth: '65%', overflowWrap: 'break-word', wordBreak: 'break-all', textAlign: 'right' }}>{formatCurrency(formData.total_amount)}</span>
+                                    </div>
+                                    <div style={{ fontSize: '0.72rem', color: '#334155', fontWeight: '700', background: 'white', padding: '0.4rem 0.6rem', borderRadius: '6px', border: '1px solid #DBEAFE', textAlign: 'right' }}>
+                                        {numberToWordsINR(formData.total_amount)}
                                     </div>
                                     {activeConfig.showProfitSale === true && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16A34A', fontWeight: '700', fontSize: '0.8rem', background: '#F0FDF4', border: '1px dashed #BBF7D0', padding: '0.35rem 0.5rem', borderRadius: '6px', marginTop: '0.2rem' }}>
@@ -3939,35 +4458,94 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+                            <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                                 <button 
                                     type="button" 
                                     onClick={closeModal} 
                                     style={{ 
-                                        padding: '0.75rem 1.5rem', 
+                                        padding: '0.75rem 1.15rem', 
                                         borderRadius: '8px', 
                                         border: '1px solid #CBD5E1', 
                                         background: 'white', 
                                         color: '#64748B', 
                                         fontWeight: '800', 
-                                        fontSize: '0.9rem', 
+                                        fontSize: '0.85rem', 
                                         cursor: 'pointer' 
                                     }}
                                 >
                                     Cancel
                                 </button>
                                 <button 
+                                    type="button"
+                                    disabled={createMutation.isLoading || updateMutation.isLoading}
+                                    onClick={(e) => handleSubmit(e, 'draft')}
+                                    style={{ 
+                                        padding: '0.75rem 1.1rem', 
+                                        borderRadius: '8px', 
+                                        border: '1px solid #CBD5E1', 
+                                        background: '#F8FAFC', 
+                                        color: '#334155', 
+                                        fontWeight: '800', 
+                                        fontSize: '0.85rem', 
+                                        cursor: 'pointer' 
+                                    }}
+                                >
+                                    Save Draft
+                                </button>
+                                <button 
+                                    type="submit"
+                                    data-action="print"
+                                    disabled={createMutation.isLoading || updateMutation.isLoading}
+                                    style={{ 
+                                        padding: '0.75rem 1.1rem', 
+                                        borderRadius: '8px', 
+                                        border: '1px solid #C4B5FD', 
+                                        background: '#F5F3FF', 
+                                        color: '#6D28D9', 
+                                        fontWeight: '800', 
+                                        fontSize: '0.85rem', 
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '0.35rem'
+                                    }}
+                                >
+                                    <Printer size={15} /> Save & Print
+                                </button>
+                                <button 
+                                    type="submit"
+                                    data-action="share"
+                                    disabled={createMutation.isLoading || updateMutation.isLoading}
+                                    style={{ 
+                                        padding: '0.75rem 1.1rem', 
+                                        borderRadius: '8px', 
+                                        border: '1px solid #A7F3D0', 
+                                        background: '#ECFDF5', 
+                                        color: '#047857', 
+                                        fontWeight: '800', 
+                                        fontSize: '0.85rem', 
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '0.35rem'
+                                    }}
+                                >
+                                    <Share2 size={15} /> Save & Share
+                                </button>
+                                <button 
                                     type="submit" 
+                                    data-action="save"
                                     disabled={createMutation.isLoading || updateMutation.isLoading} 
                                     style={{ 
                                         flex: 1, 
+                                        minWidth: '180px',
                                         padding: '0.75rem', 
                                         borderRadius: '8px', 
                                         background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)', 
                                         color: 'white', 
                                         border: 'none', 
                                         fontWeight: '800', 
-                                        fontSize: '1rem', 
+                                        fontSize: '0.95rem', 
                                         cursor: 'pointer',
                                         display: 'flex',
                                         alignItems: 'center',
@@ -5582,6 +6160,112 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                 </>
             )}
 
+            {/* Inline Add Product to Inventory Modal */}
+            {isInlineProductModalOpen && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, backdropFilter: 'blur(6px)', padding: '1rem' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '520px', borderRadius: '16px', padding: '1.5rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '850', color: '#0F172A' }}>Add Product to Inventory</h3>
+                            <button type="button" onClick={() => setIsInlineProductModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.35rem', borderRadius: '8px', cursor: 'pointer' }}><X size={16} /></button>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                            <div style={{ gridColumn: 'span 2' }}>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>PRODUCT NAME *</label>
+                                <input type="text" value={inlineProductForm.name} onChange={(e) => setInlineProductForm({ ...inlineProductForm, name: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }} />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>HSN / SAC</label>
+                                <input type="text" value={inlineProductForm.hsn_code} onChange={(e) => setInlineProductForm({ ...inlineProductForm, hsn_code: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }} />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>UNIT</label>
+                                <select value={inlineProductForm.primary_unit} onChange={(e) => setInlineProductForm({ ...inlineProductForm, primary_unit: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', background: 'white' }}>
+                                    {(dropdownOptions.units || DEFAULT_DROPDOWNS.units).map((u, i) => <option key={i} value={u}>{u}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>SELLING PRICE ({currency.symbol}) *</label>
+                                <input type="number" min="0" value={inlineProductForm.selling_price} onChange={(e) => setInlineProductForm({ ...inlineProductForm, selling_price: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }} />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>OPENING STOCK</label>
+                                <input type="number" min="0" value={inlineProductForm.quantity} onChange={(e) => setInlineProductForm({ ...inlineProductForm, quantity: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }} />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>GST %</label>
+                                <select value={inlineProductForm.gst_percentage} onChange={(e) => setInlineProductForm({ ...inlineProductForm, gst_percentage: parseFloat(e.target.value) || 0 })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', background: 'white' }}>
+                                    {(dropdownOptions.gstRates || DEFAULT_DROPDOWNS.gstRates).map((g, i) => {
+                                        const r = parseFloat(g.replace(/[^0-9.]/g, '')) || 0;
+                                        return <option key={i} value={r}>{g}</option>;
+                                    })}
+                                </select>
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.25rem' }}>SKU (OPTIONAL)</label>
+                                <input type="text" value={inlineProductForm.sku} onChange={(e) => setInlineProductForm({ ...inlineProductForm, sku: e.target.value })} style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }} />
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1.25rem' }}>
+                            <button type="button" onClick={() => setIsInlineProductModalOpen(false)} style={{ padding: '0.55rem 1rem', borderRadius: '8px', border: '1px solid #CBD5E1', background: 'white', fontWeight: '700', cursor: 'pointer' }}>Cancel</button>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    if (!inlineProductForm.name?.trim()) {
+                                        alert('Please enter a product name.');
+                                        return;
+                                    }
+                                    try {
+                                        const created = await productsService.createProduct({
+                                            name: inlineProductForm.name.trim(),
+                                            product_name: inlineProductForm.name.trim(),
+                                            sku: inlineProductForm.sku || `SKU-${Date.now().toString().slice(-5)}`,
+                                            hsn_code: inlineProductForm.hsn_code || '',
+                                            selling_price: parseFloat(inlineProductForm.selling_price) || 0,
+                                            price: parseFloat(inlineProductForm.selling_price) || 0,
+                                            purchase_price: parseFloat(inlineProductForm.purchase_price) || 0,
+                                            gst_percentage: parseFloat(inlineProductForm.gst_percentage) || 0,
+                                            primary_unit: inlineProductForm.primary_unit || 'Pcs',
+                                            quantity: parseFloat(inlineProductForm.quantity) || 0
+                                        });
+                                        queryClient.invalidateQueries(['products']);
+                                        const newProd = created?.data || created;
+                                        const newItem = {
+                                            description: newProd?.name || inlineProductForm.name.trim(),
+                                            product_id: newProd?.id || null,
+                                            inventory_id: null,
+                                            quantity: 1,
+                                            free_quantity: 0,
+                                            price: parseFloat(inlineProductForm.selling_price) || 0,
+                                            tax_rate: parseFloat(inlineProductForm.gst_percentage) || 0,
+                                            unit: inlineProductForm.primary_unit || 'Pcs',
+                                            hsn_code: inlineProductForm.hsn_code || '',
+                                            discount_percent: 0,
+                                            discount_amount: 0,
+                                            available_stock: parseFloat(inlineProductForm.quantity) || 0,
+                                            total: parseFloat(inlineProductForm.selling_price) || 0
+                                        };
+                                        const nextItems = [...formData.items];
+                                        if (inlineProductTargetIdx !== null && nextItems[inlineProductTargetIdx]) {
+                                            nextItems[inlineProductTargetIdx] = { ...nextItems[inlineProductTargetIdx], ...newItem };
+                                        } else {
+                                            nextItems.push(newItem);
+                                        }
+                                        const totals = calculateTotals(nextItems.filter(it => it.description), formData.tax_type, formData);
+                                        setFormData({ ...formData, items: nextItems.filter(it => it.description), ...totals });
+                                        setIsInlineProductModalOpen(false);
+                                    } catch (err) {
+                                        alert(err?.response?.data?.message || err?.message || 'Failed to add product to inventory.');
+                                    }
+                                }}
+                                style={{ padding: '0.55rem 1.2rem', borderRadius: '8px', border: 'none', background: '#0F766E', color: 'white', fontWeight: '800', cursor: 'pointer' }}
+                            >
+                                Save & Add to Bill
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Invoice Settings Modal */}
             {isSettingsModalOpen && localDropdowns && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, backdropFilter: 'blur(8px)', overflowY: 'auto', padding: '1rem' }}>
@@ -5603,8 +6287,105 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                             <button onClick={() => setIsSettingsModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.4rem', borderRadius: '8px', cursor: 'pointer', display: 'flex' }}><X size={18} /></button>
                         </div>
 
-                        {/* Modal Body: Grid of configurable options */}
-                        <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.25rem' }}>
+                        {/* Modal Body: Toggles, Editable Headings, & Dropdown Options */}
+                        <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.25rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                            {localUiPrefs && (() => {
+                                const detectedAttrKeys = Array.from(new Set(
+                                    (catalogProducts || []).flatMap(p => {
+                                        let attrs = [];
+                                        if (Array.isArray(p.attributes)) attrs = p.attributes;
+                                        else if (typeof p.attributes === 'string' && p.attributes.trim()) {
+                                            try { attrs = JSON.parse(p.attributes); } catch {}
+                                        }
+                                        return (attrs || []).map(a => String(a?.key || '').trim()).filter(Boolean);
+                                    })
+                                ));
+                                const toggleItems = [
+                                    { key: 'showSalesperson', label: 'Salesperson Name' },
+                                    { key: 'showPlaceOfSupply', label: 'Place of Supply' },
+                                    { key: 'showOverallDiscount', label: 'Overall Discount' },
+                                    { key: 'showProductDiscount', label: 'Product Discount' },
+                                    { key: 'enableEwayBill', label: 'E-Way Bill Enable / Disable' },
+                                    { key: 'showOverallGst', label: 'Overall GST' },
+                                    { key: 'showProductGst', label: 'Product GST' },
+                                    { key: 'showAdditionalCharges', label: 'Additional Charges (Delivery, Packaging)' },
+                                    { key: 'showAddProductInline', label: 'Inline Add Product Button' },
+                                    { key: 'showExpiryMfg', label: 'Expiry & MFG Date (Medical Shop)' },
+                                    { key: 'showReturnValidity', label: 'Return Validity Date (Textile Shop)' },
+                                    { key: 'showOfferFreeQty', label: 'Offer: 1+1 / Buy 2 Get 1 Free Qty' },
+                                    { key: 'showTime', label: 'Invoice Time' },
+                                    { key: 'showSizeColour', label: 'Size & Colour (Textile Shop)' }
+                                ];
+                                return (
+                                    <>
+                                        <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '1rem' }}>
+                                            <h4 style={{ fontSize: '0.82rem', fontWeight: '850', color: '#0F172A', margin: '0 0 0.75rem 0', textTransform: 'uppercase' }}>Invoice Field &amp; Feature Toggles</h4>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.6rem' }}>
+                                                {toggleItems.map(t => (
+                                                    <label key={t.key} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'white', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', cursor: 'pointer', fontSize: '0.78rem', fontWeight: '700', color: '#334155' }}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={Boolean(localUiPrefs[t.key])}
+                                                            onChange={(e) => setLocalUiPrefs(prev => ({ ...prev, [t.key]: e.target.checked }))}
+                                                            style={{ accentColor: '#1B6B3A', width: '15px', height: '15px' }}
+                                                        />
+                                                        <span>{t.label}</span>
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '1rem' }}>
+                                            <h4 style={{ fontSize: '0.82rem', fontWeight: '850', color: '#0F172A', margin: '0 0 0.75rem 0', textTransform: 'uppercase' }}>Edit Invoice Items Headings</h4>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.6rem' }}>
+                                                {Object.entries(localUiPrefs.itemHeadings || {}).map(([hKey, hVal]) => (
+                                                    <div key={hKey}>
+                                                        <label style={{ display: 'block', fontSize: '0.66rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '2px' }}>{hKey}</label>
+                                                        <input
+                                                            type="text"
+                                                            value={hVal}
+                                                            onChange={(e) => setLocalUiPrefs(prev => ({
+                                                                ...prev,
+                                                                itemHeadings: { ...(prev.itemHeadings || {}), [hKey]: e.target.value }
+                                                            }))}
+                                                            style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.78rem', fontWeight: '700', boxSizing: 'border-box' }}
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            {detectedAttrKeys.length > 0 && (
+                                                <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px dashed #CBD5E1' }}>
+                                                    <div style={{ fontSize: '0.72rem', fontWeight: '800', color: '#4338CA', marginBottom: '0.45rem', textTransform: 'uppercase' }}>Product Custom Attributes (Synced from Products)</div>
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                                        {detectedAttrKeys.map(attrKey => {
+                                                            const activeAttrs = localUiPrefs.enabledProductAttributes || [];
+                                                            const isEnabled = activeAttrs.includes(attrKey);
+                                                            return (
+                                                                <label key={attrKey} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.35rem 0.65rem', borderRadius: '8px', border: '1px solid #C7D2FE', background: isEnabled ? '#EEF2FF' : 'white', fontSize: '0.75rem', fontWeight: '700', color: '#312E81', cursor: 'pointer' }}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={isEnabled}
+                                                                        onChange={(e) => setLocalUiPrefs(prev => {
+                                                                            const curr = prev.enabledProductAttributes || [];
+                                                                            return {
+                                                                                ...prev,
+                                                                                enabledProductAttributes: e.target.checked
+                                                                                    ? [...curr, attrKey]
+                                                                                    : curr.filter(k => k !== attrKey)
+                                                                            };
+                                                                        })}
+                                                                    />
+                                                                    {attrKey}
+                                                                </label>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </>
+                                );
+                            })()}
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1.25rem' }}>
                                 {[
                                     { key: 'invoiceTypes', title: 'Invoice Type' },
