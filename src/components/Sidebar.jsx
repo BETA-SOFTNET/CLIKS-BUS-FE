@@ -509,13 +509,13 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
             const text = String(n.title || n.message || n.text || '').toLowerCase();
             const combined = `${type} ${text}`;
 
-            if (n.related_task_id || n.relatedTaskId || combined.includes('audit') || combined.includes('fin-pro') || combined.includes('finpro') || combined.includes('workpaper') || combined.includes('icai') || combined.includes('ca task')) {
-                inc('/ca');
-            } else if (combined.includes('purchase order') || combined.includes('purchase bill') || combined.includes('po ') || combined.includes('po-') || combined.includes('goods received') || combined.includes('order confirm')) {
+            if (n.related_task_id || n.relatedTaskId || combined.includes('audit') || combined.includes('fin-pro') || combined.includes('finpro') || combined.includes('workpaper') || combined.includes('icai') || combined.includes('ca task') || combined.includes('ca_task') || combined.includes('compliance task')) {
+                inc('/finance/fintech');
+            } else if (combined.includes('purchase order') || combined.includes('purchase_order') || combined.includes('purchase bill') || combined.includes('purchase_bill') || combined.includes('purchase invoice') || combined.includes('po ') || combined.includes('po-') || combined.includes('po_') || combined.includes('goods received') || combined.includes('order confirm') || combined.includes('purchase_confirm')) {
                 inc('/purchases/purchases');
             } else if (combined.includes('b2b_connection_request') || combined.includes('supplier') || combined.includes('vendor')) {
                 inc('/purchases/suppliers');
-            } else if (combined.includes('sales order') || combined.includes('sale order') || combined.includes('sales invoice') || combined.includes('b2b_incoming') || combined.includes('invoice')) {
+            } else if (combined.includes('sales order') || combined.includes('sales_order') || combined.includes('sale order') || combined.includes('sale_order') || combined.includes('sales invoice') || combined.includes('b2b_incoming') || combined.includes('incoming order') || combined.includes('invoice')) {
                 inc('/sales/invoice');
             } else if (combined.includes('customer') || combined.includes('client') || combined.includes('loyalty')) {
                 inc('/sales/customers');
@@ -523,8 +523,14 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                 inc('/finance/expenses');
             } else if (combined.includes('stock') || combined.includes('inventory')) {
                 inc('/inventory/stock');
+            } else if (combined.includes('payroll') || combined.includes('salary')) {
+                inc('/hr/payroll');
+            } else if (combined.includes('staff') || combined.includes('leave') || combined.includes('attendance')) {
+                inc('/hr/staff');
             } else if (combined.includes('repayment') || combined.includes('payment request') || combined.includes('people') || combined.includes('reminder')) {
                 inc('/payments/people');
+            } else if (n.action_url && String(n.action_url).startsWith('/')) {
+                inc(String(n.action_url).split('?')[0]);
             }
         }
         return counts;
