@@ -4398,7 +4398,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         <span style={{ color: '#EF4444', maxWidth: '65%', overflowWrap: 'break-word', wordBreak: 'break-all', textAlign: 'right' }}>- {formatCurrency(formData.discount_amount)}</span>
                                     </div>
                                     {activeConfig.enableGst !== false && (() => {
-                                        const sellerState = (settings?.gstin || '').slice(0, 2);
+                                        const sellerState = (activeBusinessProfile?.gstin || activeConfig?.gstin || activeConfig?.orgProfile?.gstin || '').slice(0, 2);
                                         const buyerState = (formData.client_gstin || '').slice(0, 2);
                                         const isInterState = sellerState && buyerState && sellerState !== buyerState;
                                         const taxAmt = parseFloat(formData.tax_amount) || 0;
