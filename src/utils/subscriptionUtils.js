@@ -169,7 +169,7 @@ const ELITE_ALL_LIMITS = {
     websiteUsers: 5, // 5 Sub-IDs
     branches: 15, // Internal Showrooms / Godowns: 15 Branches
     externalBranches: 10, // External Franchise / Partner Branches: Up to 10 External
-    warehouses: 10, // Godown / Warehouse Mapping: 10 Godowns
+    warehouses: 1, // Single Warehouse per login (no extra warehouses in any plan)
     bankAccounts: 10,
     invoicesPerYear: 100000,
     billsExpensesPerYear: 50000,
@@ -335,7 +335,7 @@ export const PLAN_LIMITS = {
         websiteUsers: 3, // 3 Sub-IDs
         branches: 5,
         externalBranches: 2,
-        warehouses: 5,
+        warehouses: 1,
         bankAccounts: 5,
         invoicesPerYear: 50000,
         billsExpensesPerYear: 25000,

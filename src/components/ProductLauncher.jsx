@@ -8,6 +8,8 @@ import {
     Check,
     Sparkles
 } from 'lucide-react';
+import b2authLogo from '../assets/b2auth-favicon.png';
+import bitToolLogo from '../assets/BIT-TOOL-4.png';
 
 // Extensible products definition
 const ALL_PRODUCTS = [
@@ -29,14 +31,14 @@ const ALL_PRODUCTS = [
     {
         name: 'Bit-Tool',
         category: 'Public',
-        icon: '/bit_tool_logo.png',
+        icon: bitToolLogo,
         color: '#2563eb', // Blue
         url: 'https://bit-tool.com/'
     },
     {
         name: 'B2Auth',
         category: 'Public',
-        icon: '/b2auth_logo.png',
+        icon: b2authLogo,
         color: '#1e293b', // Slate
         url: 'https://www.b2auth.com/'
     },

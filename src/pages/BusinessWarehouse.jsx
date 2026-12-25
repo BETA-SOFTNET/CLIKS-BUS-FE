@@ -49,7 +49,7 @@ const BusinessWarehouse = () => {
     const { formatCurrency } = useCurrency();
     const { selectedPlan, user } = useAuth();
     const activePlan = selectedPlan || user?.tier || 'Free Plan';
-    const warehouseLimit = getPlanLimit(activePlan, 'warehouses');
+    const warehouseLimit = Math.min(1, getPlanLimit(activePlan, 'warehouses'));
     const isStarterPlan = (selectedPlan || user?.tier) === 'Starter Plan';
     const queryClient = useQueryClient();
     const [searchParams] = useSearchParams();
@@ -1080,11 +1080,19 @@ const BusinessWarehouse = () => {
 
     const handleSaveTransfer = (e) => {
         e.preventDefault();
+        if (!newTransfer.stock_id) {
+            alert('Please select a product to transfer.');
+            return;
+        }
+        if (String(newTransfer.source_warehouse_id) === String(newTransfer.destination_warehouse_id)) {
+            alert('Source and destination locations must be different.');
+            return;
+        }
         createTransferMutation.mutate({
-            from_warehouse_id: parseInt(newTransfer.source_warehouse_id),
-            to_warehouse_id: parseInt(newTransfer.destination_warehouse_id),
-            stock_id: parseInt(newTransfer.stock_id),
-            quantity: parseInt(newTransfer.transfer_quantity),
+            from_warehouse_id: newTransfer.source_warehouse_id,
+            to_warehouse_id: newTransfer.destination_warehouse_id,
+            stock_id: newTransfer.stock_id,
+            quantity: parseFloat(newTransfer.transfer_quantity) || 0,
             carrier_name: newTransfer.carrier_name,
             tracking_number: newTransfer.tracking_number,
             reference: newTransfer.tracking_number || `TRF-${Date.now().toString().slice(-6)}`
@@ -1743,12 +1751,12 @@ const BusinessWarehouse = () => {
                 </div>
             )}
 
-            {/* Inter-Warehouse Transfer Modal */}
+            {/* Stock Transfer Modal (Warehouse <-> Main Showroom) */}
             {isTransferModalOpen && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(6, 78, 59, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)', padding: '2rem' }}>
-                    <div style={{ background: 'white', width: '100%', maxWidth: '440px', borderRadius: '32px', padding: '2.5rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0' }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '460px', borderRadius: '32px', padding: '2.5rem', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                            <h3 style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B' }}>Inter-Warehouse Stock Transfer</h3>
+                            <h3 style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B' }}>Warehouse ⇄ Showroom Transfer</h3>
                             <button onClick={() => setIsTransferModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', padding: '0.6rem', borderRadius: '14px', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
 
@@ -1756,55 +1764,67 @@ const BusinessWarehouse = () => {
                             <div>
                                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Select Product</label>
                                 <select 
+                                    required
                                     value={newTransfer.stock_id} 
                                     onChange={(e) => {
                                         const selectedId = e.target.value;
-                                        const selStock = dbStocks.find(s => String(s.id) === String(selectedId));
-                                        let matchedWhId = newTransfer.source_warehouse_id;
-                                        if (selStock?.location) {
-                                            const foundWh = warehouses.find(w => 
-                                                selStock.location.toLowerCase().includes((w.warehouse_name || '').toLowerCase()) ||
-                                                (w.warehouse_code && selStock.location.toLowerCase().includes(w.warehouse_code.toLowerCase())) ||
-                                                String(w.id) === String(selStock.warehouse_id || selStock.warehouse)
-                                            );
-                                            if (foundWh) matchedWh = String(foundWh.id);
-                                        }
-                                        setNewTransfer({ ...newTransfer, stock_id: selectedId, source_warehouse_id: matchedWh });
+                                        const transferableItems = [...(dbProducts || []).filter(p => p.product_type !== 'service'), ...(dbStocks || [])];
+                                        const selItem = transferableItems.find(s => String(s.id) === String(selectedId));
+                                        const locStr = String(selItem?.warehouse_id || selItem?.warehouse || selItem?.location || '').toLowerCase();
+                                        const isMain = !locStr || ['main store', 'main showroom', 'main godown', 'main-store', 'general'].includes(locStr);
+                                        const mainWh = warehouses.find(w => w.is_main_store || w.code === 'MAIN-STORE');
+                                        const secWh = warehouses.find(w => !w.is_main_store && w.code !== 'MAIN-STORE');
+                                        const srcId = isMain ? String(mainWh?.id || 'main-store') : String(secWh?.id || newTransfer.source_warehouse_id);
+                                        const dstId = isMain ? String(secWh?.id || '') : String(mainWh?.id || 'main-store');
+                                        setNewTransfer({ ...newTransfer, stock_id: selectedId, source_warehouse_id: srcId, destination_warehouse_id: dstId });
                                     }} 
                                     style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '600' }}
                                 >
-                                    {dbStocks.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(s => (
-                                        <option key={s.id} value={s.id}>
-                                            {s.name} - {s.location || 'Godown'} (Avail: {s.quantity} pcs)
+                                    <option value="">-- Select Product --</option>
+                                    {(dbProducts || []).filter(p => p.product_type !== 'service' && (parseFloat(p.quantity) || 0) > 0).map(p => {
+                                        const locLabel = (!p.warehouse_id || ['main store', 'main showroom', 'main godown', 'main-store', 'general'].includes(String(p.warehouse_id).toLowerCase())) ? 'Main Showroom' : (p.warehouse_id || 'Warehouse');
+                                        return (
+                                            <option key={`bp-${p.id}`} value={p.id}>
+                                                {p.name} — {locLabel} (Avail: {p.quantity} {p.unit || 'pcs'})
+                                            </option>
+                                        );
+                                    })}
+                                    {(dbStocks || []).filter(s => (parseFloat(s.quantity) || 0) > 0).map(s => (
+                                        <option key={`st-${s.id}`} value={s.id}>
+                                            {s.name} — {s.location || 'Main Showroom'} (Avail: {s.quantity} pcs)
                                         </option>
                                     ))}
                                 </select>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>From Warehouse</label>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>From Location</label>
                                     <select value={newTransfer.source_warehouse_id} onChange={(e) => setNewTransfer({ ...newTransfer, source_warehouse_id: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '600' }}>
-                                        {warehouses.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(w => <option key={w.id} value={w.id}>{w.warehouse_name}</option>)}
+                                        {warehouses.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(w => (
+                                            <option key={w.id} value={w.id}>{w.is_main_store ? 'Main Showroom' : w.warehouse_name}</option>
+                                        ))}
                                     </select>
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>To Warehouse</label>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>To Location</label>
                                     <select value={newTransfer.destination_warehouse_id} onChange={(e) => setNewTransfer({ ...newTransfer, destination_warehouse_id: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '600' }}>
-                                        {warehouses.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(w => <option key={w.id} value={w.id}>{w.warehouse_name}</option>)}
+                                        {warehouses.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(w => (
+                                            <option key={w.id} value={w.id}>{w.is_main_store ? 'Main Showroom' : w.warehouse_name}</option>
+                                        ))}
                                     </select>
                                 </div>
                             </div>
                             <div>
                                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Quantity to Transfer</label>
-                                <input required type="number" value={newTransfer.transfer_quantity} onChange={(e) => setNewTransfer({ ...newTransfer, transfer_quantity: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600' }} />
+                                <input required type="number" min="1" step="any" value={newTransfer.transfer_quantity} onChange={(e) => setNewTransfer({ ...newTransfer, transfer_quantity: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600' }} />
                             </div>
                             <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Logistics Carrier & Tracking ID</label>
-                                <input required type="text" value={newTransfer.carrier_name} onChange={(e) => setNewTransfer({ ...newTransfer, carrier_name: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600' }} placeholder="e.g. Bluedart (BD-88902A)" />
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Logistics Carrier / Reference</label>
+                                <input required type="text" value={newTransfer.carrier_name} onChange={(e) => setNewTransfer({ ...newTransfer, carrier_name: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: '600' }} placeholder="e.g. Internal Van / Bluedart" />
                             </div>
 
-                            <button type="submit" style={{ width: '100%', padding: '1rem', borderRadius: '16px', background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '1.1rem', cursor: 'pointer', boxShadow: '0 10px 20px rgba(124, 58, 237, 0.25)' }}>
-                                Dispatched branch Transfer
+                            <button type="submit" style={{ width: '100%', padding: '1rem', borderRadius: '16px', background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '1.05rem', cursor: 'pointer', boxShadow: '0 10px 20px rgba(124, 58, 237, 0.25)' }}>
+                                Transfer Stock
                             </button>
                         </form>
                     </div>

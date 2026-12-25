@@ -571,6 +571,9 @@ const BusinessSplitCollect = () => {
     const [isPairModalOpen, setIsPairModalOpen] = useState(false);
     const [pairForm, setPairForm] = useState({ name: '', handler: '', members: [] });
 
+    // Active Split Lookup (must be declared before any hooks referencing activeSplit)
+    const activeSplit = splits.find(s => s.id === selectedSplitId);
+
     React.useEffect(() => {
         if (!activeSplit?.id) {
             setSplitPairs([]);
@@ -649,9 +652,6 @@ const BusinessSplitCollect = () => {
         };
         loadSplits();
     }, []);
-
-    // Active Split Lookup
-    const activeSplit = splits.find(s => s.id === selectedSplitId);
 
     // Current User Membership & Role Resolution in activeSplit
     const currentUserEmail = (user?.email || '').toLowerCase();

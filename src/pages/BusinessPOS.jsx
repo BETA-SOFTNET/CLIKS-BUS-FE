@@ -4243,8 +4243,8 @@ const BusinessPOS = () => {
 
                     {/* Top Filtering Row (Warehouse, Search, Categories) */}
                     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                        {/* Warehouse Filter Dropdown (Visible only when user has warehouses registered) */}
-                        {!isStarterPlan && dbWarehouses && dbWarehouses.length > 0 && (
+                        {/* Stock Location / Warehouse Filter Dropdown (Visible only when user has Warehouse enabled) */}
+                        {dbWarehouses && dbWarehouses.some(w => !w.is_main_store && w.code !== 'MAIN-STORE') && (
                             <div style={{ display: 'flex', alignItems: 'center', position: 'relative' }} ref={warehouseDropdownRef}>
                                 <button
                                     type="button"
