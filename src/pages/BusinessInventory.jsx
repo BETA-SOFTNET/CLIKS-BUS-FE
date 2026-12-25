@@ -2777,34 +2777,35 @@ const BusinessInventory = () => {
                                                 )}
                                             </select>
                                         </div>
-                                        {!isStarterPlan && (
-                                            <div>
-                                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Warehouse Storage Facility</label>
-                                                <select
-                                                    required={formData.product_type === 'product'}
-                                                    value={formData.warehouse}
-                                                    onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
-                                                    style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: formData.warehouse ? '#0F172A' : '#94A3B8' }}
-                                                >
-                                                    <option value="" disabled hidden>Select your warehouse</option>
-                                                    {dbWarehouses.length > 0 ? (
-                                                        dbWarehouses.map(w => {
-                                                            const wName = w.name || w.warehouse_name;
-                                                            return (
-                                                                <option key={w.id} value={wName} style={{ color: '#0F172A' }}>
-                                                                    {wName}
-                                                                </option>
-                                                            );
-                                                        })
-                                                    ) : (
-                                                        <option value="Main Store">Main Store</option>
+                                        {(() => {
+                                            const warehouseEntry = dbWarehouses.find(w => !w.is_main_store && w.code !== 'MAIN-STORE');
+                                            const hasWarehouseAccess = Boolean(warehouseEntry);
+                                            const whOptionVal = warehouseEntry?.name || warehouseEntry?.warehouse_name || 'Warehouse';
+                                            return (
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>
+                                                        Stock Location (Showroom / Warehouse)
+                                                    </label>
+                                                    <select
+                                                        required={formData.product_type === 'product'}
+                                                        disabled={!hasWarehouseAccess}
+                                                        value={hasWarehouseAccess ? (formData.warehouse || 'Main Store') : 'Main Store'}
+                                                        onChange={(e) => setFormData({ ...formData, warehouse: e.target.value })}
+                                                        style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: hasWarehouseAccess ? 'white' : '#F8FAFC', fontWeight: '700', color: '#0F172A', cursor: hasWarehouseAccess ? 'pointer' : 'not-allowed' }}
+                                                    >
+                                                        <option value="Main Store">Main Showroom</option>
+                                                        {hasWarehouseAccess && (
+                                                            <option value={whOptionVal}>Warehouse ({whOptionVal})</option>
+                                                        )}
+                                                    </select>
+                                                    {!hasWarehouseAccess && (
+                                                        <div style={{ fontSize: '0.68rem', color: '#64748B', marginTop: '0.25rem', fontWeight: '600' }}>
+                                                            Warehouse is not enabled. Stock will be added to Main Showroom.
+                                                        </div>
                                                     )}
-                                                    {formData.warehouse && !dbWarehouses.some(w => (w.name || w.warehouse_name) === formData.warehouse) && formData.warehouse !== 'Main Store' && (
-                                                        <option value={formData.warehouse}>{formData.warehouse}</option>
-                                                    )}
-                                                </select>
-                                            </div>
-                                        )}
+                                                </div>
+                                            );
+                                        })()}
                                         <div>
                                             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#1B6B3A', marginBottom: '0.5rem' }}>Batch Identifier</label>
                                             <input type="text" value={formData.batch_number} onChange={(e) => setFormData({ ...formData, batch_number: e.target.value })} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #DCF2E4', outline: 'none', background: 'white' }} placeholder="B-8902" />

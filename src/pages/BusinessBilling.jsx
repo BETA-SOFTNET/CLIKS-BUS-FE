@@ -1200,6 +1200,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const [inlineProductTargetIdx, setInlineProductTargetIdx] = useState(null);
     const [isExchangeMode, setIsExchangeMode] = useState(false);
     const [sameAsBillingAddr, setSameAsBillingAddr] = useState(true);
+    const [billingStockLocation, setBillingStockLocation] = useState('all');
 
     const updateSettingsMutation = useMutation({
         mutationFn: (newSettings) => settingsService.updateSettings(newSettings),
@@ -3166,6 +3167,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             sendToCustomerHistory: true,
             status: calculatedStatus,
             due_amount: due,
+            warehouse_id: billingStockLocation !== 'all' ? billingStockLocation : undefined,
             items: JSON.stringify(formData.items)
         };
 
@@ -3333,6 +3335,28 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                     </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {(() => {
+                        const secWh = (Array.isArray(dbWarehousesList) ? dbWarehousesList : []).find(w => !w.is_main_store && w.code !== 'MAIN-STORE' && w.code !== 'MAIN-01' && w.code !== 'NORTH-02');
+                        if (!secWh) return null;
+                        const whVal = secWh.name || secWh.warehouse_name || 'Warehouse';
+                        return (
+                            <select
+                                value={billingStockLocation}
+                                onChange={(e) => setBillingStockLocation(e.target.value)}
+                                title="Bill directly from Main Showroom or Warehouse stock"
+                                style={{
+                                    padding: '0.42rem 0.7rem', borderRadius: '8px',
+                                    background: billingStockLocation === 'all' ? '#F8FAFC' : '#ECFDF5',
+                                    color: billingStockLocation === 'all' ? '#334155' : '#047857',
+                                    border: '1px solid #CBD5E1', fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
+                                }}
+                            >
+                                <option value="all">Stock: All Locations</option>
+                                <option value="Main Store">Bill From: Main Showroom</option>
+                                <option value={whVal}>Bill From: Warehouse ({whVal})</option>
+                            </select>
+                        );
+                    })()}
                     <button
                         type="button"
                         onClick={() => {
@@ -3851,14 +3875,24 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                                             return safeProds
                                                                                 .filter(p => applyTableFilters(p, typeof colFilters !== "undefined" ? colFilters : {}))
                                                                                 .filter(prod => {
+                                                                                    if (billingStockLocation !== 'all') {
+                                                                                        const pLoc = String(prod.warehouse_id || prod.warehouse || '').trim().toLowerCase();
+                                                                                        const isMain = !pLoc || ['main store', 'main showroom', 'main godown', 'main-store', 'general'].includes(pLoc);
+                                                                                        if (billingStockLocation === 'Main Store' && !isMain) return false;
+                                                                                        if (billingStockLocation !== 'Main Store' && isMain) return false;
+                                                                                    }
                                                                                     const stockQty = parseFloat(prod.quantity != null ? prod.quantity : (prod.stock != null ? prod.stock : 0)) || 0;
                                                                                     return stockQty > 0 || (item.description && (item.description === prod.name || item.description === prod.product_name));
                                                                                 })
-                                                                                .map(prod => (
-                                                                                    <option key={`prod-${prod.id}`} value={prod.name || prod.product_name}>
-                                                                                        📦 {prod.sku || 'N/A'} - Stock: {prod.quantity || 0}
-                                                                                    </option>
-                                                                                ));
+                                                                                .map(prod => {
+                                                                                    const pLoc = String(prod.warehouse_id || prod.warehouse || '').trim();
+                                                                                    const locTag = (!pLoc || ['main store', 'main showroom', 'main godown', 'main-store', 'general'].includes(pLoc.toLowerCase())) ? 'Main Showroom' : pLoc;
+                                                                                    return (
+                                                                                        <option key={`prod-${prod.id}`} value={prod.name || prod.product_name}>
+                                                                                            📦 [{locTag}] {prod.sku || 'N/A'} - Stock: {prod.quantity || 0}
+                                                                                        </option>
+                                                                                    );
+                                                                                });
                                                                         })()}
                                                                         {(() => {
                                                                             const safeInv = Array.isArray(inventoryItems) ? inventoryItems : [];
@@ -4398,7 +4432,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         <span style={{ color: '#EF4444', maxWidth: '65%', overflowWrap: 'break-word', wordBreak: 'break-all', textAlign: 'right' }}>- {formatCurrency(formData.discount_amount)}</span>
                                     </div>
                                     {activeConfig.enableGst !== false && (() => {
-                                        const sellerState = (settings?.gstin || '').slice(0, 2);
+                                        const sellerState = (activeBusinessProfile?.gstin || activeConfig?.gstin || activeConfig?.orgProfile?.gstin || '').slice(0, 2);
                                         const buyerState = (formData.client_gstin || '').slice(0, 2);
                                         const isInterState = sellerState && buyerState && sellerState !== buyerState;
                                         const taxAmt = parseFloat(formData.tax_amount) || 0;
