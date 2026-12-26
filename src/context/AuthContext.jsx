@@ -809,7 +809,11 @@ export const AuthProvider = ({ children }) => {
         const duration = baseDuration > 0 ? baseDuration + remainingTrialDays : baseDuration;
 
         const now = new Date();
-        const expiryDate = new Date(now.getTime() + duration * 24 * 60 * 60 * 1000).toISOString();
+        const startDate = options?.preserveStartDate || (options?.preserveExpiryDate && (currentSub?.startDate || currentSub?.started_at)) || now.toISOString();
+        const expiryDate = options?.preserveExpiryDate || new Date(now.getTime() + duration * 24 * 60 * 60 * 1000).toISOString();
+        const effectiveDuration = options?.preserveExpiryDate
+            ? Math.max(1, options?.remainingDays || calculateDaysRemaining(expiryDate) || duration)
+            : duration;
 
         const existingSubs = user?.active_subscriptions || {
             business: { active: true, plan: user?.tier || 'Starter Plan' },
@@ -823,10 +827,11 @@ export const AuthProvider = ({ children }) => {
             [cat]: {
                 active: true,
                 plan: newPlanName,
-                startDate: now.toISOString(),
+                startDate: startDate,
                 expiryDate: expiryDate,
                 valid_until: expiryDate,
                 updated_at: now.toISOString(),
+                ...(options?.planBasePrice !== undefined ? { planBasePrice: options.planBasePrice } : {}),
                 ...(Array.isArray(options?.addons) && options.addons.length > 0 ? { addons: options.addons } : {}),
                 ...(options?.totalPaid !== undefined ? { totalPaid: options.totalPaid, gstAmount: options.gstAmount } : {})
             }
@@ -842,7 +847,7 @@ export const AuthProvider = ({ children }) => {
 
         if (cat === 'business') {
             updatePayload.tier = newPlanName;
-            updatePayload.subscription_days_remaining = duration;
+            updatePayload.subscription_days_remaining = effectiveDuration;
         }
 
         try {
@@ -852,9 +857,9 @@ export const AuthProvider = ({ children }) => {
                 ...prev, 
                 ...updatedUser,
                 active_subscriptions: updatedSubs,
-                ...(cat === 'business' ? { tier: newPlanName, subscription_days_remaining: duration } : {})
+                ...(cat === 'business' ? { tier: newPlanName, subscription_days_remaining: effectiveDuration } : {})
             }));
-            if (cat === 'business') setPlanDaysRemaining(duration);
+            if (cat === 'business') setPlanDaysRemaining(effectiveDuration);
             return updatedUser;
         } catch (err) {
             console.error("Failed to update active subscription in database:", err);

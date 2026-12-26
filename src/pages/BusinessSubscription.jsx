@@ -83,6 +83,7 @@ const BusinessSubscription = () => {
     // Subscription & Add-ons Cart State
     const [cartPlan, setCartPlan] = useState(null);
     const [isCartModalOpen, setIsCartModalOpen] = useState(false);
+    const [prorationPreview, setProrationPreview] = useState(null);
     const [addonCart, setAddonCart] = useState({});
     const [cloudStorageTier, setCloudStorageTier] = useState('10gb');
 
@@ -251,14 +252,31 @@ const BusinessSubscription = () => {
             }
         }
         
+        setProrationPreview(null);
         setCartPlan(tier);
         setIsCartModalOpen(true);
+
+        // Fetch day-exact proration preview from backend
+        const targetCategory = isFinProTier ? 'fin_pro' : (activeCategory === 'investor' ? 'investor' : (activeCategory === 'poster' ? 'poster' : 'business'));
+        const newPlanPrice = getPlanBasePrice(tier);
+        apiClient.post('/profile/subscription/preview-switch', {
+            category: targetCategory,
+            newPlanName: tier.name,
+            newPlanPrice,
+            billingCycle: 'yearly'
+        }).then(res => {
+            const data = res?.data?.data || res?.data || res;
+            if (data && data.newPlanName) {
+                setProrationPreview(data);
+            }
+        }).catch(() => {});
     };
 
     const executeGatewayPayment = async () => {
         if (!cartPlan) return;
         const planBase = getPlanBasePrice(cartPlan);
-        const subtotalExclGst = planBase + addonsSubtotal;
+        const effectivePlanCharge = prorationPreview?.isProratedUpgrade ? Number(prorationPreview.payableExclGst) : planBase;
+        const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
         const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
         const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
 
@@ -307,11 +325,18 @@ const BusinessSubscription = () => {
                 await changePlan(cartPlan.name, null, {
                     addons: selectedAddonsPayload,
                     totalPaid: totalWithGst,
-                    gstAmount
+                    gstAmount,
+                    planBasePrice: planBase,
+                    ...(prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry ? {
+                        preserveExpiryDate: prorationPreview.newExpiryDate,
+                        preserveStartDate: prorationPreview.startDate,
+                        remainingDays: prorationPreview.remainingDays
+                    } : {})
                 });
                 setIsCartModalOpen(false);
                 setAddonCart({});
                 setCartPlan(null);
+                setProrationPreview(null);
             }
 
         } catch (err) {
@@ -326,11 +351,18 @@ const BusinessSubscription = () => {
                 await changePlan(cartPlan.name, null, {
                     addons: selectedAddonsPayload,
                     totalPaid: totalWithGst,
-                    gstAmount
+                    gstAmount,
+                    planBasePrice: planBase,
+                    ...(prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry ? {
+                        preserveExpiryDate: prorationPreview.newExpiryDate,
+                        preserveStartDate: prorationPreview.startDate,
+                        remainingDays: prorationPreview.remainingDays
+                    } : {})
                 });
                 setIsCartModalOpen(false);
                 setAddonCart({});
                 setCartPlan(null);
+                setProrationPreview(null);
                 alert(`Successfully simulated upgrade to ${cartPlan.name}!`);
             }
         } finally {
@@ -2776,7 +2808,8 @@ const BusinessSubscription = () => {
             {isCartModalOpen && cartPlan && (() => {
                 const planBase = getPlanBasePrice(cartPlan);
                 const planRank = getTierRank(cartPlan.name);
-                const subtotalExclGst = planBase + addonsSubtotal;
+                const effectivePlanCharge = prorationPreview?.isProratedUpgrade ? Number(prorationPreview.payableExclGst) : planBase;
+                const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
                 const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
                 const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
 
@@ -2949,10 +2982,30 @@ const BusinessSubscription = () => {
                                     gap: '6px',
                                     fontSize: '0.84rem'
                                 }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
-                                        <span>Plan Price ({cartPlan.name})</span>
-                                        <span>{formatCurrency(planBase)}</span>
-                                    </div>
+                                    {prorationPreview?.isProratedUpgrade ? (
+                                        <>
+                                            <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#0F766E', background: '#CCFBF1', padding: '4px 8px', borderRadius: '6px', marginBottom: '4px' }}>
+                                                Day-Exact Proration ({prorationPreview.remainingDays} / {prorationPreview.totalCycleDays} days remaining • Keeps expiry {new Date(prorationPreview.newExpiryDate).toLocaleDateString()})
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                                <span>{cartPlan.name} ({prorationPreview.remainingDays} days)</span>
+                                                <span>{formatCurrency(prorationPreview.newPlanRemainingAmount)}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: '700' }}>
+                                                <span>Less: Unused {prorationPreview.oldPlanName} ({prorationPreview.remainingDays} days)</span>
+                                                <span>-{formatCurrency(prorationPreview.oldPlanRemainingCredit)}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0F172A', fontWeight: '700' }}>
+                                                <span>Prorated Plan Difference</span>
+                                                <span>{formatCurrency(effectivePlanCharge)}</span>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                            <span>Plan Price ({cartPlan.name})</span>
+                                            <span>{formatCurrency(planBase)}</span>
+                                        </div>
+                                    )}
                                     {addonsSubtotal > 0 && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
                                             <span>Selected Add-ons ({selectedAddonCount})</span>
