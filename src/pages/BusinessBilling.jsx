@@ -3629,7 +3629,29 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Mail</label>
-                                    <input required={activeConfig.billingType !== 'lite'} type="email" value={formData.client_email} onChange={(e) => setFormData({...formData, client_email: e.target.value})} placeholder="client@mail.com" style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', boxSizing: 'border-box' }} />
+                                    {(() => {
+                                        const mailErr = formData.client_email ? validateEmail(formData.client_email, false) : null;
+                                        return (
+                                            <>
+                                                <input
+                                                    required={activeConfig.billingType !== 'lite'}
+                                                    type="email"
+                                                    value={formData.client_email}
+                                                    onChange={(e) => setFormData({...formData, client_email: e.target.value})}
+                                                    placeholder="client@mail.com"
+                                                    style={{
+                                                        width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px',
+                                                        border: mailErr ? '1.5px solid #EF4444' : '1px solid #CBD5E1',
+                                                        background: mailErr ? '#FEF2F2' : 'white',
+                                                        fontSize: '0.85rem', boxSizing: 'border-box'
+                                                    }}
+                                                />
+                                                {mailErr && (
+                                                    <div style={{ fontSize: '0.68rem', color: '#DC2626', fontWeight: '700', marginTop: '0.2rem' }}>{mailErr}</div>
+                                                )}
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '0.35rem', textTransform: 'uppercase' }}>Mobile Num</label>

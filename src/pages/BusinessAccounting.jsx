@@ -2887,16 +2887,32 @@ const BusinessAccounting = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Reminder Channel</label>
-                                            <select 
-                                                value={reminderForm.channel}
-                                                onChange={(e) => setReminderForm(prev => ({ ...prev, channel: e.target.value }))}
-                                                style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', background: 'white' }}
-                                            >
-                                                <option value="WhatsApp">WhatsApp Message</option>
-                                                <option value="Email">Email Notification</option>
-                                                <option value="SMS">Direct SMS Text</option>
-                                            </select>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>Reminder Channel</label>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                                                {[
+                                                    { value: 'WhatsApp', label: 'WhatsApp' },
+                                                    { value: 'Email', label: 'Email' },
+                                                    { value: 'SMS', label: 'SMS' }
+                                                ].map(ch => (
+                                                    <button
+                                                        key={ch.value}
+                                                        type="button"
+                                                        onClick={() => setReminderForm(prev => ({ ...prev, channel: ch.value }))}
+                                                        style={{
+                                                            padding: '0.5rem 0.6rem',
+                                                            borderRadius: '8px',
+                                                            border: reminderForm.channel === ch.value ? '1.5px solid #0284C7' : '1px solid #CBD5E1',
+                                                            background: reminderForm.channel === ch.value ? '#E0F2FE' : 'white',
+                                                            color: reminderForm.channel === ch.value ? '#0369A1' : '#475569',
+                                                            fontWeight: '800',
+                                                            fontSize: '0.8rem',
+                                                            cursor: 'pointer'
+                                                        }}
+                                                    >
+                                                        {ch.label}
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
                                         <div>
                                             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Template</label>
@@ -2962,7 +2978,7 @@ const BusinessAccounting = () => {
                                                         });
                                                         
                                                         if (!res.ok) throw new Error('Failed to send email');
-                                                        alert('Email sent successfully!');
+                                                        alert('Reminder dispatched successfully via Email!');
                                                     } catch (e) {
                                                         console.error(e);
                                                         alert('Failed to send email. Please try again.');

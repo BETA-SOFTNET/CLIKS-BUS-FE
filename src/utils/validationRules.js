@@ -35,9 +35,9 @@ export const validateEmail = (email, isRequired = true) => {
         if (isRequired) return 'Email address is required.';
         return null;
     }
-    const basicEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const basicEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if (!basicEmailRegex.test(clean)) {
-        return 'Please enter a valid email address.';
+        return 'Please enter a valid email address (e.g., name@domain.com).';
     }
     return null;
 };
