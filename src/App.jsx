@@ -446,6 +446,11 @@ function AppContent() {
             <BusinessSubscription />
           </Suspense>
         } />
+        <Route path="/subscription/checkout" element={
+          <Suspense fallback={<PageLoader />}>
+            <BusinessSubscription defaultCheckout={true} />
+          </Suspense>
+        } />
         
         {/* Referral Onboarding & Registration */}
         <Route path="/join" element={<Join />} />
