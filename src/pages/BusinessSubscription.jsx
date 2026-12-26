@@ -1671,7 +1671,7 @@ const BusinessSubscription = () => {
 
             {/* Pricing Tiers Selection Grid */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Upgrade Workspace Tier</h3>
+                <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Choose the Right Plan for Your Business</h3>
                 <span style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1718,7 +1718,9 @@ const BusinessSubscription = () => {
                             currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
 
                         const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
-                        const TierIcon = tier.icon;
+                        const currentRank = getTierRank(activeModulePlan);
+                        const cardRank = getTierRank(tier.name);
+                        const isDowngradeBlocked = !isActive && currentRank > 0 && cardRank > 0 && cardRank < currentRank;
 
                         const tierThemes = {
                             'Micro Plan': {
@@ -1822,31 +1824,36 @@ const BusinessSubscription = () => {
                             saveColor: tier.color || '#15803D'
                         };
 
-                        const cardBorder = isActive
-                            ? '1.5px solid #166534'
-                            : (theme.isRecommended || theme.isElite)
-                                ? `1.5px solid ${theme.border}`
-                                : `1px solid ${theme.border}`;
+                        const cardBorder = isDowngradeBlocked
+                            ? '1px solid #CBD5E1'
+                            : isActive
+                                ? '1.5px solid #166534'
+                                : (theme.isRecommended || theme.isElite)
+                                    ? `1.5px solid ${theme.border}`
+                                    : `1px solid ${theme.border}`;
 
                         return (
                             <div
                                 key={idx}
                                 className={`plan-card ${isActive ? 'is-active' : ''}`}
                                 onClick={() => {
+                                    if (isDowngradeBlocked) return;
                                     if (currentCategoryKey !== 'ca') setSelectedTier(tier.name);
                                 }}
                                 style={{
-                                    background: '#FFFFFF',
+                                    background: isDowngradeBlocked ? '#F1F5F9' : '#FFFFFF',
                                     borderRadius: '18px',
                                     border: cardBorder,
                                     padding: '1.25rem 1.25rem 1.5rem',
                                     position: 'relative',
-                                    cursor: 'pointer',
+                                    cursor: isDowngradeBlocked ? 'not-allowed' : 'pointer',
+                                    filter: isDowngradeBlocked ? 'grayscale(100%)' : 'none',
+                                    opacity: isDowngradeBlocked ? 0.72 : 1,
                                     display: 'flex',
                                     flexDirection: 'column',
                                     boxShadow: isActive
                                         ? '0 10px 24px -6px rgba(22, 101, 52, 0.14)'
-                                        : theme.isRecommended
+                                        : (!isDowngradeBlocked && theme.isRecommended)
                                             ? '0 10px 24px -6px rgba(37, 99, 235, 0.12)'
                                             : '0 2px 8px rgba(15, 23, 42, 0.04)'
                                 }}
@@ -1887,36 +1894,6 @@ const BusinessSubscription = () => {
                                             {theme.isRecommended && <Sparkles size={11} />}
                                             {theme.isElite && <Crown size={11} />}
                                             {theme.topPill}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Row 2: Icon & Save Badge */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
-                                    <div style={{
-                                        width: '40px',
-                                        height: '40px',
-                                        borderRadius: '11px',
-                                        background: theme.iconBg,
-                                        border: `1px solid ${theme.iconBorder}`,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        color: theme.iconColor
-                                    }}>
-                                        <TierIcon size={19} />
-                                    </div>
-                                    {savings > 0 && (
-                                        <span style={{
-                                            fontSize: '0.74rem',
-                                            fontWeight: '750',
-                                            color: theme.saveColor,
-                                            background: '#FFFFFF',
-                                            border: '1px solid #CBD5E1',
-                                            padding: '0.25rem 0.65rem',
-                                            borderRadius: '8px'
-                                        }}>
-                                            Save {formatCurrency(savings)}
                                         </span>
                                     )}
                                 </div>
@@ -2092,6 +2069,33 @@ const BusinessSubscription = () => {
                                     >
                                         Upgrade Plan
                                         <ArrowRight size={15} />
+                                    </button>
+                                ) : isDowngradeBlocked ? (
+                                    <button
+                                        type="button"
+                                        disabled
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.72rem 1rem',
+                                            borderRadius: '10px',
+                                            border: '1px solid #CBD5E1',
+                                            background: '#CBD5E1',
+                                            color: '#475569',
+                                            fontWeight: '750',
+                                            fontSize: '0.84rem',
+                                            cursor: 'not-allowed',
+                                            marginBottom: '1.25rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '6px'
+                                        }}
+                                    >
+                                        Included in Current Plan
                                     </button>
                                 ) : (
                                     <button
