@@ -3480,9 +3480,11 @@ const BusinessAccounting = () => {
                                                                 )}
                                                             </div>
                                                         ))}
-                                                    {recommendedCustomers.filter(c => !entryForm.customer_name || c.name.toLowerCase().includes(entryForm.customer_name.toLowerCase())).length === 0 && (
-                                                        <div style={{ padding: '0.75rem', fontSize: '0.78rem', color: '#64748B', textAlign: 'center' }}>
-                                                            Use custom customer "{entryForm.customer_name || 'Walk-in'}"
+                                                    {recommendedCustomers.filter(c => !entryForm.customer_name || c.name.toLowerCase().includes(entryForm.customer_name.toLowerCase()) || (c.phone && c.phone.includes(entryForm.customer_name))).length === 0 && (
+                                                        <div style={{ padding: '0.75rem', fontSize: '0.78rem', color: '#DC2626', fontWeight: '700', textAlign: 'center', background: '#FEF2F2' }}>
+                                                            {entryForm.customer_name?.trim()
+                                                                ? `Customer "${entryForm.customer_name.trim()}" is not available in registered customers.`
+                                                                : 'No registered customers found.'}
                                                         </div>
                                                     )}
                                                 </div>

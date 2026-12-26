@@ -254,8 +254,15 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const handleDownloadSales = async () => {
         try {
             setIsSalesExporting(true);
-            const exported = await billingService.exportBilling();
-            const rows = Array.isArray(exported) ? exported : (Array.isArray(exported?.data) ? exported.data : []);
+            const exported = await billingService.exportBilling().catch(() => null);
+            let rows = Array.isArray(exported)
+                ? exported
+                : (Array.isArray(exported?.data)
+                    ? exported.data
+                    : (Array.isArray(exported?.invoices) ? exported.invoices : []));
+            if (rows.length === 0 && Array.isArray(safeInvoices) && safeInvoices.length > 0) {
+                rows = safeInvoices;
+            }
             if (rows.length === 0) {
                 alert('No sales invoices found in your database to download.');
                 return;
