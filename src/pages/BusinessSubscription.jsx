@@ -42,7 +42,6 @@ import {
     BarChart3,
     Wallet,
     HelpCircle,
-    Lock,
     ExternalLink,
     PercentCircle,
     TrendingUp,
@@ -51,9 +50,12 @@ import {
     ShoppingCart,
     Plus,
     Minus,
-    X
+    X,
+    MapPin,
+    Phone,
+    Building2
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { load } from '@cashfreepayments/cashfree-js';
 import { apiClient } from '../api/client';
 import '../App.css';
@@ -67,8 +69,10 @@ import {
     ZOHO_CLIKS_COMPARISON 
 } from '../data/subscriptionMatrixData';
 
-const BusinessSubscription = () => {
+const BusinessSubscription = ({ defaultCheckout = false }) => {
     const navigate = useNavigate();
+    const location = useLocation();
+    const isCheckoutPage = defaultCheckout || location.pathname === '/subscription/checkout';
     const { currency, formatCurrency } = useCurrency();
     const { user, selectedPlan: selectedTier, changePlan, startTrial, planDaysRemaining } = useAuth();
     const [activeCategory, setActiveCategory] = useState('business');
@@ -80,11 +84,46 @@ const BusinessSubscription = () => {
     const [firmMembersCount, setFirmMembersCount] = useState(3);
     const [showIcaiGuardModal, setShowIcaiGuardModal] = useState(false);
 
-    // Subscription & Add-ons Cart State
-    const [cartPlan, setCartPlan] = useState(null);
-    const [isCartModalOpen, setIsCartModalOpen] = useState(false);
+    // Subscription & Add-ons Checkout State
+    const [cartPlan, setCartPlan] = useState(() => {
+        try {
+            const saved = sessionStorage.getItem('cliks_checkout_plan');
+            return saved ? JSON.parse(saved) : null;
+        } catch {
+            return null;
+        }
+    });
+    const [prorationPreview, setProrationPreview] = useState(null);
+    const [alignToFinancialYear, setAlignToFinancialYear] = useState(false);
     const [addonCart, setAddonCart] = useState({});
     const [cloudStorageTier, setCloudStorageTier] = useState('10gb');
+    const [billingDetails, setBillingDetails] = useState({
+        fullName: '',
+        phone: '',
+        address: '',
+        city: '',
+        state: '',
+        pincode: ''
+    });
+    const [checkoutErrors, setCheckoutErrors] = useState({});
+
+    useEffect(() => {
+        if (!user) return;
+        setBillingDetails(prev => ({
+            fullName: prev.fullName || user.name || user.businessName || user.username || '',
+            phone: prev.phone || user.phone || user.mobile || '',
+            address: prev.address || user.address || '',
+            city: prev.city || user.city || '',
+            state: prev.state || user.state || '',
+            pincode: prev.pincode || user.pincode || ''
+        }));
+    }, [user]);
+
+    useEffect(() => {
+        if (isCheckoutPage && !cartPlan) {
+            navigate('/subscription', { replace: true });
+        }
+    }, [isCheckoutPage, cartPlan, navigate]);
 
     const getTierRank = (planName) => {
         const n = String(planName || '').toLowerCase();
@@ -134,6 +173,49 @@ const BusinessSubscription = () => {
             return 1499 + Math.max(0, firmMembersCount - 3) * 299;
         }
         return Number(tier.priceAnnually || tier.price || 0);
+    };
+
+    const computeFinancialYearCycleClient = (annualPriceExclGst) => {
+        const price = Number(annualPriceExclGst) || 0;
+        const d = new Date();
+        const MS_PER_DAY = 24 * 60 * 60 * 1000;
+        const todayUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        const y = d.getUTCFullYear();
+        const m = d.getUTCMonth();
+        const day = d.getUTCDate();
+
+        let nextApr1Utc;
+        let prevApr1Utc;
+        if (m === 3 && day === 1) {
+            nextApr1Utc = todayUtc;
+            prevApr1Utc = Date.UTC(y - 1, 3, 1);
+        } else if (m < 3) {
+            nextApr1Utc = Date.UTC(y, 3, 1);
+            prevApr1Utc = Date.UTC(y - 1, 3, 1);
+        } else {
+            nextApr1Utc = Date.UTC(y + 1, 3, 1);
+            prevApr1Utc = Date.UTC(y, 3, 1);
+        }
+
+        const nextApr1Date = new Date(nextApr1Utc);
+        const finalExpiryUtc = Date.UTC(nextApr1Date.getUTCFullYear() + 1, 3, 1);
+        const stubDays = Math.max(0, Math.round((nextApr1Utc - todayUtc) / MS_PER_DAY));
+        const daysInStubYear = Math.max(365, Math.round((nextApr1Utc - prevApr1Utc) / MS_PER_DAY));
+        const fullYearDays = Math.max(365, Math.round((finalExpiryUtc - nextApr1Utc) / MS_PER_DAY));
+        const stubAmount = stubDays > 0 ? Math.round(price * (stubDays / daysInStubYear) * 100) / 100 : 0;
+        const fullYearAmount = Math.round(price * 100) / 100;
+        const payableExclGst = Math.round((stubAmount + fullYearAmount) * 100) / 100;
+
+        return {
+            isFyAligned: true,
+            stubDays,
+            totalCycleDays: stubDays + fullYearDays,
+            stubAmount,
+            fullYearAmount,
+            payableExclGst,
+            newExpiryDate: new Date(finalExpiryUtc).toISOString(),
+            startDate: new Date(todayUtc).toISOString()
+        };
     };
 
     useEffect(() => {
@@ -251,31 +333,106 @@ const BusinessSubscription = () => {
             }
         }
         
+        setProrationPreview(null);
+        setAlignToFinancialYear(false);
+        setCheckoutErrors({});
         setCartPlan(tier);
-        setIsCartModalOpen(true);
+        try {
+            sessionStorage.setItem('cliks_checkout_plan', JSON.stringify(tier));
+        } catch {}
+
+        // Fetch day-exact proration preview from backend (normal cycle by default)
+        const targetCategory = isFinProTier ? 'fin_pro' : (activeCategory === 'investor' ? 'investor' : (activeCategory === 'poster' ? 'poster' : 'business'));
+        const newPlanPrice = getPlanBasePrice(tier);
+        apiClient.post('/profile/subscription/preview-switch', {
+            category: targetCategory,
+            newPlanName: tier.name,
+            newPlanPrice,
+            billingCycle: 'yearly'
+        }).then(res => {
+            const data = res?.data?.data || res?.data || res;
+            if (data && data.newPlanName) {
+                setProrationPreview(data);
+            }
+        }).catch(() => {});
+
+        navigate('/subscription/checkout');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleToggleFyCycle = async (checked) => {
+        setAlignToFinancialYear(checked);
+        if (!cartPlan) return;
+        const isFinProTier = (cartPlan.name && cartPlan.name.startsWith('Fin-Pro')) || activeCategory === 'ca';
+        const targetCategory = isFinProTier ? 'fin_pro' : (activeCategory === 'investor' ? 'investor' : (activeCategory === 'poster' ? 'poster' : 'business'));
+        try {
+            const res = await apiClient.post('/profile/subscription/preview-switch', {
+                category: targetCategory,
+                newPlanName: cartPlan.name,
+                newPlanPrice: getPlanBasePrice(cartPlan),
+                billingCycle: checked ? 'fy_annual' : 'yearly'
+            });
+            const data = res?.data?.data || res?.data || res;
+            if (data && data.newPlanName) {
+                setProrationPreview(data);
+            }
+        } catch (_) {}
+    };
+
+    const validateBillingDetails = () => {
+        const errors = {};
+        const cleanPhone = String(billingDetails.phone || '').replace(/\D/g, '');
+        if (!cleanPhone || cleanPhone.length < 10) {
+            errors.phone = 'Please enter a valid 10-digit phone number.';
+        }
+        if (!String(billingDetails.address || '').trim()) {
+            errors.address = 'Please enter your billing street address.';
+        }
+        if (!String(billingDetails.city || '').trim()) {
+            errors.city = 'City is required.';
+        }
+        if (!String(billingDetails.state || '').trim()) {
+            errors.state = 'State is required.';
+        }
+        if (!String(billingDetails.pincode || '').trim() || !/^\d{6}$/.test(String(billingDetails.pincode || '').trim())) {
+            errors.pincode = 'Enter a valid 6-digit pincode.';
+        }
+        setCheckoutErrors(errors);
+        return Object.keys(errors).length === 0;
     };
 
     const executeGatewayPayment = async () => {
         if (!cartPlan) return;
+        if (!validateBillingDetails()) {
+            return;
+        }
         const planBase = getPlanBasePrice(cartPlan);
-        const subtotalExclGst = planBase + addonsSubtotal;
+        const fyFallback = alignToFinancialYear ? computeFinancialYearCycleClient(planBase) : null;
+        const effectiveFyData = alignToFinancialYear
+            ? (prorationPreview?.isFyAligned ? prorationPreview : fyFallback)
+            : null;
+        const isFyActive = Boolean(alignToFinancialYear && effectiveFyData?.isFyAligned);
+        const effectivePlanCharge = prorationPreview?.isProratedUpgrade
+            ? Number(prorationPreview.payableExclGst)
+            : (isFyActive ? Number(effectiveFyData.payableExclGst) : planBase);
+        const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
         const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
         const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
+
+        const selectedAddonsPayload = CLIKS_OPTIONAL_ADDONS
+            .filter(a => (addonCart[a.id] || 0) > 0)
+            .map(a => ({
+                id: a.id,
+                name: a.name,
+                quantity: addonCart[a.id],
+                unitPrice: getAddonUnitPrice(a),
+                ...(a.id === 'cloud_storage' ? { storageTier: cloudStorageTier } : {})
+            }));
 
         try {
             setIsProcessing(true);
             const generatedOrderId = `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`;
             let paymentSessionId = null;
-
-            const selectedAddonsPayload = CLIKS_OPTIONAL_ADDONS
-                .filter(a => (addonCart[a.id] || 0) > 0)
-                .map(a => ({
-                    id: a.id,
-                    name: a.name,
-                    quantity: addonCart[a.id],
-                    unitPrice: getAddonUnitPrice(a),
-                    ...(a.id === 'cloud_storage' ? { storageTier: cloudStorageTier } : {})
-                }));
 
             const backendData = await apiClient.post('/payments/create-order', {
                 amount: totalWithGst,
@@ -284,7 +441,8 @@ const BusinessSubscription = () => {
                 planName: cartPlan.name,
                 addons: selectedAddonsPayload,
                 subtotalExclGst,
-                gstAmount
+                gstAmount,
+                billingDetails
             });
 
             if (backendData && backendData.data && backendData.data.payment_session_id) {
@@ -307,11 +465,28 @@ const BusinessSubscription = () => {
                 await changePlan(cartPlan.name, null, {
                     addons: selectedAddonsPayload,
                     totalPaid: totalWithGst,
-                    gstAmount
+                    gstAmount,
+                    planBasePrice: planBase,
+                    billingDetails,
+                    ...((prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry) || (isFyActive && prorationPreview?.newExpiryDate) ? {
+                        preserveExpiryDate: prorationPreview.newExpiryDate,
+                        preserveStartDate: prorationPreview.startDate,
+                        remainingDays: prorationPreview.remainingDays || prorationPreview.totalCycleDays
+                    } : {})
                 });
-                setIsCartModalOpen(false);
+                try {
+                    sessionStorage.removeItem('cliks_checkout_plan');
+                    sessionStorage.setItem('cliks_payment_success', JSON.stringify({
+                        planName: cartPlan.name,
+                        orderId: generatedOrderId,
+                        amountPaid: totalWithGst
+                    }));
+                } catch {}
                 setAddonCart({});
                 setCartPlan(null);
+                setProrationPreview(null);
+                setAlignToFinancialYear(false);
+                navigate('/subscription/payment-success');
             }
 
         } catch (err) {
@@ -326,12 +501,28 @@ const BusinessSubscription = () => {
                 await changePlan(cartPlan.name, null, {
                     addons: selectedAddonsPayload,
                     totalPaid: totalWithGst,
-                    gstAmount
+                    gstAmount,
+                    planBasePrice: planBase,
+                    billingDetails,
+                    ...((prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry) || (isFyActive && prorationPreview?.newExpiryDate) ? {
+                        preserveExpiryDate: prorationPreview.newExpiryDate,
+                        preserveStartDate: prorationPreview.startDate,
+                        remainingDays: prorationPreview.remainingDays || prorationPreview.totalCycleDays
+                    } : {})
                 });
-                setIsCartModalOpen(false);
+                try {
+                    sessionStorage.removeItem('cliks_checkout_plan');
+                    sessionStorage.setItem('cliks_payment_success', JSON.stringify({
+                        planName: cartPlan.name,
+                        orderId: `SIM_${Date.now()}`,
+                        amountPaid: totalWithGst
+                    }));
+                } catch {}
                 setAddonCart({});
                 setCartPlan(null);
-                alert(`Successfully simulated upgrade to ${cartPlan.name}!`);
+                setProrationPreview(null);
+                setAlignToFinancialYear(false);
+                navigate('/subscription/payment-success');
             }
         } finally {
             setIsProcessing(false);
@@ -342,12 +533,12 @@ const BusinessSubscription = () => {
         business: [
             {
                 name: 'Starter Plan',
-                priceAnnually: 3000,
-                originalPrice: 4999,
+                priceAnnually: 2988,
+                originalPrice: 2499,
                 desc: 'Starter subscription for micro shops & single-branch stores.',
                 icon: Store,
                 color: '#059669',
-                badge: 'Tier 1: Starter (₹250/mo)',
+                badge: 'Tier 1: Starter (₹249/mo)',
                 features: [
                     'Sub-IDs Locked • 5,000 Sales Invoices & 2,500 Purchase Bills / yr',
                     'Active Stock SKUs & Product Master (HSN/Barcode)',
@@ -360,7 +551,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Micro Plan',
                 priceAnnually: 6996,
-                originalPrice: 9999,
+                originalPrice: 4999,
                 desc: 'Ideal for emerging single-branch retail & growing SMBs.',
                 icon: ShieldCheck,
                 color: '#16A34A',
@@ -377,7 +568,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Standard Plan',
                 priceAnnually: 10788,
-                originalPrice: 15999,
+                originalPrice: 7999,
                 desc: 'Designed for multi-branch retail, full PO workflows & automated compliance.',
                 icon: Award,
                 color: '#2563EB',
@@ -394,7 +585,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Growth Plan',
                 priceAnnually: 17988,
-                originalPrice: 24999,
+                originalPrice: 12499,
                 desc: 'Built for scaling businesses and multi-site operations.',
                 icon: Zap,
                 color: '#064E3B',
@@ -411,7 +602,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Elite Suite',
                 priceAnnually: 29988,
-                originalPrice: 39999,
+                originalPrice: 19999,
                 desc: 'Absolute control for national distribution networks.',
                 icon: Crown,
                 color: '#0D9488',
@@ -668,24 +859,11 @@ const BusinessSubscription = () => {
         if (!val) return <span style={{ color: '#94A3B8' }}>-</span>;
         const strVal = String(val).trim();
 
-        // Locked / Excluded values
+        // Locked / Excluded values -> plain black hyphen
         if (strVal.includes('❌') || strVal.toLowerCase().includes('locked') || strVal.toLowerCase().includes('excluded')) {
-            const cleanText = strVal.replace(/❌/g, '').replace(/Locked/gi, '').replace(/Excluded/gi, '').trim();
             return (
-                <span style={{ 
-                    display: 'inline-flex', 
-                    alignItems: 'center', 
-                    gap: '0.25rem', 
-                    padding: '0.2rem 0.55rem', 
-                    borderRadius: '8px', 
-                    background: 'rgba(239, 68, 68, 0.08)', 
-                    color: '#DC2626', 
-                    fontSize: '0.78rem', 
-                    fontWeight: '700',
-                    border: '1px solid rgba(239, 68, 68, 0.2)'
-                }}>
-                    <Lock size={12} strokeWidth={2.5} />
-                    <span>{cleanText || 'Locked'}</span>
+                <span style={{ color: '#0F172A', fontWeight: '700', fontSize: '0.95rem' }}>
+                    -
                 </span>
             );
         }
@@ -1366,6 +1544,468 @@ const BusinessSubscription = () => {
                 }
             `}</style>
 
+            {isCheckoutPage && cartPlan ? (() => {
+                const planBase = getPlanBasePrice(cartPlan);
+                const planRank = getTierRank(cartPlan.name);
+                const fyFallback = alignToFinancialYear ? computeFinancialYearCycleClient(planBase) : null;
+                const effectiveFyData = alignToFinancialYear
+                    ? (prorationPreview?.isFyAligned ? prorationPreview : fyFallback)
+                    : null;
+                const isFyActive = Boolean(alignToFinancialYear && effectiveFyData?.isFyAligned);
+                const effectivePlanCharge = prorationPreview?.isProratedUpgrade
+                    ? Number(prorationPreview.payableExclGst)
+                    : (isFyActive ? Number(effectiveFyData.payableExclGst) : planBase);
+                const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
+                const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
+                const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
+
+                return (
+                    <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '2.5rem', paddingRight: '4px' }}>
+                        <style>{`
+                            .checkout-grid {
+                                display: grid;
+                                grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.9fr);
+                                gap: 1.5rem;
+                                align-items: start;
+                            }
+                            @media (max-width: 960px) {
+                                .checkout-grid {
+                                    grid-template-columns: 1fr !important;
+                                }
+                            }
+                        `}</style>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                        {/* Checkout Page Header */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                            <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.4rem' }}>
+                                    <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+                                        <ShoppingCart size={20} />
+                                    </div>
+                                    <h1 className="subscription-title" style={{ fontSize: '1.85rem', fontWeight: '850', margin: 0 }}>Subscription Checkout</h1>
+                                </div>
+                                <p className="subscription-subtitle" style={{ fontWeight: '500', margin: 0 }}>
+                                    Customize add-ons, choose your billing cycle, enter billing details, and confirm your order.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => navigate('/subscription')}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '0.6rem 1.05rem',
+                                    borderRadius: '12px',
+                                    border: '1px solid #CBD5E1',
+                                    background: '#FFFFFF',
+                                    color: '#0F172A',
+                                    fontSize: '0.84rem',
+                                    fontWeight: '750',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                <ArrowLeft size={15} /> Back to Plans
+                            </button>
+                        </div>
+
+                        {/* 2-Column Checkout Layout */}
+                        <div className="checkout-grid">
+                            {/* Left Column: Plan, Billing Cycle, Add-ons, Address & Phone */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                                {/* 1. Selected Plan */}
+                                <div style={{ background: '#FFFFFF', borderRadius: '20px', padding: '1.35rem 1.5rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                        <div>
+                                            <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#15803D', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Selected Plan</span>
+                                            <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#064E3B', marginTop: '2px' }}>{cartPlan.name}</div>
+                                            <div style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: '600' }}>Annual Billing • Excl. of 18% GST</div>
+                                        </div>
+                                        <div style={{ textAlign: 'right' }}>
+                                            <div style={{ fontSize: '1.35rem', fontWeight: '900', color: '#064E3B' }}>{formatCurrency(planBase)}</div>
+                                            <button
+                                                type="button"
+                                                onClick={() => navigate('/subscription')}
+                                                style={{ marginTop: '4px', background: 'none', border: 'none', color: '#0284C7', fontSize: '0.78rem', fontWeight: '750', cursor: 'pointer', padding: 0 }}
+                                            >
+                                                Change Plan
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 2. Billing Cycle Option */}
+                                <div style={{ background: '#FFFFFF', borderRadius: '20px', padding: '1.35rem 1.5rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.85rem' }}>
+                                        <Calendar size={18} color="#0F766E" />
+                                        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: '850', color: '#0F172A' }}>Billing Cycle</h3>
+                                    </div>
+
+                                    {prorationPreview?.isProratedUpgrade ? (
+                                        <div style={{ fontSize: '0.82rem', fontWeight: '750', color: '#0F766E', background: '#CCFBF1', padding: '0.75rem 1rem', borderRadius: '12px' }}>
+                                            Day-Exact Proration ({prorationPreview.remainingDays} / {prorationPreview.totalCycleDays} days remaining • Keeps expiry {new Date(prorationPreview.newExpiryDate).toLocaleDateString()})
+                                        </div>
+                                    ) : (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                                            <div style={{
+                                                padding: '0.75rem 1rem',
+                                                borderRadius: '12px',
+                                                background: !alignToFinancialYear ? '#F0FDF4' : '#F8FAFC',
+                                                border: !alignToFinancialYear ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                                                fontSize: '0.82rem',
+                                                color: '#064E3B',
+                                                fontWeight: '700'
+                                            }}>
+                                                Standard 1-Year Subscription (12 Months from today)
+                                            </div>
+                                            <label style={{
+                                                display: 'flex',
+                                                alignItems: 'flex-start',
+                                                gap: '10px',
+                                                padding: '0.85rem 1rem',
+                                                borderRadius: '12px',
+                                                background: alignToFinancialYear ? '#ECFDF5' : '#FFFFFF',
+                                                border: alignToFinancialYear ? '1.5px solid #10B981' : '1px solid #CBD5E1',
+                                                cursor: 'pointer'
+                                            }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={alignToFinancialYear}
+                                                    onChange={(e) => handleToggleFyCycle(e.target.checked)}
+                                                    style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#059669', cursor: 'pointer' }}
+                                                />
+                                                <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: '#334155' }}>
+                                                    <div style={{ fontWeight: '800', color: '#064E3B' }}>
+                                                        Align Billing Cycle to Indian Financial Year (April 1 – March 31)
+                                                    </div>
+                                                    <div style={{ color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
+                                                        Optional: Check this box to add prorated days from today until the upcoming April 1 plus 1 full Financial Year (April 1 to next April 1). Leave unchecked for a normal 1-year subscription.
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* 3. Optional Capability Add-ons */}
+                                <div style={{ background: '#FFFFFF', borderRadius: '20px', padding: '1.35rem 1.5rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '0.35rem' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <PlusCircle size={18} color="#059669" />
+                                            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: '850', color: '#0F172A' }}>Optional Capability Add-ons</h3>
+                                        </div>
+                                        {selectedAddonCount > 0 && (
+                                            <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '3px 10px', borderRadius: '999px', background: '#DCFCE7', color: '#166534' }}>
+                                                {selectedAddonCount} Selected
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0 0 1rem 0', fontWeight: '500' }}>
+                                        Scale seats, locations, or compliance calls on demand without having to force-upgrade your core subscription.
+                                    </p>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '0.85rem' }}>
+                                        {CLIKS_OPTIONAL_ADDONS.map(addon => {
+                                            const qty = addonCart[addon.id] || 0;
+                                            const isEligible = !addon.minTierRank || planRank >= addon.minTierRank;
+                                            const unitPrice = getAddonUnitPrice(addon);
+                                            return (
+                                                <div key={addon.id} style={{
+                                                    padding: '1rem',
+                                                    borderRadius: '16px',
+                                                    border: qty > 0 ? '2px solid #10B981' : '1px solid #E2E8F0',
+                                                    background: !isEligible ? '#F8FAFC' : (qty > 0 ? '#F0FDF4' : '#FFFFFF'),
+                                                    opacity: isEligible ? 1 : 0.65,
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    justifyContent: 'space-between',
+                                                    gap: '0.75rem',
+                                                    boxShadow: qty > 0 ? '0 6px 16px rgba(16, 185, 129, 0.12)' : '0 2px 6px rgba(15, 23, 42, 0.02)',
+                                                    transition: 'all 0.2s ease'
+                                                }}>
+                                                    <div>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '4px' }}>
+                                                            <div style={{ fontSize: '0.9rem', fontWeight: '850', color: '#0F172A', lineHeight: 1.3 }}>{addon.name}</div>
+                                                            {!isEligible && addon.minTier && (
+                                                                <span style={{ fontSize: '0.66rem', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', background: '#E2E8F0', color: '#475569', whiteSpace: 'nowrap' }}>
+                                                                    {addon.minTier}+
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {addon.desc && (
+                                                            <div style={{ fontSize: '0.75rem', color: '#64748B', lineHeight: 1.4 }}>{addon.desc}</div>
+                                                        )}
+                                                        {addon.id === 'cloud_storage' && isEligible && (
+                                                            <select
+                                                                value={cloudStorageTier}
+                                                                onChange={(e) => setCloudStorageTier(e.target.value)}
+                                                                style={{ marginTop: '8px', width: '100%', fontSize: '0.75rem', fontWeight: '700', padding: '5px 8px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A' }}
+                                                            >
+                                                                {addon.options.map(opt => (
+                                                                    <option key={opt.id} value={opt.id}>
+                                                                        {opt.label} — {formatCurrency(opt.yearly)}/yr
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        )}
+                                                    </div>
+
+                                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '0.65rem', borderTop: '1px dashed #E2E8F0' }}>
+                                                        <div>
+                                                            <span style={{ fontSize: '0.95rem', fontWeight: '900', color: '#064E3B' }}>{formatCurrency(unitPrice)}</span>
+                                                            <span style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: '600' }}> / {addon.unitLabel || 'unit'} / yr</span>
+                                                        </div>
+                                                        {!isEligible ? (
+                                                            <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94A3B8' }}>Locked in tier</span>
+                                                        ) : qty === 0 ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => updateAddonQty(addon, 1)}
+                                                                style={{ padding: '5px 12px', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#065F46', fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                            >
+                                                                <Plus size={13} /> Add
+                                                            </button>
+                                                        ) : (
+                                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#FFFFFF', border: '1px solid #10B981', borderRadius: '10px', padding: '2px 6px' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateAddonQty(addon, -1)}
+                                                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#F1F5F9', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                                                >
+                                                                    <Minus size={12} />
+                                                                </button>
+                                                                <span style={{ fontSize: '0.8rem', fontWeight: '850', minWidth: '16px', textAlign: 'center', color: '#064E3B' }}>{qty}</span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => updateAddonQty(addon, 1)}
+                                                                    disabled={addon.maxQty && qty >= addon.maxQty}
+                                                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#059669', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: (addon.maxQty && qty >= addon.maxQty) ? 'not-allowed' : 'pointer', opacity: (addon.maxQty && qty >= addon.maxQty) ? 0.45 : 1 }}
+                                                                >
+                                                                    <Plus size={12} />
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* 4. Billing Address & Phone Number */}
+                                <div style={{ background: '#FFFFFF', borderRadius: '20px', padding: '1.35rem 1.5rem', border: '1px solid #E2E8F0', boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+                                        <MapPin size={18} color="#059669" />
+                                        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: '850', color: '#0F172A' }}>Billing Address &amp; Contact Details</h3>
+                                    </div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.9rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '750', color: '#334155', marginBottom: '4px' }}>
+                                                Full Name / Business Name
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={billingDetails.fullName}
+                                                onChange={(e) => setBillingDetails(prev => ({ ...prev, fullName: e.target.value }))}
+                                                placeholder="Enter name or business name"
+                                                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '750', color: '#334155', marginBottom: '4px' }}>
+                                                Phone Number *
+                                            </label>
+                                            <input
+                                                type="tel"
+                                                value={billingDetails.phone}
+                                                onChange={(e) => {
+                                                    setBillingDetails(prev => ({ ...prev, phone: e.target.value }));
+                                                    if (checkoutErrors.phone) setCheckoutErrors(prev => ({ ...prev, phone: '' }));
+                                                }}
+                                                placeholder="10-digit mobile number"
+                                                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: checkoutErrors.phone ? '1px solid #DC2626' : '1px solid #CBD5E1', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
+                                            />
+                                            {checkoutErrors.phone && <div style={{ color: '#DC2626', fontSize: '0.72rem', fontWeight: '600', marginTop: '3px' }}>{checkoutErrors.phone}</div>}
+                                        </div>
+                                        <div style={{ gridColumn: '1 / -1' }}>
+                                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '750', color: '#334155', marginBottom: '4px' }}>
+                                                Billing Street Address *
+                                            </label>
+                                            <textarea
+                                                rows={2}
+                                                value={billingDetails.address}
+                                                onChange={(e) => {
+                                                    setBillingDetails(prev => ({ ...prev, address: e.target.value }));
+                                                    if (checkoutErrors.address) setCheckoutErrors(prev => ({ ...prev, address: '' }));
+                                                }}
+                                                placeholder="Building, street, area"
+                                                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: checkoutErrors.address ? '1px solid #DC2626' : '1px solid #CBD5E1', fontSize: '0.85rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box' }}
+                                            />
+                                            {checkoutErrors.address && <div style={{ color: '#DC2626', fontSize: '0.72rem', fontWeight: '600', marginTop: '3px' }}>{checkoutErrors.address}</div>}
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '750', color: '#334155', marginBottom: '4px' }}>
+                                                City *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={billingDetails.city}
+                                                onChange={(e) => {
+                                                    setBillingDetails(prev => ({ ...prev, city: e.target.value }));
+                                                    if (checkoutErrors.city) setCheckoutErrors(prev => ({ ...prev, city: '' }));
+                                                }}
+                                                placeholder="City"
+                                                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: checkoutErrors.city ? '1px solid #DC2626' : '1px solid #CBD5E1', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
+                                            />
+                                            {checkoutErrors.city && <div style={{ color: '#DC2626', fontSize: '0.72rem', fontWeight: '600', marginTop: '3px' }}>{checkoutErrors.city}</div>}
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '750', color: '#334155', marginBottom: '4px' }}>
+                                                State *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={billingDetails.state}
+                                                onChange={(e) => {
+                                                    setBillingDetails(prev => ({ ...prev, state: e.target.value }));
+                                                    if (checkoutErrors.state) setCheckoutErrors(prev => ({ ...prev, state: '' }));
+                                                }}
+                                                placeholder="State"
+                                                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: checkoutErrors.state ? '1px solid #DC2626' : '1px solid #CBD5E1', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
+                                            />
+                                            {checkoutErrors.state && <div style={{ color: '#DC2626', fontSize: '0.72rem', fontWeight: '600', marginTop: '3px' }}>{checkoutErrors.state}</div>}
+                                        </div>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '750', color: '#334155', marginBottom: '4px' }}>
+                                                Pincode *
+                                            </label>
+                                            <input
+                                                type="text"
+                                                maxLength={6}
+                                                value={billingDetails.pincode}
+                                                onChange={(e) => {
+                                                    setBillingDetails(prev => ({ ...prev, pincode: e.target.value.replace(/\D/g, '') }));
+                                                    if (checkoutErrors.pincode) setCheckoutErrors(prev => ({ ...prev, pincode: '' }));
+                                                }}
+                                                placeholder="6-digit pincode"
+                                                style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: checkoutErrors.pincode ? '1px solid #DC2626' : '1px solid #CBD5E1', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
+                                            />
+                                            {checkoutErrors.pincode && <div style={{ color: '#DC2626', fontSize: '0.72rem', fontWeight: '600', marginTop: '3px' }}>{checkoutErrors.pincode}</div>}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Right Column: Sticky Order Summary & Confirm Order */}
+                            <div style={{
+                                background: '#FFFFFF',
+                                borderRadius: '24px',
+                                padding: '1.5rem',
+                                border: '1px solid #CBD5E1',
+                                boxShadow: '0 12px 30px rgba(15, 23, 42, 0.08)',
+                                position: 'sticky',
+                                top: '12px',
+                                alignSelf: 'start',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '1rem'
+                            }}>
+                                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '900', color: '#064E3B' }}>Order Summary</h3>
+
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.86rem' }}>
+                                    {prorationPreview?.isProratedUpgrade ? (
+                                        <>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                                <span>{cartPlan.name} ({prorationPreview.remainingDays} days)</span>
+                                                <span>{formatCurrency(prorationPreview.newPlanRemainingAmount)}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: '700' }}>
+                                                <span>Less: Unused {prorationPreview.oldPlanName}</span>
+                                                <span>-{formatCurrency(prorationPreview.oldPlanRemainingCredit)}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0F172A', fontWeight: '750' }}>
+                                                <span>Prorated Plan Charge</span>
+                                                <span>{formatCurrency(effectivePlanCharge)}</span>
+                                            </div>
+                                        </>
+                                    ) : isFyActive ? (
+                                        <>
+                                            <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#065F46', background: '#D1FAE5', padding: '5px 10px', borderRadius: '8px' }}>
+                                                FY-Aligned Cycle • Valid until {new Date(effectiveFyData.newExpiryDate).toLocaleDateString()} ({effectiveFyData.totalCycleDays} days)
+                                            </div>
+                                            {effectiveFyData.stubDays > 0 && (
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                                    <span>Days until April 1 ({effectiveFyData.stubDays} days)</span>
+                                                    <span>{formatCurrency(effectiveFyData.stubAmount)}</span>
+                                                </div>
+                                            )}
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                                <span>Full Financial Year (Apr 1 – Apr 1)</span>
+                                                <span>{formatCurrency(effectiveFyData.fullYearAmount)}</span>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '650' }}>
+                                            <span>Plan ({cartPlan.name})</span>
+                                            <span>{formatCurrency(planBase)}</span>
+                                        </div>
+                                    )}
+
+                                    {CLIKS_OPTIONAL_ADDONS.filter(a => (addonCart[a.id] || 0) > 0).map(a => (
+                                        <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600', fontSize: '0.82rem' }}>
+                                            <span>{a.name} × {addonCart[a.id]}</span>
+                                            <span>{formatCurrency(getAddonUnitPrice(a) * addonCart[a.id])}</span>
+                                        </div>
+                                    ))}
+
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', fontWeight: '750', paddingTop: '0.6rem', borderTop: '1px dashed #CBD5E1' }}>
+                                        <span>Subtotal (Excl. GST)</span>
+                                        <span>{formatCurrency(subtotalExclGst)}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#B45309', fontWeight: '700' }}>
+                                        <span>GST (18%)</span>
+                                        <span>+{formatCurrency(gstAmount)}</span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#064E3B', fontWeight: '900', fontSize: '1.15rem', paddingTop: '0.75rem', borderTop: '1.5px solid #CBD5E1' }}>
+                                        <span>Total Payable</span>
+                                        <span>{formatCurrency(totalWithGst)}</span>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    disabled={isProcessing}
+                                    onClick={executeGatewayPayment}
+                                    style={{
+                                        width: '100%',
+                                        padding: '0.9rem 1.25rem',
+                                        borderRadius: '14px',
+                                        border: 'none',
+                                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                        color: '#FFFFFF',
+                                        fontWeight: '850',
+                                        fontSize: '0.95rem',
+                                        cursor: isProcessing ? 'not-allowed' : 'pointer',
+                                        opacity: isProcessing ? 0.7 : 1,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '8px',
+                                        boxShadow: '0 8px 20px rgba(5, 150, 105, 0.28)'
+                                    }}
+                                >
+                                    <span>{isProcessing ? 'Opening Payment Gateway...' : `Confirm Order & Pay ${formatCurrency(totalWithGst)}`}</span>
+                                    <ArrowRight size={17} />
+                                </button>
+                                <div style={{ fontSize: '0.73rem', color: '#64748B', textAlign: 'center', fontWeight: '500' }}>
+                                    Secure payment powered by Cashfree • Instant activation
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                    </div>
+                );
+            })() : (
+                <>
             {/* Header */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem' }}>
                 <div>
@@ -1613,7 +2253,7 @@ const BusinessSubscription = () => {
 
             {/* Pricing Tiers Selection Grid */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Upgrade Workspace Tier</h3>
+                <h3 className="sub-section-title" style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Choose the Right Plan for Your Business</h3>
                 <span style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1654,13 +2294,20 @@ const BusinessSubscription = () => {
 
                         const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
                         const activeModulePlan =
-                            currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Free Plan') :
+                            currentCategoryKey === 'business'
+                                ? (selectedTier === 'Trial Plan' || String(user?.tier || '').toLowerCase().includes('trial')
+                                    ? 'Trial Plan'
+                                    : (user?.active_subscriptions?.business?.plan || user?.tier || 'Free Plan'))
+                                :
                             currentCategoryKey === 'ca' ? (user?.active_subscriptions?.fin_pro?.plan || user?.finpro_plan || null) :
                             currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
                             currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
 
-                        const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
-                        const TierIcon = tier.icon;
+                        const isOnTrialOrFree = !activeModulePlan || /trial|free/i.test(String(activeModulePlan));
+                        const isActive = !isOnTrialOrFree && (tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business'));
+                        const currentRank = isOnTrialOrFree ? 0 : getTierRank(activeModulePlan);
+                        const cardRank = getTierRank(tier.name);
+                        const isDowngradeBlocked = !isOnTrialOrFree && !isActive && currentRank > 0 && cardRank > 0 && cardRank < currentRank;
 
                         const tierThemes = {
                             'Micro Plan': {
@@ -1764,31 +2411,36 @@ const BusinessSubscription = () => {
                             saveColor: tier.color || '#15803D'
                         };
 
-                        const cardBorder = isActive
-                            ? '1.5px solid #166534'
-                            : (theme.isRecommended || theme.isElite)
-                                ? `1.5px solid ${theme.border}`
-                                : `1px solid ${theme.border}`;
+                        const cardBorder = isDowngradeBlocked
+                            ? '1px solid #CBD5E1'
+                            : isActive
+                                ? '1.5px solid #166534'
+                                : (theme.isRecommended || theme.isElite)
+                                    ? `1.5px solid ${theme.border}`
+                                    : `1px solid ${theme.border}`;
 
                         return (
                             <div
                                 key={idx}
                                 className={`plan-card ${isActive ? 'is-active' : ''}`}
                                 onClick={() => {
+                                    if (isDowngradeBlocked) return;
                                     if (currentCategoryKey !== 'ca') setSelectedTier(tier.name);
                                 }}
                                 style={{
-                                    background: '#FFFFFF',
+                                    background: isDowngradeBlocked ? '#F1F5F9' : '#FFFFFF',
                                     borderRadius: '18px',
                                     border: cardBorder,
                                     padding: '1.25rem 1.25rem 1.5rem',
                                     position: 'relative',
-                                    cursor: 'pointer',
+                                    cursor: isDowngradeBlocked ? 'not-allowed' : 'pointer',
+                                    filter: isDowngradeBlocked ? 'grayscale(100%)' : 'none',
+                                    opacity: isDowngradeBlocked ? 0.72 : 1,
                                     display: 'flex',
                                     flexDirection: 'column',
                                     boxShadow: isActive
                                         ? '0 10px 24px -6px rgba(22, 101, 52, 0.14)'
-                                        : theme.isRecommended
+                                        : (!isDowngradeBlocked && theme.isRecommended)
                                             ? '0 10px 24px -6px rgba(37, 99, 235, 0.12)'
                                             : '0 2px 8px rgba(15, 23, 42, 0.04)'
                                 }}
@@ -1833,36 +2485,6 @@ const BusinessSubscription = () => {
                                     )}
                                 </div>
 
-                                {/* Row 2: Icon & Save Badge */}
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
-                                    <div style={{
-                                        width: '40px',
-                                        height: '40px',
-                                        borderRadius: '11px',
-                                        background: theme.iconBg,
-                                        border: `1px solid ${theme.iconBorder}`,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        color: theme.iconColor
-                                    }}>
-                                        <TierIcon size={19} />
-                                    </div>
-                                    {savings > 0 && (
-                                        <span style={{
-                                            fontSize: '0.74rem',
-                                            fontWeight: '750',
-                                            color: theme.saveColor,
-                                            background: '#FFFFFF',
-                                            border: '1px solid #CBD5E1',
-                                            padding: '0.25rem 0.65rem',
-                                            borderRadius: '8px'
-                                        }}>
-                                            Save {formatCurrency(savings)}
-                                        </span>
-                                    )}
-                                </div>
-
                                 {/* Row 3: Title & Description */}
                                 <h4 className="plan-title" style={{ fontSize: '1.15rem', fontWeight: '850', color: '#0F172A', margin: '0 0 0.35rem 0' }}>
                                     {tier.name.replace(/\s*Plan$/i, '')}
@@ -1897,14 +2519,19 @@ const BusinessSubscription = () => {
                                     border: '1px solid #E2E8F0',
                                     borderRadius: '14px',
                                     padding: '0.9rem 1rem',
-                                    marginBottom: '0.95rem'
+                                    marginBottom: '0.95rem',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    textAlign: 'center'
                                 }}>
                                     {originalPrice != null && (
-                                        <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#94A3B8', textDecoration: 'line-through', marginBottom: '0.2rem' }}>
+                                        <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#94A3B8', textDecoration: 'line-through', marginBottom: '0.2rem', textAlign: 'center' }}>
                                             {formatCurrency(originalPrice)}/mo
                                         </div>
                                     )}
-                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0.3rem' }}>
                                         <span className="plan-price" style={{ fontSize: '1.75rem', fontWeight: '900', color: '#0F172A', lineHeight: 1.1 }}>
                                             {formatCurrency(monthlyEquiv)}
                                         </span>
@@ -1913,11 +2540,11 @@ const BusinessSubscription = () => {
                                         </span>
                                     </div>
                                     {isAnnual ? (
-                                        <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem' }}>
+                                        <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem', textAlign: 'center' }}>
                                             Billed annually at {formatCurrency(price)} / yr
                                         </div>
                                     ) : (
-                                        <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748B', marginTop: '0.35rem' }}>
+                                        <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748B', marginTop: '0.35rem', textAlign: 'center' }}>
                                             (Billed every month)
                                         </div>
                                     )}
@@ -2035,6 +2662,33 @@ const BusinessSubscription = () => {
                                         Upgrade Plan
                                         <ArrowRight size={15} />
                                     </button>
+                                ) : isDowngradeBlocked ? (
+                                    <button
+                                        type="button"
+                                        disabled
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '0.72rem 1rem',
+                                            borderRadius: '10px',
+                                            border: '1px solid #CBD5E1',
+                                            background: '#CBD5E1',
+                                            color: '#475569',
+                                            fontWeight: '750',
+                                            fontSize: '0.84rem',
+                                            cursor: 'not-allowed',
+                                            marginBottom: '1.25rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '6px'
+                                        }}
+                                    >
+                                        Included in Current Plan
+                                    </button>
                                 ) : (
                                     <button
                                         onClick={(e) => {
@@ -2102,14 +2756,14 @@ const BusinessSubscription = () => {
             {activeCategory === 'business' && (
                 <div className="cmp-table-container" style={{ borderRadius: '32px', padding: '2.25rem 2.5rem', marginBottom: '3rem' }}>
                     {/* Header & Controls */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '1.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                            <div className="cmp-header-icon-wrap" style={{ width: '42px', height: '42px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 320px', minWidth: 0 }}>
+                            <div className="cmp-header-icon-wrap" style={{ width: '42px', height: '42px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                 <ShieldCheck size={24} />
                             </div>
-                            <div>
+                            <div style={{ minWidth: 0 }}>
                                 <h3 className="cmp-title" style={{ fontSize: '1.45rem', fontWeight: '900', margin: 0, letterSpacing: '-0.01em' }}>
-                                    Full Subscription Features & Limit Allocation Matrix
+                                    Full Subscription Features
                                 </h3>
                                 <p className="cmp-desc" style={{ fontSize: '0.86rem', margin: '0.2rem 0 0 0', fontWeight: '500' }}>
                                     Comprehensive breakdown across 9 categories (94+ platform features) based on the official Cliks Business Feature Allocation Document.
@@ -2118,21 +2772,7 @@ const BusinessSubscription = () => {
                         </div>
 
                         {/* Search & Global Accordion Controls */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
-                            <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '0.45rem 0.9rem',
-                                borderRadius: '999px',
-                                background: '#FEF3C7',
-                                border: '1px solid #FDE68A',
-                                color: '#92400E',
-                                fontSize: '0.78rem',
-                                fontWeight: '750',
-                                whiteSpace: 'nowrap'
-                            }}>
-                                Exclusive of 18% GST
-                            </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', flexShrink: 0, marginLeft: 'auto' }}>
                             {/* Live Search Input */}
                             <div style={{ position: 'relative', minWidth: '280px' }}>
                                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
@@ -2277,8 +2917,8 @@ const BusinessSubscription = () => {
                                         {/* Column 2: Starter Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#059669', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹250<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹3,000 / yr</div>
+                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹249<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹2,988 / yr</div>
                                             {selectedTier === 'Starter Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
@@ -2412,7 +3052,23 @@ const BusinessSubscription = () => {
                                         </th>
 
                                         {/* Column 6: Elite Suite */}
-                                        <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                        <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', position: 'relative', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                            <div style={{ 
+                                                position: 'absolute', 
+                                                top: '-1px', 
+                                                left: '50%', 
+                                                transform: 'translateX(-50%)', 
+                                                background: '#F59E0B', 
+                                                color: '#1E293B', 
+                                                fontSize: '0.62rem', 
+                                                fontWeight: '900', 
+                                                padding: '0.15rem 0.6rem', 
+                                                borderRadius: '0 0 6px 6px',
+                                                letterSpacing: '0.04em',
+                                                textTransform: 'uppercase'
+                                            }}>
+                                                FEATURED
+                                            </div>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Elite</div>
                                             <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹2,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
                                             <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹29,988 / yr</div>
@@ -2568,122 +3224,6 @@ const BusinessSubscription = () => {
                         </div>
                     </div>
 
-                    {/* Section 2: Cliks Business Optional Add-on Packs */}
-                    <div style={{ marginTop: '3.5rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                            <div className="cmp-header-icon-wrap" style={{ width: '36px', height: '36px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <PlusCircle size={20} />
-                            </div>
-                            <div>
-                                <h4 style={{ fontSize: '1.25rem', fontWeight: '850', margin: 0 }}>
-                                    Cliks Business — Optional Capability Add-ons
-                                </h4>
-                                <p style={{ fontSize: '0.84rem', color: '#64748B', margin: '0.2rem 0 0 0', fontWeight: '500' }}>
-                                    Scale seats, locations, or compliance calls on demand without having to force-upgrade your core subscription.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="cmp-table-inner-wrap" style={{ borderRadius: '20px', overflow: 'hidden', border: '1px solid #E2E8F0' }}>
-                            <div style={{ overflowX: 'auto' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontFamily: "'Inter', sans-serif" }}>
-                                    <thead style={{ background: '#F8FAFC', borderBottom: '2px solid #E2E8F0' }}>
-                                        <tr>
-                                            <th style={{ padding: '1rem 1.5rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>Add-on Module</th>
-                                            <th style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>Monthly Rate</th>
-                                            <th style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>Annual Rate</th>
-                                            <th style={{ padding: '1rem 1.5rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569' }}>What it Includes</th>
-                                            <th style={{ padding: '1rem 1.25rem', fontSize: '0.84rem', fontWeight: '800', color: '#475569', textAlign: 'center', minWidth: '170px' }}>Add to Cart</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {CLIKS_OPTIONAL_ADDONS.map((addon, aIdx) => {
-                                            const qty = addonCart[addon.id] || 0;
-                                            return (
-                                                <tr key={aIdx} className={`cmp-row ${aIdx % 2 === 0 ? 'cmp-row-even' : 'cmp-row-odd'}`}>
-                                                    <td style={{ padding: '0.9rem 1.5rem', fontWeight: '800', fontSize: '0.9rem', color: '#064E3B' }}>
-                                                        {addon.name || addon.addon}
-                                                    </td>
-                                                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#1E293B' }}>
-                                                        {addon.pricingMonth || addon.price}
-                                                    </td>
-                                                    <td style={{ padding: '0.9rem 1.25rem', fontWeight: '750', fontSize: '0.86rem', color: '#2563EB' }}>
-                                                        {addon.pricingYear || addon.yearlyPrice}
-                                                    </td>
-                                                    <td style={{ padding: '0.9rem 1.5rem', fontSize: '0.84rem', color: '#64748B', fontWeight: '500' }}>
-                                                        <div>{addon.desc || addon.description}</div>
-                                                        {addon.minTier && (
-                                                            <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#059669', marginTop: '0.25rem' }}>
-                                                                Available from: {addon.minTier}
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td style={{ padding: '0.9rem 1.25rem', textAlign: 'center' }}>
-                                                        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                                                            {addon.id === 'cloud_storage' && (
-                                                                <select
-                                                                    value={cloudStorageTier}
-                                                                    onChange={(e) => setCloudStorageTier(e.target.value)}
-                                                                    style={{ fontSize: '0.75rem', fontWeight: '700', padding: '4px 8px', borderRadius: '8px', border: '1px solid #CBD5E1', color: '#0F172A', background: '#FFFFFF' }}
-                                                                >
-                                                                    {addon.options.map(opt => (
-                                                                        <option key={opt.id} value={opt.id}>
-                                                                            {opt.label} ({formatCurrency(opt.yearly)}/yr)
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            )}
-                                                            {qty === 0 ? (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => updateAddonQty(addon, 1)}
-                                                                    style={{
-                                                                        display: 'inline-flex',
-                                                                        alignItems: 'center',
-                                                                        gap: '5px',
-                                                                        padding: '0.45rem 0.9rem',
-                                                                        borderRadius: '10px',
-                                                                        background: '#ECFDF5',
-                                                                        color: '#065F46',
-                                                                        border: '1px solid #A7F3D0',
-                                                                        fontSize: '0.78rem',
-                                                                        fontWeight: '800',
-                                                                        cursor: 'pointer'
-                                                                    }}
-                                                                >
-                                                                    <Plus size={14} /> Add
-                                                                </button>
-                                                            ) : (
-                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#ECFDF5', border: '1px solid #10B981', borderRadius: '10px', padding: '3px 6px' }}>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => updateAddonQty(addon, -1)}
-                                                                        style={{ width: '24px', height: '24px', borderRadius: '6px', border: 'none', background: '#FFFFFF', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                                                                    >
-                                                                        <Minus size={13} />
-                                                                    </button>
-                                                                    <span style={{ fontSize: '0.82rem', fontWeight: '850', color: '#064E3B', minWidth: '18px', textAlign: 'center' }}>{qty}</span>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => updateAddonQty(addon, 1)}
-                                                                        disabled={addon.maxQty && qty >= addon.maxQty}
-                                                                        style={{ width: '24px', height: '24px', borderRadius: '6px', border: 'none', background: '#059669', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: (addon.maxQty && qty >= addon.maxQty) ? 'not-allowed' : 'pointer', opacity: (addon.maxQty && qty >= addon.maxQty) ? 0.45 : 1 }}
-                                                                    >
-                                                                        <Plus size={13} />
-                                                                    </button>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
             )}
 
@@ -2720,296 +3260,9 @@ const BusinessSubscription = () => {
                     </table>
                 </div>
             </div>
-
-            {/* 🛡 ICAI Verification Guard Modal */}
-            {/* Floating Add-on Cart Bar */}
-            {selectedAddonCount > 0 && !isCartModalOpen && (
-                <div style={{
-                    position: 'fixed',
-                    bottom: '24px',
-                    right: '24px',
-                    zIndex: 900,
-                    background: '#064E3B',
-                    color: '#FFFFFF',
-                    padding: '0.85rem 1.25rem',
-                    borderRadius: '16px',
-                    boxShadow: '0 20px 30px -10px rgba(6, 78, 59, 0.45)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '1rem'
-                }}>
-                    <ShoppingCart size={20} />
-                    <div>
-                        <div style={{ fontSize: '0.82rem', fontWeight: '800' }}>
-                            {selectedAddonCount} Add-on{selectedAddonCount > 1 ? 's' : ''} in Cart
-                        </div>
-                        <div style={{ fontSize: '0.74rem', color: '#A7F3D0', fontWeight: '600' }}>
-                            {formatCurrency(addonsSubtotal)} / yr (+18% GST)
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (cartPlan) {
-                                setIsCartModalOpen(true);
-                            } else {
-                                window.scrollTo({ top: 350, behavior: 'smooth' });
-                            }
-                        }}
-                        style={{
-                            padding: '0.5rem 0.9rem',
-                            borderRadius: '10px',
-                            border: 'none',
-                            background: '#10B981',
-                            color: '#FFFFFF',
-                            fontWeight: '800',
-                            fontSize: '0.78rem',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {cartPlan ? 'Review Cart' : 'Select a Plan'}
-                    </button>
-                </div>
+            </div>
+                </>
             )}
-
-            {/* Subscription & Add-ons Checkout Cart Modal */}
-            {isCartModalOpen && cartPlan && (() => {
-                const planBase = getPlanBasePrice(cartPlan);
-                const planRank = getTierRank(cartPlan.name);
-                const subtotalExclGst = planBase + addonsSubtotal;
-                const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
-                const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
-
-                return (
-                    <div style={{
-                        position: 'fixed',
-                        inset: 0,
-                        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-                        backdropFilter: 'blur(6px)',
-                        zIndex: 9998,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '16px'
-                    }}>
-                        <div style={{
-                            background: '#FFFFFF',
-                            borderRadius: '24px',
-                            width: '100%',
-                            maxWidth: '640px',
-                            maxHeight: '90vh',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            overflow: 'hidden',
-                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.3)',
-                            border: '1px solid #E2E8F0'
-                        }}>
-                            {/* Header */}
-                            <div style={{
-                                padding: '18px 24px',
-                                background: 'linear-gradient(135deg, #064E3B 0%, #0F766E 100%)',
-                                color: '#FFFFFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between'
-                            }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                    <ShoppingCart size={20} />
-                                    <div>
-                                        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '850' }}>
-                                            Subscription &amp; Add-ons Cart
-                                        </h3>
-                                        <p style={{ margin: 0, fontSize: '0.76rem', color: '#CCFBF1', fontWeight: '500' }}>
-                                            Customize your plan with optional capability add-ons before checkout
-                                        </p>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsCartModalOpen(false)}
-                                    style={{ border: 'none', background: 'rgba(255,255,255,0.15)', color: '#FFFFFF', borderRadius: '10px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                                >
-                                    <X size={18} />
-                                </button>
-                            </div>
-
-                            {/* Body */}
-                            <div style={{ padding: '20px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                {/* Selected Plan */}
-                                <div style={{
-                                    padding: '14px 16px',
-                                    borderRadius: '14px',
-                                    background: '#F0FDF4',
-                                    border: '1px solid #BBF7D0',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    gap: '12px'
-                                }}>
-                                    <div>
-                                        <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#15803D', textTransform: 'uppercase' }}>Selected Plan</span>
-                                        <div style={{ fontSize: '1rem', fontWeight: '850', color: '#064E3B' }}>{cartPlan.name}</div>
-                                        <div style={{ fontSize: '0.76rem', color: '#475569' }}>Annual Billing • Excl. of 18% GST</div>
-                                    </div>
-                                    <div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#064E3B' }}>
-                                        {formatCurrency(planBase)}
-                                    </div>
-                                </div>
-
-                                {/* Optional Add-ons List */}
-                                <div>
-                                    <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#334155', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                                        Optional Add-ons (Annual)
-                                    </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                        {CLIKS_OPTIONAL_ADDONS.map(addon => {
-                                            const qty = addonCart[addon.id] || 0;
-                                            const isEligible = !addon.minTierRank || planRank >= addon.minTierRank;
-                                            const unitPrice = getAddonUnitPrice(addon);
-                                            return (
-                                                <div key={addon.id} style={{
-                                                    padding: '10px 14px',
-                                                    borderRadius: '12px',
-                                                    border: qty > 0 ? '1.5px solid #10B981' : '1px solid #E2E8F0',
-                                                    background: !isEligible ? '#F8FAFC' : (qty > 0 ? '#ECFDF5' : '#FFFFFF'),
-                                                    opacity: isEligible ? 1 : 0.6,
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'space-between',
-                                                    gap: '12px',
-                                                    flexWrap: 'wrap'
-                                                }}>
-                                                    <div style={{ flex: 1, minWidth: '200px' }}>
-                                                        <div style={{ fontSize: '0.86rem', fontWeight: '800', color: '#0F172A' }}>{addon.name}</div>
-                                                        <div style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: '600' }}>
-                                                            {formatCurrency(unitPrice)} / {addon.unitLabel || 'unit'} / yr
-                                                            {!isEligible && ` • Requires ${addon.minTier}`}
-                                                        </div>
-                                                        {addon.id === 'cloud_storage' && isEligible && (
-                                                            <select
-                                                                value={cloudStorageTier}
-                                                                onChange={(e) => setCloudStorageTier(e.target.value)}
-                                                                style={{ marginTop: '4px', fontSize: '0.74rem', fontWeight: '700', padding: '3px 8px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF' }}
-                                                            >
-                                                                {addon.options.map(opt => (
-                                                                    <option key={opt.id} value={opt.id}>
-                                                                        {opt.label} — {formatCurrency(opt.yearly)}/yr
-                                                                    </option>
-                                                                ))}
-                                                            </select>
-                                                        )}
-                                                    </div>
-
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                        {!isEligible ? (
-                                                            <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#94A3B8' }}>Not in tier</span>
-                                                        ) : qty === 0 ? (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => updateAddonQty(addon, 1)}
-                                                                style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#065F46', fontSize: '0.76rem', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                                                            >
-                                                                <Plus size={13} /> Add
-                                                            </button>
-                                                        ) : (
-                                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#FFFFFF', border: '1px solid #10B981', borderRadius: '8px', padding: '2px 6px' }}>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => updateAddonQty(addon, -1)}
-                                                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#F1F5F9', color: '#065F46', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                                                                >
-                                                                    <Minus size={12} />
-                                                                </button>
-                                                                <span style={{ fontSize: '0.8rem', fontWeight: '850', minWidth: '16px', textAlign: 'center' }}>{qty}</span>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => updateAddonQty(addon, 1)}
-                                                                    disabled={addon.maxQty && qty >= addon.maxQty}
-                                                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#059669', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: (addon.maxQty && qty >= addon.maxQty) ? 'not-allowed' : 'pointer', opacity: (addon.maxQty && qty >= addon.maxQty) ? 0.45 : 1 }}
-                                                                >
-                                                                    <Plus size={12} />
-                                                                </button>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* Price Breakdown */}
-                                <div style={{
-                                    padding: '14px 16px',
-                                    borderRadius: '14px',
-                                    background: '#F8FAFC',
-                                    border: '1px solid #E2E8F0',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '6px',
-                                    fontSize: '0.84rem'
-                                }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
-                                        <span>Plan Price ({cartPlan.name})</span>
-                                        <span>{formatCurrency(planBase)}</span>
-                                    </div>
-                                    {addonsSubtotal > 0 && (
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
-                                            <span>Selected Add-ons ({selectedAddonCount})</span>
-                                            <span>{formatCurrency(addonsSubtotal)}</span>
-                                        </div>
-                                    )}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', fontWeight: '700', paddingTop: '4px', borderTop: '1px dashed #CBD5E1' }}>
-                                        <span>Subtotal (Excl. GST)</span>
-                                        <span>{formatCurrency(subtotalExclGst)}</span>
-                                    </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#B45309', fontWeight: '700' }}>
-                                        <span>GST (18%)</span>
-                                        <span>+{formatCurrency(gstAmount)}</span>
-                                    </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#064E3B', fontWeight: '900', fontSize: '1.05rem', paddingTop: '6px', borderTop: '1px solid #CBD5E1' }}>
-                                        <span>Total Payable (Incl. GST)</span>
-                                        <span>{formatCurrency(totalWithGst)}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Footer */}
-                            <div style={{ padding: '16px 24px', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end', gap: '10px', background: '#FFFFFF' }}>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsCartModalOpen(false)}
-                                    style={{ padding: '10px 18px', borderRadius: '12px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: '750', fontSize: '0.85rem', cursor: 'pointer' }}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={isProcessing}
-                                    onClick={executeGatewayPayment}
-                                    style={{
-                                        padding: '10px 22px',
-                                        borderRadius: '12px',
-                                        border: 'none',
-                                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-                                        color: '#FFFFFF',
-                                        fontWeight: '850',
-                                        fontSize: '0.88rem',
-                                        cursor: isProcessing ? 'not-allowed' : 'pointer',
-                                        opacity: isProcessing ? 0.7 : 1,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px'
-                                    }}
-                                >
-                                    <span>{isProcessing ? 'Processing...' : `Proceed to Pay ${formatCurrency(totalWithGst)}`}</span>
-                                    <ArrowRight size={16} />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                );
-            })()}
 
             {showIcaiGuardModal && (
                 <div style={{
@@ -3122,7 +3375,6 @@ const BusinessSubscription = () => {
                     </div>
                 </div>
             )}
-            </div>
         </div>
     );
 };

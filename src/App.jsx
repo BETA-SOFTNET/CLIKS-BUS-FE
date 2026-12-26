@@ -63,6 +63,7 @@ import BusinessAttendance from './pages/BusinessAttendance';
 import BusinessPayroll from './pages/BusinessPayroll';
 import BusinessDelivery from './pages/BusinessDelivery';
 import BusinessSubscription from './pages/BusinessSubscription';
+import SubscriptionPaymentSuccess from './pages/SubscriptionPaymentSuccess';
 import BusinessBarcode from './pages/BusinessBarcode';
 import BusinessCustomization from './pages/BusinessCustomization';
 import BusinessPOS from './pages/BusinessPOS';
@@ -249,7 +250,7 @@ function AuthenticatedApp() {
         <MainLayout>
           <div key={user?.id || user?.email || 'guest'} className="main-content-wrapper" style={{ height: '100%', width: '100%', minHeight: 0 }}>
             <Suspense fallback={<PageLoader />}>
-              <Routes>
+              <Routes key={location.pathname}>
                 {/* Root Redirect */}
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/books" element={<Navigate to="/dashboard" replace />} />
@@ -444,6 +445,16 @@ function AppContent() {
         <Route path="/subscription" element={
           <Suspense fallback={<PageLoader />}>
             <BusinessSubscription />
+          </Suspense>
+        } />
+        <Route path="/subscription/checkout" element={
+          <Suspense fallback={<PageLoader />}>
+            <BusinessSubscription defaultCheckout={true} />
+          </Suspense>
+        } />
+        <Route path="/subscription/payment-success" element={
+          <Suspense fallback={<PageLoader />}>
+            <SubscriptionPaymentSuccess />
           </Suspense>
         } />
         

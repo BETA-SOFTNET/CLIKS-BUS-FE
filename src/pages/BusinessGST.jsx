@@ -379,12 +379,16 @@ const BusinessGST = () => {
 
     const runReconciliationMutation = useMutation({
         mutationFn: (data) => gstService.runReconciliation(data),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['gstReconciliations'] });
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['gstReconciliations'] });
+            await queryClient.refetchQueries({ queryKey: ['gstReconciliations'] });
             setIsReconcileModalOpen(false);
             setSelectedReconcile(null);
             setReconcileAmountError('');
             alert('Supplier purchase entry reconciled successfully against GSTR-2B dashboard!');
+        },
+        onError: (err) => {
+            alert(err?.response?.data?.message || err?.message || 'Failed to save vendor invoice reconciliation.');
         }
     });
 
@@ -1410,8 +1414,8 @@ const BusinessGST = () => {
                         <h3 style={{ fontSize: '1.1rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>GSTR-2B Purchase ITC Reconciliations</h3>
                         <button onClick={() => { setIsReconcileModalOpen(true); setReconcileAmountError(''); }} style={{ padding: '0.45rem 1rem', borderRadius: '8px', background: '#1D4ED8', color: 'white', border: 'none', fontWeight: '700', cursor: 'pointer', fontSize: '0.85rem' }}>+ Verify Vendor Invoice</button>
                     </div>
-                    <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', overflow: 'hidden' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                    <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', overflowX: 'auto' }}>
+                        <table style={{ width: '100%', minWidth: '950px', borderCollapse: 'collapse', textAlign: 'left' }}>
                             <FilterableTableHead columns={[
                                 { key: 'vendor_gstin', label: 'Vendor GSTIN', placeholder: 'GSTIN' },
                                 { key: 'vendor_name', label: 'Vendor Name', placeholder: 'Name' },

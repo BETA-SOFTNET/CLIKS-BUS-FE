@@ -660,6 +660,8 @@ const BusinessPurchases = () => {
     };
 
     // New Document Form States
+    const [supplierSearch, setSupplierSearch] = useState('');
+    const [isSupplierDropdownOpen, setIsSupplierDropdownOpen] = useState(false);
     const [formHeader, setFormHeader] = useState(() => ({
         purchase_number: `PO-${Math.floor(1000 + Math.random() * 9000)}`,
         purchase_type: 'GST',
@@ -1079,6 +1081,14 @@ const BusinessPurchases = () => {
         e.preventDefault();
 
         if (isSubmitting || createMutation.isPending) return;
+
+        if (createDocType !== 'REQUISITION') {
+            const cleanContact = String(formHeader.contact_number || '').trim();
+            if (cleanContact && cleanContact !== 'Internal Stock Depository' && !/^\d{10}$/.test(cleanContact)) {
+                alert('Contact Phone must be a valid 10-digit mobile number.');
+                return;
+            }
+        }
 
         if (createDocType === 'RETURN') {
             if (!formHeader.supplier_id && !formHeader.supplier_name) {
@@ -2715,87 +2725,147 @@ const BusinessPurchases = () => {
                             <div style={{ background: '#F8FAFC', padding: '1.5rem', borderRadius: '20px', display: 'flex', flexDirection: 'column', gap: '1rem', border: '1px solid #E2E8F0' }}>
                                 <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1E293B', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.4rem' }}><User size={16} /> Supplier Metadata</h4>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
-                                    <div>
+                                    <div style={{ position: 'relative' }}>
                                         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Supplier Name</label>
-                                        <select 
-                                            required 
-                                            value={formHeader.supplier_id || ''} 
-                                            onChange={(e) => {
-                                                const selectedId = e.target.value;
-                                                if (selectedId === 'internal_main') {
-                                                    setCreateDocType('REQUISITION');
-                                                    setFormHeader({ 
-                                                        ...formHeader, 
-                                                        supplier_id: 'internal_main',
-                                                        supplier_name: 'Main Showroom',
-                                                        supplier_gstin: 'INTERNAL-TRANSFER',
-                                                        billing_address: 'Main Showroom / Central Warehouse',
-                                                        contact_number: 'Internal Stock Depository',
-                                                        purchase_type: 'INTERNAL',
-                                                        payment_mode: 'Internal Transfer'
-                                                    });
-                                                    return;
-                                                }
-                                                const supp = combinedSuppliers.find(s => String(s.id || s.supplier_id) === String(selectedId));
-                                                if (supp) {
-                                                    setFormHeader({ 
-                                                        ...formHeader, 
-                                                        supplier_id: supp.id || supp.supplier_id,
-                                                        supplier_name: supp.name || supp.supplier_name || '',
-                                                        supplier_gstin: supp.gstin || supp.gst_number || '',
-                                                        billing_address: supp.address || supp.billing_address || '',
-                                                        contact_number: supp.phone || supp.phone_number || supp.mobile || ''
-                                                    });
-                                                    if (createDocType === 'RETURN') {
-                                                        setFormItems([{
-                                                            product_id: '',
-                                                            product_name: '',
-                                                            sku: '',
-                                                            batch_number: '',
-                                                            expiry_date: '',
-                                                            quantity: 1,
-                                                            free_quantity: 0,
-                                                            primary_unit: 'pcs',
-                                                            purchase_price: 0,
-                                                            discount: 0,
-                                                            gst_percentage: 18
-                                                        }]);
-                                                    }
-                                                }
-                                            }} 
-                                            style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '700', color: '#0F172A' }}
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsSupplierDropdownOpen(prev => !prev)}
+                                            style={{
+                                                width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0',
+                                                background: 'white', fontWeight: '700', color: formHeader.supplier_id ? '#0F172A' : '#64748B',
+                                                textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer'
+                                            }}
                                         >
-                                            <option value="">-- Select Active Supplier --</option>
-                                            <option value="internal_main" style={{ color: '#4F46E5', fontWeight: '800' }}>
-                                                🏢 Main Showroom (Internal Stock Requisition)
-                                            </option>
-                                            {(() => {
-                                                const registered = combinedSuppliers.filter(s => s.is_cliks_registered || s.status === 'CONNECTED' || s.is_network_partner);
-                                                const unregistered = combinedSuppliers.filter(s => !(s.is_cliks_registered || s.status === 'CONNECTED' || s.is_network_partner));
-                                                return (
-                                                    <>
-                                                        {registered.length > 0 && (
-                                                            <optgroup label="✨ Cliks App Registered Suppliers">
-                                                                {registered.map(s => (
-                                                                    <option key={s.id || s.supplier_id} value={s.id || s.supplier_id}>
-                                                                        ✨ {s.name || s.supplier_name} {s.company_name ? `(${s.company_name})` : ''} [Cliks App]
-                                                                    </option>
-                                                                ))}
-                                                            </optgroup>
-                                                        )}
-                                                        {unregistered.length > 0 && (
-                                                            <optgroup label="📋 Local Suppliers / Manual Vendors">
-                                                                {unregistered.map(s => (
-                                                                    <option key={s.id || s.supplier_id} value={s.id || s.supplier_id}>
-                                                                        {s.name || s.supplier_name} {s.company_name ? `(${s.company_name})` : ''} [Invite via WhatsApp]
-                                                                    </option>
-                                                                ))}
-                                                            </optgroup>
-                                                        )}
-                                                    </>
-                                                );
-                                            })()}
-                                        </select>
+                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                {formHeader.supplier_id === 'internal_main'
+                                                    ? '🏢 Main Showroom (Internal Stock Requisition)'
+                                                    : (formHeader.supplier_name || '-- Select Active Supplier --')}
+                                            </span>
+                                            <ChevronDown size={16} style={{ flexShrink: 0, color: '#64748B' }} />
+                                        </button>
+
+                                        {isSupplierDropdownOpen && (
+                                            <div style={{
+                                                position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 80, marginTop: '4px',
+                                                background: 'white', borderRadius: '14px', border: '1px solid #E2E8F0',
+                                                boxShadow: '0 15px 30px -5px rgba(0,0,0,0.15)', padding: '0.5rem',
+                                                minWidth: '280px', maxHeight: '280px', display: 'flex', flexDirection: 'column', gap: '0.35rem'
+                                            }}>
+                                                <div style={{ position: 'relative' }}>
+                                                    <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+                                                    <input
+                                                        type="text"
+                                                        autoFocus
+                                                        value={supplierSearch}
+                                                        onChange={(e) => setSupplierSearch(e.target.value)}
+                                                        placeholder="Search supplier name, company, or phone..."
+                                                        style={{ width: '100%', padding: '0.5rem 0.75rem 0.5rem 2rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.8rem', outline: 'none', boxSizing: 'border-box' }}
+                                                    />
+                                                </div>
+                                                <div style={{ overflowY: 'auto', maxHeight: '210px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                                    {(() => {
+                                                        const q = supplierSearch.trim().toLowerCase();
+                                                        const selectSupp = (selectedId) => {
+                                                            setIsSupplierDropdownOpen(false);
+                                                            setSupplierSearch('');
+                                                            if (selectedId === 'internal_main') {
+                                                                setCreateDocType('REQUISITION');
+                                                                setFormHeader({
+                                                                    ...formHeader,
+                                                                    supplier_id: 'internal_main',
+                                                                    supplier_name: 'Main Showroom',
+                                                                    supplier_gstin: 'INTERNAL-TRANSFER',
+                                                                    billing_address: 'Main Showroom / Central Warehouse',
+                                                                    contact_number: 'Internal Stock Depository',
+                                                                    purchase_type: 'INTERNAL',
+                                                                    payment_mode: 'Internal Transfer'
+                                                                });
+                                                                return;
+                                                            }
+                                                            const supp = combinedSuppliers.find(s => String(s.id || s.supplier_id) === String(selectedId));
+                                                            if (supp) {
+                                                                setFormHeader({
+                                                                    ...formHeader,
+                                                                    supplier_id: supp.id || supp.supplier_id,
+                                                                    supplier_name: supp.name || supp.supplier_name || '',
+                                                                    supplier_gstin: supp.gstin || supp.gst_number || '',
+                                                                    billing_address: supp.address || supp.billing_address || '',
+                                                                    contact_number: String(supp.phone || supp.phone_number || supp.mobile || '').replace(/\D/g, '').slice(0, 10)
+                                                                });
+                                                                if (createDocType === 'RETURN') {
+                                                                    setFormItems([{
+                                                                        product_id: '', product_name: '', sku: '', batch_number: '', expiry_date: '',
+                                                                        quantity: 1, free_quantity: 0, primary_unit: 'pcs', purchase_price: 0, discount: 0, gst_percentage: 18
+                                                                    }]);
+                                                                }
+                                                            }
+                                                        };
+                                                        const filteredSupps = combinedSuppliers.filter(s => {
+                                                            if (!q) return true;
+                                                            const text = `${s.name || ''} ${s.supplier_name || ''} ${s.company_name || ''} ${s.phone || s.mobile || ''}`.toLowerCase();
+                                                            return text.includes(q);
+                                                        });
+                                                        const registered = filteredSupps.filter(s => s.is_cliks_registered || s.status === 'CONNECTED' || s.is_network_partner);
+                                                        const unregistered = filteredSupps.filter(s => !(s.is_cliks_registered || s.status === 'CONNECTED' || s.is_network_partner));
+
+                                                        return (
+                                                            <>
+                                                                {(!q || 'main showroom internal stock requisition'.includes(q)) && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => selectSupp('internal_main')}
+                                                                        style={{ textAlign: 'left', padding: '0.5rem 0.65rem', borderRadius: '8px', border: 'none', background: formHeader.supplier_id === 'internal_main' ? '#EEF2FF' : 'transparent', color: '#4F46E5', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer' }}
+                                                                    >
+                                                                        🏢 Main Showroom (Internal Stock Requisition)
+                                                                    </button>
+                                                                )}
+                                                                {registered.length > 0 && (
+                                                                    <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#059669', padding: '0.35rem 0.5rem 0.15rem', textTransform: 'uppercase' }}>
+                                                                        ✨ Cliks App Registered Suppliers
+                                                                    </div>
+                                                                )}
+                                                                {registered.map(s => {
+                                                                    const sid = s.id || s.supplier_id;
+                                                                    return (
+                                                                        <button
+                                                                            key={sid}
+                                                                            type="button"
+                                                                            onClick={() => selectSupp(sid)}
+                                                                            style={{ textAlign: 'left', padding: '0.45rem 0.65rem', borderRadius: '8px', border: 'none', background: String(formHeader.supplier_id) === String(sid) ? '#ECFDF5' : 'transparent', color: '#0F172A', fontWeight: '600', fontSize: '0.8rem', cursor: 'pointer' }}
+                                                                        >
+                                                                            ✨ {s.name || s.supplier_name} {s.company_name ? `(${s.company_name})` : ''}
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                                {unregistered.length > 0 && (
+                                                                    <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#64748B', padding: '0.35rem 0.5rem 0.15rem', textTransform: 'uppercase' }}>
+                                                                        📋 Local Suppliers / Manual Vendors
+                                                                    </div>
+                                                                )}
+                                                                {unregistered.map(s => {
+                                                                    const sid = s.id || s.supplier_id;
+                                                                    return (
+                                                                        <button
+                                                                            key={sid}
+                                                                            type="button"
+                                                                            onClick={() => selectSupp(sid)}
+                                                                            style={{ textAlign: 'left', padding: '0.45rem 0.65rem', borderRadius: '8px', border: 'none', background: String(formHeader.supplier_id) === String(sid) ? '#F1F5F9' : 'transparent', color: '#0F172A', fontWeight: '600', fontSize: '0.8rem', cursor: 'pointer' }}
+                                                                        >
+                                                                            {s.name || s.supplier_name} {s.company_name ? `(${s.company_name})` : ''}
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                                {filteredSupps.length === 0 && q && !'main showroom internal stock requisition'.includes(q) && (
+                                                                    <div style={{ padding: '0.75rem', fontSize: '0.78rem', color: '#94A3B8', textAlign: 'center' }}>
+                                                                        No supplier found matching "{supplierSearch}"
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        );
+                                                    })()}
+                                                </div>
+                                            </div>
+                                        )}
                                         {(() => {
                                             if (!formHeader.supplier_id || formHeader.supplier_id === 'internal_main') return null;
                                             const selSup = combinedSuppliers.find(s => String(s.id || s.supplier_id) === String(formHeader.supplier_id));
@@ -2828,7 +2898,30 @@ const BusinessPurchases = () => {
                                     </div>
                                     <div>
                                         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Contact Phone</label>
-                                        <input type="text" value={formHeader.contact_number} onChange={(e) => setFormHeader({ ...formHeader, contact_number: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} placeholder="+91 99881..." />
+                                        <input
+                                            type="tel"
+                                            maxLength={createDocType === 'REQUISITION' ? 40 : 10}
+                                            value={formHeader.contact_number}
+                                            onChange={(e) => {
+                                                const val = createDocType === 'REQUISITION'
+                                                    ? e.target.value
+                                                    : e.target.value.replace(/\D/g, '').slice(0, 10);
+                                                setFormHeader({ ...formHeader, contact_number: val });
+                                            }}
+                                            style={{
+                                                width: '100%', padding: '0.8rem', borderRadius: '12px',
+                                                border: (createDocType !== 'REQUISITION' && formHeader.contact_number && formHeader.contact_number !== 'Internal Stock Depository' && !/^\d{10}$/.test(formHeader.contact_number))
+                                                    ? '1.5px solid #EF4444'
+                                                    : '1px solid #E2E8F0',
+                                                outline: 'none'
+                                            }}
+                                            placeholder="10-digit mobile number"
+                                        />
+                                        {createDocType !== 'REQUISITION' && formHeader.contact_number && formHeader.contact_number !== 'Internal Stock Depository' && !/^\d{10}$/.test(formHeader.contact_number) && (
+                                            <div style={{ fontSize: '0.68rem', color: '#DC2626', fontWeight: '700', marginTop: '0.25rem' }}>
+                                                Contact phone must be exactly 10 digits.
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>

@@ -36,6 +36,16 @@ import { useCurrency, useAuth } from '../context';
 
 export const BNX_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@bnxmail\.com$/i;
 
+export const INDIAN_STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+    'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+    'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+    'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+    'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
+    'Ladakh', 'Lakshadweep', 'Puducherry'
+];
+
 export const validateBnxEmail = (email) => {
     if (!email || !email.trim()) return null;
     if (!BNX_EMAIL_REGEX.test(email.trim())) {
@@ -881,6 +891,18 @@ const BusinessWarehouse = () => {
             return;
         }
 
+        const cleanCity = (newWarehouse.city || '').trim();
+        if (!cleanCity || !/^[a-zA-Z\s.-]{2,50}$/.test(cleanCity)) {
+            alert("Please enter a valid City name (at least 2 letters).");
+            return;
+        }
+
+        const cleanState = (newWarehouse.state || '').trim();
+        if (!cleanState || !INDIAN_STATES.some(s => s.toLowerCase() === cleanState.toLowerCase())) {
+            alert("Please select a valid Indian State / UT.");
+            return;
+        }
+
         const emailErr = validateBnxEmail(newWarehouse.email);
         if (emailErr) {
             setWarehouseEmailError(emailErr);
@@ -935,6 +957,18 @@ const BusinessWarehouse = () => {
         const cleanPin = (editWarehouseForm.pincode || '').trim();
         if (!cleanPin || !/^\d{6}$/.test(cleanPin)) {
             alert("Pincode must strictly be a valid 6-digit postal code.");
+            return;
+        }
+
+        const cleanCity = (editWarehouseForm.city || '').trim();
+        if (!cleanCity || !/^[a-zA-Z\s.-]{2,50}$/.test(cleanCity)) {
+            alert("Please enter a valid City name (at least 2 letters).");
+            return;
+        }
+
+        const cleanState = (editWarehouseForm.state || '').trim();
+        if (!cleanState || !INDIAN_STATES.some(s => s.toLowerCase() === cleanState.toLowerCase())) {
+            alert("Please select a valid Indian State / UT.");
             return;
         }
 
@@ -1285,7 +1319,7 @@ const BusinessWarehouse = () => {
 
                 {/* Tab 1: Godown Profiles */}
                 {activeTab === 'profiles' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.5rem' }}>
                         {warehouses.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map((wh) => (
                             <div key={wh.warehouse_id} style={{ background: 'white', borderRadius: '28px', border: '1px solid #E2E8F0', padding: '2rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -2108,14 +2142,15 @@ const BusinessWarehouse = () => {
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>State <span style={{ color: '#EF4444' }}>*</span></label>
-                                    <input 
-                                        required 
-                                        type="text" 
-                                        value={newWarehouse.state} 
-                                        onChange={(e) => setNewWarehouse({ ...newWarehouse, state: e.target.value.replace(/[^a-zA-Z\s-]/g, '').slice(0, 50) })} 
-                                        style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} 
-                                        placeholder="Tamil Nadu" 
-                                    />
+                                    <select
+                                        required
+                                        value={newWarehouse.state}
+                                        onChange={(e) => setNewWarehouse({ ...newWarehouse, state: e.target.value })}
+                                        style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: '600' }}
+                                    >
+                                        <option value="">-- Select State --</option>
+                                        {INDIAN_STATES.map(st => <option key={st} value={st}>{st}</option>)}
+                                    </select>
                                 </div>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
@@ -2147,14 +2182,22 @@ const BusinessWarehouse = () => {
                                     </label>
                                     <input
                                         type="email"
+                                        autoComplete="off"
+                                        pattern="^[a-zA-Z0-9._%+-]+@bnxmail\.com$"
                                         value={newWarehouse.email}
                                         onChange={(e) => {
                                             const val = e.target.value;
                                             setNewWarehouse({ ...newWarehouse, email: val });
                                             if (val && !BNX_EMAIL_REGEX.test(val.trim())) {
-                                                setWarehouseEmailError("Please enter a valid official email address");
+                                                setWarehouseEmailError("Only @bnxmail.com addresses are allowed (e.g., name@bnxmail.com)");
                                             } else {
                                                 setWarehouseEmailError('');
+                                            }
+                                        }}
+                                        onBlur={(e) => {
+                                            const val = (e.target.value || '').trim();
+                                            if (val && !BNX_EMAIL_REGEX.test(val)) {
+                                                setWarehouseEmailError("Only @bnxmail.com addresses are allowed (e.g., name@bnxmail.com)");
                                             }
                                         }}
                                         style={{ 
@@ -2165,7 +2208,7 @@ const BusinessWarehouse = () => {
                                             outline: 'none',
                                             background: warehouseEmailError ? '#FEF2F2' : 'white'
                                         }}
-                                        placeholder="e.g. manager@cliks.com"
+                                        placeholder="e.g. name@bnxmail.com"
                                     />
                                     {warehouseEmailError && (
                                         <p style={{ margin: '0.35rem 0 0 0', color: '#EF4444', fontSize: '0.72rem', fontWeight: '700' }}>

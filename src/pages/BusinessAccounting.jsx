@@ -33,6 +33,7 @@ import {
     MessageSquare,
     Clock,
     Users,
+    Trash2,
     CheckCircle,
     ChevronLeft,
     ChevronRight,
@@ -2217,25 +2218,54 @@ const BusinessAccounting = () => {
                                                         <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.2rem', margin: 0 }}>Balance</p>
                                                         <h3 style={{ fontSize: '1.3rem', fontWeight: '900', color: '#1D4ED8', margin: 0 }}>{formatCurrency(acc.balance || 0)}</h3>
                                                     </div>
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setSelectedAccId(acc.id);
-                                                        }}
-                                                        style={{
-                                                            padding: '0.35rem 0.75rem',
-                                                            borderRadius: '6px',
-                                                            border: '1px solid #DBEAFE',
-                                                            background: isSelected ? '#1D4ED8' : 'white',
-                                                            color: isSelected ? 'white' : '#1D4ED8',
-                                                            fontWeight: '700',
-                                                            fontSize: '0.75rem',
-                                                            cursor: 'pointer',
-                                                            transition: 'all 0.15s ease'
-                                                        }}
-                                                    >
-                                                        History
-                                                    </button>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setSelectedAccId(acc.id);
+                                                                setSelectedAccountForAction(acc);
+                                                                setLedgerSearch('');
+                                                                setLedgerTypeFilter('All');
+                                                                setLedgerStartDate('');
+                                                                setLedgerEndDate('');
+                                                                setIsLedgerModalOpen(true);
+                                                            }}
+                                                            style={{
+                                                                padding: '0.35rem 0.75rem',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid #DBEAFE',
+                                                                background: isSelected ? '#1D4ED8' : 'white',
+                                                                color: isSelected ? 'white' : '#1D4ED8',
+                                                                fontWeight: '700',
+                                                                fontSize: '0.75rem',
+                                                                cursor: 'pointer',
+                                                                transition: 'all 0.15s ease'
+                                                            }}
+                                                        >
+                                                            History
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            title="Delete Bank Account"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleDeleteAccountCheck(acc);
+                                                            }}
+                                                            style={{
+                                                                padding: '0.35rem 0.45rem',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid #FECACA',
+                                                                background: '#FEF2F2',
+                                                                color: '#DC2626',
+                                                                cursor: 'pointer',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center'
+                                                            }}
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         );
@@ -2857,16 +2887,32 @@ const BusinessAccounting = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Reminder Channel</label>
-                                            <select 
-                                                value={reminderForm.channel}
-                                                onChange={(e) => setReminderForm(prev => ({ ...prev, channel: e.target.value }))}
-                                                style={{ width: '100%', padding: '0.5rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem', background: 'white' }}
-                                            >
-                                                <option value="WhatsApp">WhatsApp Message</option>
-                                                <option value="Email">Email Notification</option>
-                                                <option value="SMS">Direct SMS Text</option>
-                                            </select>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '6px' }}>Reminder Channel</label>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                                                {[
+                                                    { value: 'WhatsApp', label: 'WhatsApp' },
+                                                    { value: 'Email', label: 'Email' },
+                                                    { value: 'SMS', label: 'SMS' }
+                                                ].map(ch => (
+                                                    <button
+                                                        key={ch.value}
+                                                        type="button"
+                                                        onClick={() => setReminderForm(prev => ({ ...prev, channel: ch.value }))}
+                                                        style={{
+                                                            padding: '0.5rem 0.6rem',
+                                                            borderRadius: '8px',
+                                                            border: reminderForm.channel === ch.value ? '1.5px solid #0284C7' : '1px solid #CBD5E1',
+                                                            background: reminderForm.channel === ch.value ? '#E0F2FE' : 'white',
+                                                            color: reminderForm.channel === ch.value ? '#0369A1' : '#475569',
+                                                            fontWeight: '800',
+                                                            fontSize: '0.8rem',
+                                                            cursor: 'pointer'
+                                                        }}
+                                                    >
+                                                        {ch.label}
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
                                         <div>
                                             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Template</label>
@@ -2904,9 +2950,10 @@ const BusinessAccounting = () => {
                                                 
                                                 if (reminderForm.channel === 'Email') {
                                                     try {
-                                                        const toEmail = reminderForm.toEmail;
-                                                        if (!toEmail) {
-                                                            alert("Please provide a valid recipient email address.");
+                                                        const toEmail = String(reminderForm.toEmail || '').trim();
+                                                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+                                                        if (!toEmail || !emailRegex.test(toEmail)) {
+                                                            alert("Please provide a valid recipient email address (e.g., name@domain.com).");
                                                             return;
                                                         }
                                                         const bodyContent = reminderForm.template === 'Urgent Overdue Alert' 
@@ -2931,7 +2978,7 @@ const BusinessAccounting = () => {
                                                         });
                                                         
                                                         if (!res.ok) throw new Error('Failed to send email');
-                                                        alert('Email sent successfully!');
+                                                        alert('Reminder dispatched successfully via Email!');
                                                     } catch (e) {
                                                         console.error(e);
                                                         alert('Failed to send email. Please try again.');
@@ -3309,12 +3356,23 @@ const BusinessAccounting = () => {
 
             {/* Record Entry Modal */}
             {isEntryModalOpen && (() => {
-                const activeBankAccounts = dbBankAccounts.length > 0 ? dbBankAccounts : [
-                    { account_name: 'Cash in Hand' },
-                    { account_name: 'HDFC Bank Account' },
-                    { account_name: 'ICICI Bank Account' },
-                    { account_name: 'UPI / Razorpay' }
-                ];
+                const activeBankAccounts = (() => {
+                    const seen = new Set();
+                    const list = [];
+                    const addUnique = (accObj) => {
+                        const label = String(accObj?.account_name || '').trim();
+                        if (!label) return;
+                        const key = label.toLowerCase();
+                        if (!seen.has(key)) {
+                            seen.add(key);
+                            list.push({ ...accObj, account_name: label });
+                        }
+                    };
+                    addUnique({ account_name: 'Cash in Hand' });
+                    addUnique({ account_name: 'UPI / Razorpay' });
+                    (dbBankAccounts || []).forEach(addUnique);
+                    return list;
+                })();
                 const pendingInvoices = dbInvoices.filter(inv => {
                     const dueVal = parseFloat(inv.due_amount !== undefined ? inv.due_amount : (inv.total_amount || inv.amount || 0));
                     return dueVal > 0 && String(inv.status).toLowerCase() !== 'paid';
@@ -3422,9 +3480,11 @@ const BusinessAccounting = () => {
                                                                 )}
                                                             </div>
                                                         ))}
-                                                    {recommendedCustomers.filter(c => !entryForm.customer_name || c.name.toLowerCase().includes(entryForm.customer_name.toLowerCase())).length === 0 && (
-                                                        <div style={{ padding: '0.75rem', fontSize: '0.78rem', color: '#64748B', textAlign: 'center' }}>
-                                                            Use custom customer "{entryForm.customer_name || 'Walk-in'}"
+                                                    {recommendedCustomers.filter(c => !entryForm.customer_name || c.name.toLowerCase().includes(entryForm.customer_name.toLowerCase()) || (c.phone && c.phone.includes(entryForm.customer_name))).length === 0 && (
+                                                        <div style={{ padding: '0.75rem', fontSize: '0.78rem', color: '#DC2626', fontWeight: '700', textAlign: 'center', background: '#FEF2F2' }}>
+                                                            {entryForm.customer_name?.trim()
+                                                                ? `Customer "${entryForm.customer_name.trim()}" is not available in registered customers.`
+                                                                : 'No registered customers found.'}
                                                         </div>
                                                     )}
                                                 </div>

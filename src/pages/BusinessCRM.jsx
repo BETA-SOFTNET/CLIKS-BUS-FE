@@ -1244,6 +1244,22 @@ const BusinessCRM = () => {
 
                 alert('Customer Profile updated successfully!');
             } else {
+                const normGstin = String(payload.gstin || '').trim().toUpperCase();
+                const normEmail = String(payload.email || '').trim().toLowerCase();
+                const normPan = String(payload.pan_number || payload.pan || '').trim().toUpperCase();
+                if (normGstin && customers.some(c => String(c.gstin || '').trim().toUpperCase() === normGstin)) {
+                    alert(`Customer with GSTIN "${normGstin}" already exists.`);
+                    return;
+                }
+                if (normEmail && customers.some(c => String(c.email || '').trim().toLowerCase() === normEmail)) {
+                    alert(`Customer with email "${normEmail}" already exists.`);
+                    return;
+                }
+                if (normPan && customers.some(c => String(c.pan_number || c.pan || '').trim().toUpperCase() === normPan)) {
+                    alert(`Customer with PAN "${normPan}" already exists.`);
+                    return;
+                }
+
                 const createdRes = await crmService.createCustomer(payload);
                 const newCustomer = createdRes?.data?.data || createdRes?.data?.customer || createdRes?.data || {};
                 
