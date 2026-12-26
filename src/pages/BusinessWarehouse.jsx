@@ -2147,14 +2147,22 @@ const BusinessWarehouse = () => {
                                     </label>
                                     <input
                                         type="email"
+                                        autoComplete="off"
+                                        pattern="^[a-zA-Z0-9._%+-]+@bnxmail\.com$"
                                         value={newWarehouse.email}
                                         onChange={(e) => {
                                             const val = e.target.value;
                                             setNewWarehouse({ ...newWarehouse, email: val });
                                             if (val && !BNX_EMAIL_REGEX.test(val.trim())) {
-                                                setWarehouseEmailError("Please enter a valid official email address");
+                                                setWarehouseEmailError("Only @bnxmail.com addresses are allowed (e.g., name@bnxmail.com)");
                                             } else {
                                                 setWarehouseEmailError('');
+                                            }
+                                        }}
+                                        onBlur={(e) => {
+                                            const val = (e.target.value || '').trim();
+                                            if (val && !BNX_EMAIL_REGEX.test(val)) {
+                                                setWarehouseEmailError("Only @bnxmail.com addresses are allowed (e.g., name@bnxmail.com)");
                                             }
                                         }}
                                         style={{ 
@@ -2165,7 +2173,7 @@ const BusinessWarehouse = () => {
                                             outline: 'none',
                                             background: warehouseEmailError ? '#FEF2F2' : 'white'
                                         }}
-                                        placeholder="e.g. manager@cliks.com"
+                                        placeholder="e.g. name@bnxmail.com"
                                     />
                                     {warehouseEmailError && (
                                         <p style={{ margin: '0.35rem 0 0 0', color: '#EF4444', fontSize: '0.72rem', fontWeight: '700' }}>
