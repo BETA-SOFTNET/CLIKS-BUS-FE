@@ -474,12 +474,19 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                         remainingDays: prorationPreview.remainingDays || prorationPreview.totalCycleDays
                     } : {})
                 });
-                try { sessionStorage.removeItem('cliks_checkout_plan'); } catch {}
+                try {
+                    sessionStorage.removeItem('cliks_checkout_plan');
+                    sessionStorage.setItem('cliks_payment_success', JSON.stringify({
+                        planName: cartPlan.name,
+                        orderId: generatedOrderId,
+                        amountPaid: totalWithGst
+                    }));
+                } catch {}
                 setAddonCart({});
                 setCartPlan(null);
                 setProrationPreview(null);
                 setAlignToFinancialYear(false);
-                navigate('/subscription');
+                navigate('/subscription/payment-success');
             }
 
         } catch (err) {
@@ -503,13 +510,19 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                         remainingDays: prorationPreview.remainingDays || prorationPreview.totalCycleDays
                     } : {})
                 });
-                try { sessionStorage.removeItem('cliks_checkout_plan'); } catch {}
+                try {
+                    sessionStorage.removeItem('cliks_checkout_plan');
+                    sessionStorage.setItem('cliks_payment_success', JSON.stringify({
+                        planName: cartPlan.name,
+                        orderId: `SIM_${Date.now()}`,
+                        amountPaid: totalWithGst
+                    }));
+                } catch {}
                 setAddonCart({});
                 setCartPlan(null);
                 setProrationPreview(null);
                 setAlignToFinancialYear(false);
-                alert(`Successfully simulated upgrade to ${cartPlan.name}!`);
-                navigate('/subscription');
+                navigate('/subscription/payment-success');
             }
         } finally {
             setIsProcessing(false);

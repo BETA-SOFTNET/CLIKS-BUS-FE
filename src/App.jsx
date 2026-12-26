@@ -63,6 +63,7 @@ import BusinessAttendance from './pages/BusinessAttendance';
 import BusinessPayroll from './pages/BusinessPayroll';
 import BusinessDelivery from './pages/BusinessDelivery';
 import BusinessSubscription from './pages/BusinessSubscription';
+import SubscriptionPaymentSuccess from './pages/SubscriptionPaymentSuccess';
 import BusinessBarcode from './pages/BusinessBarcode';
 import BusinessCustomization from './pages/BusinessCustomization';
 import BusinessPOS from './pages/BusinessPOS';
@@ -449,6 +450,11 @@ function AppContent() {
         <Route path="/subscription/checkout" element={
           <Suspense fallback={<PageLoader />}>
             <BusinessSubscription defaultCheckout={true} />
+          </Suspense>
+        } />
+        <Route path="/subscription/payment-success" element={
+          <Suspense fallback={<PageLoader />}>
+            <SubscriptionPaymentSuccess />
           </Suspense>
         } />
         
