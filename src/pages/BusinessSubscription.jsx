@@ -2174,14 +2174,14 @@ const BusinessSubscription = () => {
             {activeCategory === 'business' && (
                 <div className="cmp-table-container" style={{ borderRadius: '32px', padding: '2.25rem 2.5rem', marginBottom: '3rem' }}>
                     {/* Header & Controls */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '1.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                            <div className="cmp-header-icon-wrap" style={{ width: '42px', height: '42px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 320px', minWidth: 0 }}>
+                            <div className="cmp-header-icon-wrap" style={{ width: '42px', height: '42px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                 <ShieldCheck size={24} />
                             </div>
-                            <div>
+                            <div style={{ minWidth: 0 }}>
                                 <h3 className="cmp-title" style={{ fontSize: '1.45rem', fontWeight: '900', margin: 0, letterSpacing: '-0.01em' }}>
-                                    Full Subscription Features & Limit Allocation Matrix
+                                    Full Subscription Features
                                 </h3>
                                 <p className="cmp-desc" style={{ fontSize: '0.86rem', margin: '0.2rem 0 0 0', fontWeight: '500' }}>
                                     Comprehensive breakdown across 9 categories (94+ platform features) based on the official Cliks Business Feature Allocation Document.
@@ -2190,21 +2190,7 @@ const BusinessSubscription = () => {
                         </div>
 
                         {/* Search & Global Accordion Controls */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
-                            <span style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '0.45rem 0.9rem',
-                                borderRadius: '999px',
-                                background: '#FEF3C7',
-                                border: '1px solid #FDE68A',
-                                color: '#92400E',
-                                fontSize: '0.78rem',
-                                fontWeight: '750',
-                                whiteSpace: 'nowrap'
-                            }}>
-                                Exclusive of 18% GST
-                            </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', flexShrink: 0, marginLeft: 'auto' }}>
                             {/* Live Search Input */}
                             <div style={{ position: 'relative', minWidth: '280px' }}>
                                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
@@ -2349,8 +2335,8 @@ const BusinessSubscription = () => {
                                         {/* Column 2: Starter Plan */}
                                         <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#059669', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹250<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹3,000 / yr</div>
+                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹249<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹2,988 / yr</div>
                                             {selectedTier === 'Starter Plan' ? (
                                                 <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                                                     Current Plan
@@ -2484,7 +2470,23 @@ const BusinessSubscription = () => {
                                         </th>
 
                                         {/* Column 6: Elite Suite */}
-                                        <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                        <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', position: 'relative', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                            <div style={{ 
+                                                position: 'absolute', 
+                                                top: '-1px', 
+                                                left: '50%', 
+                                                transform: 'translateX(-50%)', 
+                                                background: '#F59E0B', 
+                                                color: '#1E293B', 
+                                                fontSize: '0.62rem', 
+                                                fontWeight: '900', 
+                                                padding: '0.15rem 0.6rem', 
+                                                borderRadius: '0 0 6px 6px',
+                                                letterSpacing: '0.04em',
+                                                textTransform: 'uppercase'
+                                            }}>
+                                                FEATURED
+                                            </div>
                                             <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Elite</div>
                                             <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹2,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
                                             <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹29,988 / yr</div>
