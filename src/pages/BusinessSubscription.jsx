@@ -400,12 +400,12 @@ const BusinessSubscription = () => {
         business: [
             {
                 name: 'Starter Plan',
-                priceAnnually: 3000,
-                originalPrice: 4999,
+                priceAnnually: 2988,
+                originalPrice: 2499,
                 desc: 'Starter subscription for micro shops & single-branch stores.',
                 icon: Store,
                 color: '#059669',
-                badge: 'Tier 1: Starter (₹250/mo)',
+                badge: 'Tier 1: Starter (₹249/mo)',
                 features: [
                     'Sub-IDs Locked • 5,000 Sales Invoices & 2,500 Purchase Bills / yr',
                     'Active Stock SKUs & Product Master (HSN/Barcode)',
@@ -418,7 +418,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Micro Plan',
                 priceAnnually: 6996,
-                originalPrice: 9999,
+                originalPrice: 4999,
                 desc: 'Ideal for emerging single-branch retail & growing SMBs.',
                 icon: ShieldCheck,
                 color: '#16A34A',
@@ -435,7 +435,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Standard Plan',
                 priceAnnually: 10788,
-                originalPrice: 15999,
+                originalPrice: 7999,
                 desc: 'Designed for multi-branch retail, full PO workflows & automated compliance.',
                 icon: Award,
                 color: '#2563EB',
@@ -452,7 +452,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Growth Plan',
                 priceAnnually: 17988,
-                originalPrice: 24999,
+                originalPrice: 12499,
                 desc: 'Built for scaling businesses and multi-site operations.',
                 icon: Zap,
                 color: '#064E3B',
@@ -469,7 +469,7 @@ const BusinessSubscription = () => {
             {
                 name: 'Elite Suite',
                 priceAnnually: 29988,
-                originalPrice: 39999,
+                originalPrice: 19999,
                 desc: 'Absolute control for national distribution networks.',
                 icon: Crown,
                 color: '#0D9488',
@@ -1712,15 +1712,20 @@ const BusinessSubscription = () => {
 
                         const currentCategoryKey = activeCategory === 'betaclub' ? (betaSubCategory === 'investor' ? 'betaclub_investor' : 'betaclub_product') : activeCategory;
                         const activeModulePlan =
-                            currentCategoryKey === 'business' ? (user?.active_subscriptions?.business?.plan || user?.tier || 'Free Plan') :
+                            currentCategoryKey === 'business'
+                                ? (selectedTier === 'Trial Plan' || String(user?.tier || '').toLowerCase().includes('trial')
+                                    ? 'Trial Plan'
+                                    : (user?.active_subscriptions?.business?.plan || user?.tier || 'Free Plan'))
+                                :
                             currentCategoryKey === 'ca' ? (user?.active_subscriptions?.fin_pro?.plan || user?.finpro_plan || null) :
                             currentCategoryKey === 'betaclub_investor' ? (user?.active_subscriptions?.investor?.plan || user?.investor_plan || (localStorage.getItem('cliks_investor_active') === 'true' ? 'Basic Investor' : null)) :
                             currentCategoryKey === 'betaclub_product' ? (user?.active_subscriptions?.poster?.plan || user?.poster_plan || (localStorage.getItem('cliks_poster_active') === 'true' ? 'Monthly Innovator' : null)) : null;
 
-                        const isActive = tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business');
-                        const currentRank = getTierRank(activeModulePlan);
+                        const isOnTrialOrFree = !activeModulePlan || /trial|free/i.test(String(activeModulePlan));
+                        const isActive = !isOnTrialOrFree && (tier.name === activeModulePlan || (tier.name === selectedTier && currentCategoryKey === 'business'));
+                        const currentRank = isOnTrialOrFree ? 0 : getTierRank(activeModulePlan);
                         const cardRank = getTierRank(tier.name);
-                        const isDowngradeBlocked = !isActive && currentRank > 0 && cardRank > 0 && cardRank < currentRank;
+                        const isDowngradeBlocked = !isOnTrialOrFree && !isActive && currentRank > 0 && cardRank > 0 && cardRank < currentRank;
 
                         const tierThemes = {
                             'Micro Plan': {
@@ -1932,14 +1937,19 @@ const BusinessSubscription = () => {
                                     border: '1px solid #E2E8F0',
                                     borderRadius: '14px',
                                     padding: '0.9rem 1rem',
-                                    marginBottom: '0.95rem'
+                                    marginBottom: '0.95rem',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    textAlign: 'center'
                                 }}>
                                     {originalPrice != null && (
-                                        <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#94A3B8', textDecoration: 'line-through', marginBottom: '0.2rem' }}>
+                                        <div style={{ fontSize: '0.82rem', fontWeight: '600', color: '#94A3B8', textDecoration: 'line-through', marginBottom: '0.2rem', textAlign: 'center' }}>
                                             {formatCurrency(originalPrice)}/mo
                                         </div>
                                     )}
-                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '0.3rem' }}>
                                         <span className="plan-price" style={{ fontSize: '1.75rem', fontWeight: '900', color: '#0F172A', lineHeight: 1.1 }}>
                                             {formatCurrency(monthlyEquiv)}
                                         </span>
@@ -1948,11 +1958,11 @@ const BusinessSubscription = () => {
                                         </span>
                                     </div>
                                     {isAnnual ? (
-                                        <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem' }}>
+                                        <div style={{ fontSize: '0.77rem', fontWeight: '600', color: '#475569', marginTop: '0.35rem', textAlign: 'center' }}>
                                             Billed annually at {formatCurrency(price)} / yr
                                         </div>
                                     ) : (
-                                        <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748B', marginTop: '0.35rem' }}>
+                                        <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#64748B', marginTop: '0.35rem', textAlign: 'center' }}>
                                             (Billed every month)
                                         </div>
                                     )}
