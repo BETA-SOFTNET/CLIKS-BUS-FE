@@ -2934,9 +2934,10 @@ const BusinessAccounting = () => {
                                                 
                                                 if (reminderForm.channel === 'Email') {
                                                     try {
-                                                        const toEmail = reminderForm.toEmail;
-                                                        if (!toEmail) {
-                                                            alert("Please provide a valid recipient email address.");
+                                                        const toEmail = String(reminderForm.toEmail || '').trim();
+                                                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+                                                        if (!toEmail || !emailRegex.test(toEmail)) {
+                                                            alert("Please provide a valid recipient email address (e.g., name@domain.com).");
                                                             return;
                                                         }
                                                         const bodyContent = reminderForm.template === 'Urgent Overdue Alert' 
