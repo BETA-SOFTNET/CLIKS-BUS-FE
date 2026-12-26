@@ -84,6 +84,7 @@ const BusinessSubscription = () => {
     const [cartPlan, setCartPlan] = useState(null);
     const [isCartModalOpen, setIsCartModalOpen] = useState(false);
     const [prorationPreview, setProrationPreview] = useState(null);
+    const [alignToFinancialYear, setAlignToFinancialYear] = useState(false);
     const [addonCart, setAddonCart] = useState({});
     const [cloudStorageTier, setCloudStorageTier] = useState('10gb');
 
@@ -253,10 +254,11 @@ const BusinessSubscription = () => {
         }
         
         setProrationPreview(null);
+        setAlignToFinancialYear(false);
         setCartPlan(tier);
         setIsCartModalOpen(true);
 
-        // Fetch day-exact proration preview from backend
+        // Fetch day-exact proration preview from backend (normal cycle by default)
         const targetCategory = isFinProTier ? 'fin_pro' : (activeCategory === 'investor' ? 'investor' : (activeCategory === 'poster' ? 'poster' : 'business'));
         const newPlanPrice = getPlanBasePrice(tier);
         apiClient.post('/profile/subscription/preview-switch', {
@@ -272,10 +274,32 @@ const BusinessSubscription = () => {
         }).catch(() => {});
     };
 
+    const handleToggleFyCycle = async (checked) => {
+        setAlignToFinancialYear(checked);
+        if (!cartPlan) return;
+        const isFinProTier = (cartPlan.name && cartPlan.name.startsWith('Fin-Pro')) || activeCategory === 'ca';
+        const targetCategory = isFinProTier ? 'fin_pro' : (activeCategory === 'investor' ? 'investor' : (activeCategory === 'poster' ? 'poster' : 'business'));
+        try {
+            const res = await apiClient.post('/profile/subscription/preview-switch', {
+                category: targetCategory,
+                newPlanName: cartPlan.name,
+                newPlanPrice: getPlanBasePrice(cartPlan),
+                billingCycle: checked ? 'fy_annual' : 'yearly'
+            });
+            const data = res?.data?.data || res?.data || res;
+            if (data && data.newPlanName) {
+                setProrationPreview(data);
+            }
+        } catch (_) {}
+    };
+
     const executeGatewayPayment = async () => {
         if (!cartPlan) return;
         const planBase = getPlanBasePrice(cartPlan);
-        const effectivePlanCharge = prorationPreview?.isProratedUpgrade ? Number(prorationPreview.payableExclGst) : planBase;
+        const isFyActive = alignToFinancialYear && prorationPreview?.isFyAligned;
+        const effectivePlanCharge = (prorationPreview?.isProratedUpgrade || isFyActive)
+            ? Number(prorationPreview.payableExclGst)
+            : planBase;
         const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
         const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
         const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
@@ -327,16 +351,17 @@ const BusinessSubscription = () => {
                     totalPaid: totalWithGst,
                     gstAmount,
                     planBasePrice: planBase,
-                    ...(prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry ? {
+                    ...((prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry) || (isFyActive && prorationPreview?.newExpiryDate) ? {
                         preserveExpiryDate: prorationPreview.newExpiryDate,
                         preserveStartDate: prorationPreview.startDate,
-                        remainingDays: prorationPreview.remainingDays
+                        remainingDays: prorationPreview.remainingDays || prorationPreview.totalCycleDays
                     } : {})
                 });
                 setIsCartModalOpen(false);
                 setAddonCart({});
                 setCartPlan(null);
                 setProrationPreview(null);
+                setAlignToFinancialYear(false);
             }
 
         } catch (err) {
@@ -353,16 +378,17 @@ const BusinessSubscription = () => {
                     totalPaid: totalWithGst,
                     gstAmount,
                     planBasePrice: planBase,
-                    ...(prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry ? {
+                    ...((prorationPreview?.isProratedUpgrade && prorationPreview?.keepsOriginalExpiry) || (isFyActive && prorationPreview?.newExpiryDate) ? {
                         preserveExpiryDate: prorationPreview.newExpiryDate,
                         preserveStartDate: prorationPreview.startDate,
-                        remainingDays: prorationPreview.remainingDays
+                        remainingDays: prorationPreview.remainingDays || prorationPreview.totalCycleDays
                     } : {})
                 });
                 setIsCartModalOpen(false);
                 setAddonCart({});
                 setCartPlan(null);
                 setProrationPreview(null);
+                setAlignToFinancialYear(false);
                 alert(`Successfully simulated upgrade to ${cartPlan.name}!`);
             }
         } finally {
@@ -2808,7 +2834,10 @@ const BusinessSubscription = () => {
             {isCartModalOpen && cartPlan && (() => {
                 const planBase = getPlanBasePrice(cartPlan);
                 const planRank = getTierRank(cartPlan.name);
-                const effectivePlanCharge = prorationPreview?.isProratedUpgrade ? Number(prorationPreview.payableExclGst) : planBase;
+                const isFyActive = alignToFinancialYear && prorationPreview?.isFyAligned;
+                const effectivePlanCharge = (prorationPreview?.isProratedUpgrade || isFyActive)
+                    ? Number(prorationPreview.payableExclGst)
+                    : planBase;
                 const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
                 const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
                 const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
@@ -2982,6 +3011,34 @@ const BusinessSubscription = () => {
                                     gap: '6px',
                                     fontSize: '0.84rem'
                                 }}>
+                                    {!prorationPreview?.isProratedUpgrade && (
+                                        <label style={{
+                                            display: 'flex',
+                                            alignItems: 'flex-start',
+                                            gap: '10px',
+                                            padding: '10px 12px',
+                                            borderRadius: '10px',
+                                            background: alignToFinancialYear ? '#ECFDF5' : '#FFFFFF',
+                                            border: alignToFinancialYear ? '1.5px solid #10B981' : '1px solid #CBD5E1',
+                                            cursor: 'pointer',
+                                            marginBottom: '6px'
+                                        }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={alignToFinancialYear}
+                                                onChange={(e) => handleToggleFyCycle(e.target.checked)}
+                                                style={{ marginTop: '3px', width: '16px', height: '16px', accentColor: '#059669', cursor: 'pointer' }}
+                                            />
+                                            <div style={{ fontSize: '0.76rem', lineHeight: 1.4, color: '#334155' }}>
+                                                <div style={{ fontWeight: '800', color: '#064E3B' }}>
+                                                    Align Billing Cycle to Indian Financial Year (April 1 – March 31)
+                                                </div>
+                                                <div style={{ color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
+                                                    Optional: Check this box to add prorated days from today until the upcoming April 1 plus 1 full Financial Year (April 1 to next April 1). Leave unchecked for a normal 1-year subscription.
+                                                </div>
+                                            </div>
+                                        </label>
+                                    )}
                                     {prorationPreview?.isProratedUpgrade ? (
                                         <>
                                             <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#0F766E', background: '#CCFBF1', padding: '4px 8px', borderRadius: '6px', marginBottom: '4px' }}>
@@ -2998,6 +3055,22 @@ const BusinessSubscription = () => {
                                             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0F172A', fontWeight: '700' }}>
                                                 <span>Prorated Plan Difference</span>
                                                 <span>{formatCurrency(effectivePlanCharge)}</span>
+                                            </div>
+                                        </>
+                                    ) : isFyActive ? (
+                                        <>
+                                            <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#065F46', background: '#D1FAE5', padding: '4px 8px', borderRadius: '6px', marginBottom: '4px' }}>
+                                                FY-Aligned Cycle • Valid until {new Date(prorationPreview.newExpiryDate).toLocaleDateString()} ({prorationPreview.totalCycleDays} days)
+                                            </div>
+                                            {prorationPreview.stubDays > 0 && (
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                                    <span>Days until April 1 ({prorationPreview.stubDays} days)</span>
+                                                    <span>{formatCurrency(prorationPreview.stubAmount)}</span>
+                                                </div>
+                                            )}
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
+                                                <span>Full Financial Year (Apr 1 – Apr 1)</span>
+                                                <span>{formatCurrency(prorationPreview.fullYearAmount)}</span>
                                             </div>
                                         </>
                                     ) : (
