@@ -1173,7 +1173,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
             sno: 'S.No',
             description: 'Description',
             hsn: 'HSN',
-            price: 'Single Piece Price',
+            price: 'Price',
             qty: 'Qty',
             unit: 'Unit',
             discount: 'Dis (% & Flat)',
@@ -1760,6 +1760,18 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         }));
     };
 
+    const resolveProductTaxRate = (prod) => {
+        if (!prod) return 18;
+        const candidates = [prod.gst_percentage, prod.gst_rate, prod.gst, prod.tax_rate, prod.tax_percentage];
+        for (const raw of candidates) {
+            if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+                const parsed = parseFloat(String(raw).replace(/[^0-9.]/g, ''));
+                if (!isNaN(parsed)) return parsed;
+            }
+        }
+        return 18;
+    };
+
     const handleItemChange = (index, field, value) => {
         const newItems = [...formData.items];
         
@@ -1779,7 +1791,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                     price: parseFloat(selectedProd.selling_price || selectedProd.price || 0),
                     purchase_price: parseFloat(selectedProd.purchase_price || 0),
                     hsn_code: selectedProd.hsn_code || selectedProd.sku || '',
-                    tax_rate: (selectedProd.gst_percentage !== undefined && selectedProd.gst_percentage !== null) ? parseInt(selectedProd.gst_percentage, 10) : ((selectedProd.tax_percentage !== undefined && selectedProd.tax_percentage !== null) ? parseInt(selectedProd.tax_percentage, 10) : 18),
+                    tax_rate: resolveProductTaxRate(selectedProd),
                     unit: assignedUnit,
                     quantity: defaultQty,
                     free_quantity: newItems[index].free_quantity || 0,
@@ -1807,7 +1819,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                         price: parseFloat(selectedInvItem.price || 0),
                         purchase_price: parseFloat(selectedInvItem.purchase_price || 0),
                         hsn_code: selectedInvItem.hsn_sac || '',
-                        tax_rate: parseInt(selectedInvItem.gst_rate || 18),
+                        tax_rate: resolveProductTaxRate(selectedInvItem),
                         unit: assignedUnit,
                         quantity: defaultQty,
                         free_quantity: newItems[index].free_quantity || 0,
@@ -3410,7 +3422,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                             fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
                         }}
                     >
-                        Hold Cart
+                        Hold
                     </button>
                     {heldCarts.length > 0 && (
                         <button
@@ -3459,7 +3471,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                             fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
                         }}
                     >
-                        <Settings size={15} /> Invoice Settings
+                        <Settings size={15} /> Settings
                     </button>
                     {!activeConfig.noInvoicePreview && (
                         <button 
@@ -3480,10 +3492,9 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                 fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer'
                             }}
                         >
-                            <Eye size={15} /> {showLivePreview ? 'Hide Real-time Preview' : 'Live Preview Mode'}
+                            <Eye size={15} /> {showLivePreview ? 'Hide Preview' : 'Preview'}
                         </button>
                     )}
-                    <button onClick={handleExitInvoiceWorkspace} title="Close" style={{ border: 'none', background: '#F1F5F9', padding: '0.4rem', borderRadius: '8px', cursor: 'pointer', display: 'flex', color: '#64748B' }}><X size={18} /></button>
                 </div>
             </div>
             <div className="billing-modal-body" style={{ display: 'flex', flex: 1, overflow: 'hidden', minHeight: 0 }}>
@@ -3861,7 +3872,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                 <span>{h.sNo || 'S.No'}</span>
                                                 <span>{h.description || 'Description'}</span>
                                                 {showHsn && <span>{h.hsn || 'HSN'}</span>}
-                                                <span>{h.price || 'Single Piece Price'}</span>
+                                                <span>{h.price && h.price !== 'Single Piece Price' ? h.price : 'Price'}</span>
                                                 <span>{h.qty || 'Qty'}</span>
                                                 {showFree && <span>{h.free || 'Free'}</span>}
                                                 <span>{h.unit || 'Unit'}</span>
@@ -3916,9 +3927,11 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                                                 .map(prod => {
                                                                                     const pLoc = String(prod.warehouse_id || prod.warehouse || '').trim();
                                                                                     const locTag = (!pLoc || ['main store', 'main showroom', 'main godown', 'main-store', 'general'].includes(pLoc.toLowerCase())) ? 'Main Showroom' : pLoc;
+                                                                                    const prodPrice = parseFloat(prod.selling_price ?? prod.price ?? 0) || 0;
+                                                                                    const prodGst = resolveProductTaxRate(prod);
                                                                                     return (
                                                                                         <option key={`prod-${prod.id}`} value={prod.name || prod.product_name}>
-                                                                                            📦 [{locTag}] {prod.sku || 'N/A'} - Stock: {prod.quantity || 0}
+                                                                                            📦 [{locTag}] {prod.sku || 'N/A'} - ₹{prodPrice} - GST {prodGst}% - Stock: {prod.quantity || 0}
                                                                                         </option>
                                                                                     );
                                                                                 });
@@ -3931,9 +3944,13 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                                                     const stockQty = parseFloat(inv.quantity != null ? inv.quantity : (inv.stock != null ? inv.stock : 0)) || 0;
                                                                                     return stockQty > 0 || (item.description && item.description === inv.name);
                                                                                 })
-                                                                                .map(inv => (
-                                                                                    <option key={`inv-${inv.id}`} value={inv.name}>📋 {inv.sku || 'N/A'} - Stock: {inv.quantity || 0}</option>
-                                                                                ));
+                                                                                .map(inv => {
+                                                                                    const invPrice = parseFloat(inv.price ?? inv.selling_price ?? 0) || 0;
+                                                                                    const invGst = resolveProductTaxRate(inv);
+                                                                                    return (
+                                                                                        <option key={`inv-${inv.id}`} value={inv.name}>📋 {inv.sku || 'N/A'} - ₹{invPrice} - GST {invGst}% - Stock: {inv.quantity || 0}</option>
+                                                                                    );
+                                                                                });
                                                                         })()}
                                                                     </datalist>
                                                                 )}
@@ -3949,7 +3966,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                                 value={item.price}
                                                                 disabled={!isMainBranch}
                                                                 readOnly={!isMainBranch}
-                                                                title={!isMainBranch ? "Price can only be set by Main Branch" : "Single Piece Price"}
+                                                                title={!isMainBranch ? "Price can only be set by Main Branch" : "Price"}
                                                                 onWheel={(e) => e.target.blur()}
                                                                 onKeyDown={(e) => { if (e.key === '-' || e.key === 'e' || e.key === 'E') e.preventDefault(); }}
                                                                 onChange={(e) => {
