@@ -3007,6 +3007,52 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         return () => window.removeEventListener('popstate', handlePopState);
     }, [isHistoryModalOpen, viewingInvoice, showLivePreview, isModalOpen]);
 
+    const handleExchangeInvoice = (invoice = null) => {
+        setEditingInvoice(null);
+        setIsExchangeMode(true);
+        if (invoice) {
+            const selectedCustomer = customers?.find(c => c.name === invoice.client_name);
+            setSelectedCustomerObject(selectedCustomer || null);
+            const parsedItems = invoice.items ? (typeof invoice.items === 'string' ? JSON.parse(invoice.items) : invoice.items) : [];
+            const mappedItems = Array.isArray(parsedItems) && parsedItems.length > 0
+                ? parsedItems.map(it => ({
+                    description: it.description || it.product_name || it.name || '',
+                    product_id: it.product_id || null,
+                    inventory_id: it.inventory_id || null,
+                    hsn_code: it.hsn_code || '',
+                    price: parseFloat(it.price) || 0,
+                    quantity: parseFloat(it.quantity) || 1,
+                    free_quantity: 0,
+                    unit: it.unit || 'Pcs',
+                    discount_percent: parseFloat(it.discount_percent) || 0,
+                    discount_amount: parseFloat(it.discount_amount) || 0,
+                    tax_rate: parseFloat(it.tax_rate) || 18,
+                    total: parseFloat(it.total) || ((parseFloat(it.price) || 0) * (parseFloat(it.quantity) || 1))
+                }))
+                : [{ description: '', hsn_code: '', price: 0, quantity: 1, free_quantity: 0, unit: 'Pcs', discount_percent: 0, discount_amount: 0, tax_rate: 18, total: 0 }];
+            const totals = calculateTotals(mappedItems, invoice.tax_type || 'GST', {});
+            setFormData(prev => ({
+                ...prev,
+                client_name: invoice.client_name || '',
+                client_email: invoice.client_email || '',
+                client_gstin: invoice.client_gstin || '',
+                client_address: invoice.client_address || '',
+                invoice_type: 'Return',
+                tax_type: invoice.tax_type || 'GST',
+                notes: `Exchange against ${invoice.invoice_number || `INV-${invoice.id}`}`,
+                items: mappedItems,
+                ...totals
+            }));
+        } else {
+            setFormData(prev => ({
+                ...prev,
+                invoice_type: 'Return',
+                notes: 'Customer Exchange Bill'
+            }));
+        }
+        setIsModalOpen(true);
+    };
+
     const handleEdit = (invoice) => {
         if (activeConfig.passcodeTxn) {
             const pin = prompt("Enter Security Passcode to authorize transaction edit:");
@@ -4788,9 +4834,44 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                         {isInvoiceOnly ? 'Create and generate client invoices directly.' : 'Manage client invoices and accounts receivable.'}
                     </p>
                 </div>
-                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     {!isInvoiceOnly && (
                         <>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    queryClient.invalidateQueries({ queryKey: ['invoices'] });
+                                    queryClient.invalidateQueries({ queryKey: ['salesOrders'] });
+                                    queryClient.invalidateQueries({ queryKey: ['returns'] });
+                                    queryClient.invalidateQueries({ queryKey: ['products'] });
+                                    queryClient.invalidateQueries({ queryKey: ['customers'] });
+                                }}
+                                title="Refresh Sales Invoices"
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.4rem',
+                                    padding: '0.65rem 0.9rem', borderRadius: '10px',
+                                    background: '#FFF', color: '#0F172A', border: '1px solid #E2E8F0',
+                                    fontWeight: '800', cursor: 'pointer', fontSize: '0.82rem',
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+                                }}
+                            >
+                                <RefreshCw size={15} />
+                                Refresh
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleExchangeInvoice(null)}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.45rem',
+                                    padding: '0.65rem 0.95rem', borderRadius: '10px',
+                                    background: '#FEF3C7', color: '#92400E', border: '1px solid #FDE68A',
+                                    fontWeight: '800', cursor: 'pointer', fontSize: '0.82rem',
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+                                }}
+                            >
+                                <RotateCcw size={15} />
+                                Exchange Bill
+                            </button>
                             <button 
                                 onClick={() => setIsTemplatesModalOpen(true)}
                             style={{ 
@@ -6048,6 +6129,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                 <button onClick={() => handleViewHistory(inv)} title="Invoice Audit Trail" style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', color: '#4F46E5', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><History size={14} /></button>
                                                 <button onClick={() => handleSendReminder(inv)} title="WhatsApp Reminder" style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', color: '#0D9488', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Share2 size={14} /></button>
                                                 <button onClick={() => handlePrint(inv)} title="Print Invoice" style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', color: '#BE185D', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Printer size={14} /></button>
+                                                <button onClick={() => handleExchangeInvoice(inv)} title="Exchange / Replace Items" style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FEF3C7', color: '#92400E', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><RotateCcw size={14} /></button>
                                                 <button onClick={(e) => { e.stopPropagation(); handleOpenEwayModalForInvoice(inv); }} title="Generate e-Way Bill for Invoice" style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Truck size={14} /></button>
                                                 <button onClick={() => handleEdit(inv)} style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #E2E8F0', background: 'white', color: '#64748B', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Edit2 size={14} /></button>
                                                 <button onClick={() => handleDelete(inv.id)} style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #FEE2E2', background: 'white', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Trash2 size={14} /></button>
