@@ -370,6 +370,7 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                 category: targetCategory,
                 newPlanName: cartPlan.name,
                 newPlanPrice: getPlanBasePrice(cartPlan),
+                addonsSubtotal,
                 billingCycle: checked ? 'fy_annual' : 'yearly'
             });
             const data = res?.data?.data || res?.data || res;
@@ -407,15 +408,16 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
             return;
         }
         const planBase = getPlanBasePrice(cartPlan);
-        const fyFallback = alignToFinancialYear ? computeFinancialYearCycleClient(planBase) : null;
+        const combinedAnnual = planBase + addonsSubtotal;
+        const fyFallback = alignToFinancialYear ? computeFinancialYearCycleClient(combinedAnnual) : null;
+        const canUseServerFy = prorationPreview?.isFyAligned && Math.abs(Number(prorationPreview?.fullYearAmount || 0) - combinedAnnual) < 0.01;
         const effectiveFyData = alignToFinancialYear
-            ? (prorationPreview?.isFyAligned ? prorationPreview : fyFallback)
+            ? (canUseServerFy ? prorationPreview : fyFallback)
             : null;
-        const isFyActive = Boolean(alignToFinancialYear && effectiveFyData?.isFyAligned);
-        const effectivePlanCharge = prorationPreview?.isProratedUpgrade
-            ? Number(prorationPreview.payableExclGst)
-            : (isFyActive ? Number(effectiveFyData.payableExclGst) : planBase);
-        const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
+        const isFyActive = Boolean(alignToFinancialYear && !prorationPreview?.isProratedUpgrade && effectiveFyData?.isFyAligned);
+        const subtotalExclGst = prorationPreview?.isProratedUpgrade
+            ? Number(prorationPreview.payableExclGst) + addonsSubtotal
+            : (isFyActive ? Number(effectiveFyData.payableExclGst) : combinedAnnual);
         const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
         const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
 
@@ -1547,15 +1549,19 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
             {isCheckoutPage && cartPlan ? (() => {
                 const planBase = getPlanBasePrice(cartPlan);
                 const planRank = getTierRank(cartPlan.name);
-                const fyFallback = alignToFinancialYear ? computeFinancialYearCycleClient(planBase) : null;
+                const combinedAnnual = planBase + addonsSubtotal;
+                const fyFallback = alignToFinancialYear ? computeFinancialYearCycleClient(combinedAnnual) : null;
+                const canUseServerFy = prorationPreview?.isFyAligned && Math.abs(Number(prorationPreview?.fullYearAmount || 0) - combinedAnnual) < 0.01;
                 const effectiveFyData = alignToFinancialYear
-                    ? (prorationPreview?.isFyAligned ? prorationPreview : fyFallback)
+                    ? (canUseServerFy ? prorationPreview : fyFallback)
                     : null;
-                const isFyActive = Boolean(alignToFinancialYear && effectiveFyData?.isFyAligned);
+                const isFyActive = Boolean(alignToFinancialYear && !prorationPreview?.isProratedUpgrade && effectiveFyData?.isFyAligned);
                 const effectivePlanCharge = prorationPreview?.isProratedUpgrade
                     ? Number(prorationPreview.payableExclGst)
-                    : (isFyActive ? Number(effectiveFyData.payableExclGst) : planBase);
-                const subtotalExclGst = effectivePlanCharge + addonsSubtotal;
+                    : planBase;
+                const subtotalExclGst = prorationPreview?.isProratedUpgrade
+                    ? effectivePlanCharge + addonsSubtotal
+                    : (isFyActive ? Number(effectiveFyData.payableExclGst) : combinedAnnual);
                 const gstAmount = Math.round(subtotalExclGst * 0.18 * 100) / 100;
                 const totalWithGst = Math.round((subtotalExclGst + gstAmount) * 100) / 100;
 
@@ -1926,15 +1932,37 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                                                 <span>Prorated Plan Charge</span>
                                                 <span>{formatCurrency(effectivePlanCharge)}</span>
                                             </div>
+                                            {CLIKS_OPTIONAL_ADDONS.filter(a => (addonCart[a.id] || 0) > 0).map(a => (
+                                                <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600', fontSize: '0.82rem' }}>
+                                                    <span>{a.name} × {addonCart[a.id]}</span>
+                                                    <span>{formatCurrency(getAddonUnitPrice(a) * addonCart[a.id])}</span>
+                                                </div>
+                                            ))}
                                         </>
                                     ) : isFyActive ? (
                                         <>
                                             <div style={{ fontSize: '0.74rem', fontWeight: '800', color: '#065F46', background: '#D1FAE5', padding: '5px 10px', borderRadius: '8px' }}>
                                                 FY-Aligned Cycle • Valid until {new Date(effectiveFyData.newExpiryDate).toLocaleDateString()} ({effectiveFyData.totalCycleDays} days)
                                             </div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '650' }}>
+                                                <span>1. Plan ({cartPlan.name})</span>
+                                                <span>{formatCurrency(planBase)}</span>
+                                            </div>
+                                            {CLIKS_OPTIONAL_ADDONS.filter(a => (addonCart[a.id] || 0) > 0).map(a => (
+                                                <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600', fontSize: '0.82rem' }}>
+                                                    <span>2. {a.name} × {addonCart[a.id]}</span>
+                                                    <span>{formatCurrency(getAddonUnitPrice(a) * addonCart[a.id])}</span>
+                                                </div>
+                                            ))}
+                                            {addonsSubtotal > 0 && (
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0F172A', fontWeight: '750', paddingTop: '0.3rem', borderTop: '1px dotted #CBD5E1' }}>
+                                                    <span>Combined Annual (Model + Add-ons)</span>
+                                                    <span>{formatCurrency(combinedAnnual)}</span>
+                                                </div>
+                                            )}
                                             {effectiveFyData.stubDays > 0 && (
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600' }}>
-                                                    <span>Days until April 1 ({effectiveFyData.stubDays} days)</span>
+                                                    <span>Extra Days until April 1 ({effectiveFyData.stubDays} days)</span>
                                                     <span>{formatCurrency(effectiveFyData.stubAmount)}</span>
                                                 </div>
                                             )}
@@ -1944,18 +1972,19 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                                             </div>
                                         </>
                                     ) : (
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '650' }}>
-                                            <span>Plan ({cartPlan.name})</span>
-                                            <span>{formatCurrency(planBase)}</span>
-                                        </div>
+                                        <>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '650' }}>
+                                                <span>Plan ({cartPlan.name})</span>
+                                                <span>{formatCurrency(planBase)}</span>
+                                            </div>
+                                            {CLIKS_OPTIONAL_ADDONS.filter(a => (addonCart[a.id] || 0) > 0).map(a => (
+                                                <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600', fontSize: '0.82rem' }}>
+                                                    <span>{a.name} × {addonCart[a.id]}</span>
+                                                    <span>{formatCurrency(getAddonUnitPrice(a) * addonCart[a.id])}</span>
+                                                </div>
+                                            ))}
+                                        </>
                                     )}
-
-                                    {CLIKS_OPTIONAL_ADDONS.filter(a => (addonCart[a.id] || 0) > 0).map(a => (
-                                        <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontWeight: '600', fontSize: '0.82rem' }}>
-                                            <span>{a.name} × {addonCart[a.id]}</span>
-                                            <span>{formatCurrency(getAddonUnitPrice(a) * addonCart[a.id])}</span>
-                                        </div>
-                                    ))}
 
                                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', fontWeight: '750', paddingTop: '0.6rem', borderTop: '1px dashed #CBD5E1' }}>
                                         <span>Subtotal (Excl. GST)</span>

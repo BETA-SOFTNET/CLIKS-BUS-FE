@@ -478,6 +478,23 @@ const BusinessInventory = () => {
         }
     }, [searchParams]);
 
+    const getItemUnitPrice = (item) => {
+        if (!item) return 0;
+        const candidates = [
+            item.purchase_price,
+            item.cost_price,
+            item.unit_price,
+            item.selling_price,
+            item.price,
+            item.mrp
+        ];
+        for (const val of candidates) {
+            const n = parseFloat(val);
+            if (!isNaN(n) && n > 0) return n;
+        }
+        return 0;
+    };
+
     const items = React.useMemo(() => {
         return rawItems.map(item => {
             const wId = item.warehouse_id || item.warehouse;
@@ -3072,7 +3089,7 @@ const BusinessInventory = () => {
                                                         .filter(i => !editingItem || String(i.id) !== String(editingItem.id))
                                                         .map(i => (
                                                             <option key={i.id} value={i.id}>
-                                                                {i.name} ({i.sku || 'No SKU'}) - Stock: {i.quantity || 0} {i.primary_unit || 'pcs'} (₹{i.purchase_price || 0})
+                                                                {i.name} ({i.sku || 'No SKU'}) - Stock: {i.quantity || 0} {i.primary_unit || 'pcs'} (₹{getItemUnitPrice(i)})
                                                             </option>
                                                         ))
                                                     }
@@ -3140,7 +3157,7 @@ const BusinessInventory = () => {
                                                         sku: found.sku || '',
                                                         quantity: qty,
                                                         unit: selectedRmUnit || found.primary_unit || 'PCS',
-                                                        purchase_price: parseFloat(found.purchase_price) || 0
+                                                        purchase_price: getItemUnitPrice(found)
                                                     };
 
                                                     setFormData(prev => ({
@@ -3186,7 +3203,8 @@ const BusinessInventory = () => {
                                                         {formData.raw_materials.map((mat, idx) => {
                                                             const itemMatch = items.find(i => String(i.id) === String(mat.product_id));
                                                             const stock = itemMatch ? (itemMatch.quantity ?? itemMatch.opening_stock ?? 0) : 'N/A';
-                                                            const cost = (parseFloat(mat.purchase_price) || 0) * (parseFloat(mat.quantity) || 0);
+                                                            const unitCost = parseFloat(mat.purchase_price) > 0 ? parseFloat(mat.purchase_price) : getItemUnitPrice(itemMatch);
+                                                            const cost = unitCost * (parseFloat(mat.quantity) || 0);
 
                                                             return (
                                                                 <tr key={mat.product_id || idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -3200,7 +3218,7 @@ const BusinessInventory = () => {
                                                                         {mat.quantity} {mat.unit}
                                                                     </td>
                                                                     <td style={{ padding: '0.85rem 1rem', color: '#64748B' }}>
-                                                                        {formatCurrency(mat.purchase_price || 0)}
+                                                                        {formatCurrency(unitCost)}
                                                                     </td>
                                                                     <td style={{ padding: '0.85rem 1rem', fontWeight: '750', color: '#0F172A' }}>
                                                                         {formatCurrency(cost)}
@@ -3229,7 +3247,9 @@ const BusinessInventory = () => {
                                                 {/* Recipe Cost Summary */}
                                                 {(() => {
                                                     const totalRecipeCost = formData.raw_materials.reduce((sum, m) => {
-                                                        return sum + ((parseFloat(m.purchase_price) || 0) * (parseFloat(m.quantity) || 0));
+                                                        const itemMatch = items.find(i => String(i.id) === String(m.product_id));
+                                                        const unitCost = parseFloat(m.purchase_price) > 0 ? parseFloat(m.purchase_price) : getItemUnitPrice(itemMatch);
+                                                        return sum + (unitCost * (parseFloat(m.quantity) || 0));
                                                     }, 0);
                                                     return (
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.85rem 1rem', background: '#F0FDF4', borderTop: '1px solid #DCFCE7' }}>
