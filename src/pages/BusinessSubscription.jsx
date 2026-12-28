@@ -317,6 +317,21 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
         }
         if (tier.name === selectedTier) return;
 
+        // Prevent downgrades below current active paid plan
+        const currentPlanCheck = activeCategory === 'business'
+            ? (selectedTier === 'Trial Plan' || String(user?.tier || '').toLowerCase().includes('trial')
+                ? 'Trial Plan'
+                : (user?.active_subscriptions?.business?.plan || user?.tier || selectedTier || 'Free Plan'))
+            : selectedTier;
+        const isTrialOrFreeCheck = !currentPlanCheck || /trial|free/i.test(String(currentPlanCheck));
+        if (!isTrialOrFreeCheck && activeCategory === 'business') {
+            const curRank = getTierRank(currentPlanCheck);
+            const tgtRank = getTierRank(tier.name);
+            if (curRank > 0 && tgtRank > 0 && tgtRank < curRank) {
+                return;
+            }
+        }
+
         // Institutional ICAI Verification Guard for FIN-PRO Suite
         const isFinProTier = (tier.name && tier.name.startsWith('Fin-Pro')) || activeCategory === 'ca';
         if (isFinProTier) {
@@ -2943,188 +2958,146 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                                             </div>
                                         </th>
 
-                                        {/* Column 2: Starter Plan */}
-                                        <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#059669', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹249<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹2,988 / yr</div>
-                                            {selectedTier === 'Starter Plan' ? (
-                                                <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                                    Current Plan
-                                                </div>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleUpgrade(allTiers.business?.[0])}
-                                                    disabled={isProcessing}
-                                                    style={{
-                                                        background: 'white',
-                                                        color: '#059669',
-                                                        border: 'none',
-                                                        padding: '0.35rem 0.75rem',
-                                                        borderRadius: '8px',
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: '800',
-                                                        cursor: 'pointer',
-                                                        width: '100%'
-                                                    }}
-                                                >
-                                                    Select Starter
-                                                </button>
-                                            )}
-                                        </th>
+                                        {(() => {
+                                            const activeBusinessPlan = (selectedTier === 'Trial Plan' || String(user?.tier || '').toLowerCase().includes('trial'))
+                                                ? 'Trial Plan'
+                                                : (user?.active_subscriptions?.business?.plan || user?.tier || selectedTier || 'Free Plan');
+                                            const isTrialOrFree = !activeBusinessPlan || /trial|free/i.test(String(activeBusinessPlan));
+                                            const currentBusinessRank = isTrialOrFree ? 0 : getTierRank(activeBusinessPlan);
 
-                                        {/* Column 3: Micro Plan */}
-                                        <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#16A34A', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Micro</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹583<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹6,996 / yr</div>
-                                            {selectedTier === 'Micro Plan' ? (
-                                                <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                                    Current Plan
-                                                </div>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleUpgrade(allTiers.business?.[1])}
-                                                    disabled={isProcessing}
-                                                    style={{
-                                                        background: 'white',
-                                                        color: '#16A34A',
-                                                        border: 'none',
-                                                        padding: '0.35rem 0.75rem',
-                                                        borderRadius: '8px',
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: '800',
-                                                        cursor: 'pointer',
-                                                        width: '100%'
-                                                    }}
-                                                >
-                                                    Select Micro
-                                                </button>
-                                            )}
-                                        </th>
+                                            const renderMatrixAction = (tierObj, btnColor, btnLabel) => {
+                                                if (!tierObj) return null;
+                                                const isCurrent = !isTrialOrFree && (tierObj.name === activeBusinessPlan || tierObj.name === selectedTier);
+                                                const isBlocked = !isTrialOrFree && !isCurrent && currentBusinessRank > 0 && getTierRank(tierObj.name) < currentBusinessRank;
 
-                                        {/* Column 4: Standard Plan (Popular) */}
-                                        <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#2563EB', color: 'white', verticalAlign: 'top', position: 'relative', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ 
-                                                position: 'absolute', 
-                                                top: '-1px', 
-                                                left: '50%', 
-                                                transform: 'translateX(-50%)', 
-                                                background: '#F59E0B', 
-                                                color: '#1E293B', 
-                                                fontSize: '0.62rem', 
-                                                fontWeight: '900', 
-                                                padding: '0.15rem 0.6rem', 
-                                                borderRadius: '0 0 6px 6px',
-                                                letterSpacing: '0.04em',
-                                                textTransform: 'uppercase'
-                                            }}>
-                                                RECOMMENDED
-                                            </div>
-                                            <div style={{ fontSize: '1.2rem', fontWeight: '900', marginBottom: '0.2rem', marginTop: '0.4rem' }}>Standard</div>
-                                            <div style={{ fontSize: '1.08rem', fontWeight: '800' }}>₹899<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹10,788 / yr</div>
-                                            {selectedTier === 'Standard Plan' ? (
-                                                <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                                    Current Plan
-                                                </div>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleUpgrade(allTiers.business?.[2])}
-                                                    disabled={isProcessing}
-                                                    style={{
-                                                        background: 'white',
-                                                        color: '#2563EB',
-                                                        border: 'none',
-                                                        padding: '0.35rem 0.75rem',
-                                                        borderRadius: '8px',
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: '850',
-                                                        cursor: 'pointer',
-                                                        width: '100%',
-                                                        boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-                                                    }}
-                                                >
-                                                    Select Standard
-                                                </button>
-                                            )}
-                                        </th>
+                                                if (isCurrent) {
+                                                    return (
+                                                        <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                                            Current Plan
+                                                        </div>
+                                                    );
+                                                }
+                                                if (isBlocked) {
+                                                    return (
+                                                        <button
+                                                            type="button"
+                                                            disabled
+                                                            style={{
+                                                                background: '#CBD5E1',
+                                                                color: '#475569',
+                                                                border: 'none',
+                                                                padding: '0.35rem 0.6rem',
+                                                                borderRadius: '8px',
+                                                                fontSize: '0.7rem',
+                                                                fontWeight: '800',
+                                                                cursor: 'not-allowed',
+                                                                width: '100%',
+                                                                opacity: 0.9
+                                                            }}
+                                                        >
+                                                            Included in Plan
+                                                        </button>
+                                                    );
+                                                }
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUpgrade(tierObj)}
+                                                        disabled={isProcessing}
+                                                        style={{
+                                                            background: 'white',
+                                                            color: btnColor,
+                                                            border: 'none',
+                                                            padding: '0.35rem 0.75rem',
+                                                            borderRadius: '8px',
+                                                            fontSize: '0.75rem',
+                                                            fontWeight: '800',
+                                                            cursor: isProcessing ? 'not-allowed' : 'pointer',
+                                                            width: '100%',
+                                                            boxShadow: '0 2px 6px rgba(0,0,0,0.12)'
+                                                        }}
+                                                    >
+                                                        {btnLabel}
+                                                    </button>
+                                                );
+                                            };
 
-                                        {/* Column 5: Growth Plan */}
-                                        <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#0284C7', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Growth</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹1,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹17,988 / yr</div>
-                                            {selectedTier === 'Growth Plan' ? (
-                                                <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                                    Current Plan
-                                                </div>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleUpgrade(allTiers.business?.[3])}
-                                                    disabled={isProcessing}
-                                                    style={{
-                                                        background: 'white',
-                                                        color: '#0284C7',
-                                                        border: 'none',
-                                                        padding: '0.35rem 0.75rem',
-                                                        borderRadius: '8px',
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: '800',
-                                                        cursor: 'pointer',
-                                                        width: '100%'
-                                                    }}
-                                                >
-                                                    Select Growth
-                                                </button>
-                                            )}
-                                        </th>
+                                            return (
+                                                <>
+                                                    {/* Column 2: Starter Plan */}
+                                                    <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#059669', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                                        <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Starter</div>
+                                                        <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹249<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                                        <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹2,988 / yr</div>
+                                                        {renderMatrixAction(allTiers.business?.[0], '#059669', 'Select Starter')}
+                                                    </th>
 
-                                        {/* Column 6: Elite Suite */}
-                                        <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', position: 'relative', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
-                                            <div style={{ 
-                                                position: 'absolute', 
-                                                top: '-1px', 
-                                                left: '50%', 
-                                                transform: 'translateX(-50%)', 
-                                                background: '#F59E0B', 
-                                                color: '#1E293B', 
-                                                fontSize: '0.62rem', 
-                                                fontWeight: '900', 
-                                                padding: '0.15rem 0.6rem', 
-                                                borderRadius: '0 0 6px 6px',
-                                                letterSpacing: '0.04em',
-                                                textTransform: 'uppercase'
-                                            }}>
-                                                FEATURED
-                                            </div>
-                                            <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Elite</div>
-                                            <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹2,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
-                                            <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹29,988 / yr</div>
-                                            {selectedTier === 'Elite Suite' ? (
-                                                <div style={{ background: 'rgba(255, 255, 255, 0.25)', padding: '0.35rem 0.6rem', borderRadius: '8px', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                                    Current Plan
-                                                </div>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleUpgrade(allTiers.business?.[4])}
-                                                    disabled={isProcessing}
-                                                    style={{
-                                                        background: 'white',
-                                                        color: '#7C3AED',
-                                                        border: 'none',
-                                                        padding: '0.35rem 0.75rem',
-                                                        borderRadius: '8px',
-                                                        fontSize: '0.75rem',
-                                                        fontWeight: '800',
-                                                        cursor: 'pointer',
-                                                        width: '100%'
-                                                    }}
-                                                >
-                                                    Select Elite
-                                                </button>
-                                            )}
-                                        </th>
+                                                    {/* Column 3: Micro Plan */}
+                                                    <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#16A34A', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                                        <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Micro</div>
+                                                        <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹583<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                                        <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹6,996 / yr</div>
+                                                        {renderMatrixAction(allTiers.business?.[1], '#16A34A', 'Select Micro')}
+                                                    </th>
+
+                                                    {/* Column 4: Standard Plan (Popular) */}
+                                                    <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#2563EB', color: 'white', verticalAlign: 'top', position: 'relative', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                                        <div style={{ 
+                                                            position: 'absolute', 
+                                                            top: '-1px', 
+                                                            left: '50%', 
+                                                            transform: 'translateX(-50%)', 
+                                                            background: '#F59E0B', 
+                                                            color: '#1E293B', 
+                                                            fontSize: '0.62rem', 
+                                                            fontWeight: '900', 
+                                                            padding: '0.15rem 0.6rem', 
+                                                            borderRadius: '0 0 6px 6px',
+                                                            letterSpacing: '0.04em',
+                                                            textTransform: 'uppercase'
+                                                        }}>
+                                                            RECOMMENDED
+                                                        </div>
+                                                        <div style={{ fontSize: '1.2rem', fontWeight: '900', marginBottom: '0.2rem', marginTop: '0.4rem' }}>Standard</div>
+                                                        <div style={{ fontSize: '1.08rem', fontWeight: '800' }}>₹899<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                                        <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹10,788 / yr</div>
+                                                        {renderMatrixAction(allTiers.business?.[2], '#2563EB', 'Select Standard')}
+                                                    </th>
+
+                                                    {/* Column 5: Growth Plan */}
+                                                    <th style={{ width: '14%', padding: '1.25rem 0.75rem', background: '#0284C7', color: 'white', verticalAlign: 'top', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                                        <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Growth</div>
+                                                        <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹1,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                                        <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹17,988 / yr</div>
+                                                        {renderMatrixAction(allTiers.business?.[3], '#0284C7', 'Select Growth')}
+                                                    </th>
+
+                                                    {/* Column 6: Elite Suite */}
+                                                    <th style={{ width: '15%', padding: '1.25rem 0.75rem', background: '#7C3AED', color: 'white', verticalAlign: 'top', position: 'relative', borderBottom: '2px solid rgba(0,0,0,0.1)' }}>
+                                                        <div style={{ 
+                                                            position: 'absolute', 
+                                                            top: '-1px', 
+                                                            left: '50%', 
+                                                            transform: 'translateX(-50%)', 
+                                                            background: '#F59E0B', 
+                                                            color: '#1E293B', 
+                                                            fontSize: '0.62rem', 
+                                                            fontWeight: '900', 
+                                                            padding: '0.15rem 0.6rem', 
+                                                            borderRadius: '0 0 6px 6px',
+                                                            letterSpacing: '0.04em',
+                                                            textTransform: 'uppercase'
+                                                        }}>
+                                                            FEATURED
+                                                        </div>
+                                                        <div style={{ fontSize: '1.15rem', fontWeight: '900', marginBottom: '0.2rem' }}>Elite</div>
+                                                        <div style={{ fontSize: '1.05rem', fontWeight: '800' }}>₹2,499<span style={{ fontSize: '0.75rem', fontWeight: '500' }}> / mo</span></div>
+                                                        <div style={{ fontSize: '0.72rem', opacity: 0.9, fontWeight: '600', marginBottom: '0.65rem' }}>₹29,988 / yr</div>
+                                                        {renderMatrixAction(allTiers.business?.[4], '#7C3AED', 'Select Elite')}
+                                                    </th>
+                                                </>
+                                            );
+                                        })()}
                                     </tr>
                                 </thead>
                                 <tbody>
