@@ -284,7 +284,18 @@ function AuthenticatedApp() {
                 } />
 
                 {/* Restructured Business Modules */}
-                <Route path="/dashboard" element={<BusinessDashboard />} />
+                <Route path="/dashboard" element={
+                  hasAccess(user, PERMISSIONS.DASHBOARD) ? (
+                    <BusinessDashboard />
+                  ) : (
+                    <div style={{ padding: '2.5rem', maxWidth: '520px', margin: '3rem auto', background: '#FFFFFF', borderRadius: '20px', border: '1px solid #E2E8F0', textAlign: 'center', boxShadow: '0 10px 25px rgba(15,23,42,0.06)' }}>
+                      <h2 style={{ margin: '0 0 0.5rem 0', fontSize: '1.25rem', fontWeight: '850', color: '#0F172A' }}>Dashboard Access Restricted</h2>
+                      <p style={{ margin: 0, fontSize: '0.88rem', color: '#64748B', fontWeight: '500' }}>
+                        Your account owner has restricted Dashboard access for this Sub-ID. Please use the permitted modules from the sidebar.
+                      </p>
+                    </div>
+                  )
+                } />
                 <Route path="/manage-subids" element={<FeatureGate feature="sub-ids-roles" requiredPlanName="Starter Plan"><PermissionManager /></FeatureGate>} />
                 <Route path="/inventory/products" element={<BusinessInventory />} />
                 <Route path="/inventory/categories" element={<BusinessCategories />} />

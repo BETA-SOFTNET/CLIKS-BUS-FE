@@ -62,6 +62,7 @@ import {
     Minimize,
     Loader2,
     Scale,
+    Layers,
     Image as ImageIcon,
     FileText
 } from 'lucide-react';

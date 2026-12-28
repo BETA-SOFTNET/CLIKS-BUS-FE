@@ -763,7 +763,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
             { label: 'Help Desk FAQ', icon: HelpCircle, path: '/support-portal/faq' }
         ],
         standard: [
-            { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
+            { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard', permission: PERMISSIONS.DASHBOARD },
             {
                 label: 'Finance',
                 icon: Banknote,

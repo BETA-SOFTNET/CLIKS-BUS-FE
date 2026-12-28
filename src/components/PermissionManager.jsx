@@ -7,6 +7,12 @@ import { getPlanLimit } from '../utils/subscriptionUtils';
 
 const PERMISSIONS_HIERARCHY = [
   {
+    label: 'Dashboard',
+    children: [
+      { id: 50, label: 'Dashboard Overview' }
+    ]
+  },
+  {
     label: 'Finance',
     children: [
       {

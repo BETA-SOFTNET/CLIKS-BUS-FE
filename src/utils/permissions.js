@@ -1,4 +1,7 @@
 export const PERMISSIONS = {
+  // 0. DASHBOARD
+  DASHBOARD: 50,
+
   // 1. FINANCE
   FINANCE_ALL: 100,
   FIN_ACC_ALL: 110,
@@ -126,8 +129,9 @@ export function hasAccess(user, featureId) {
     return featureId === PERMISSIONS.GENERATE_INVOICE_ONLY || featureId === PERMISSIONS.SALES_INVOICE;
   }
 
-  // 1. Check specific exact match (e.g. 211, 1100)
+  // 1. Check specific exact match (e.g. 50, 211, 1100)
   if (perms.includes(featureId)) return true;
+  if (featureId === PERMISSIONS.DASHBOARD) return false;
   
   // 2. User has a parent permission granting access to this child feature
   const subModuleId = Math.floor(featureId / 10) * 10; 
