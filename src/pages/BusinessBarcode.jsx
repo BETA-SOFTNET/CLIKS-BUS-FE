@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { useCurrency } from '../context';
 import { productsService } from '../services';
+import BulkBarcodeSystem from '../components/barcode/BulkBarcodeSystem';
 
 const CANVAS_PRESETS = [
     {
@@ -162,6 +163,7 @@ const SCANNABLE_COLOR_PRESETS = [
 
 const BusinessBarcode = () => {
     const { currency } = useCurrency();
+    const [studioTab, setStudioTab] = useState('individual'); // 'individual' | 'bulk'
     const [selectedPreset, setSelectedPreset] = useState('standard');
     const [showCustomPreset, setShowCustomPresetState] = useState(() => {
         try {
@@ -337,7 +339,7 @@ const BusinessBarcode = () => {
     const loadInventoryProducts = async () => {
         setIsLoadingProducts(true);
         try {
-            const items = await productsService.getProducts();
+            const items = await productsService.getProducts({ limit: 5000 });
             const normalized = Array.isArray(items) ? items : (items?.data || items?.products || items?.rows || items?.items || []);
             setStockProducts(normalized);
         } catch (err) {
@@ -1426,6 +1428,8 @@ const BusinessBarcode = () => {
                         <FileSpreadsheet size={18} />
                         Bulk CSV Upload ({bulkItems.length})
                     </button>
+                    {studioTab === 'individual' && (
+                        <>
                     <button 
                         type="button"
                         onClick={handleSaveBarcode}
@@ -1446,9 +1450,61 @@ const BusinessBarcode = () => {
                         <Download size={18} />
                         Download PNG
                     </button>
+                        </>
+                    )}
                 </div>
             </div>
 
+            {/* Studio Mode Switcher */}
+            <div style={{ display: 'inline-flex', background: '#E2E8F0', padding: '4px', borderRadius: '14px', gap: '4px', marginBottom: '1.25rem', alignSelf: 'flex-start' }}>
+                <button
+                    type="button"
+                    onClick={() => setStudioTab('individual')}
+                    style={{
+                        padding: '0.55rem 1.15rem',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: studioTab === 'individual' ? '#FFFFFF' : 'transparent',
+                        color: studioTab === 'individual' ? '#064E3B' : '#475569',
+                        fontWeight: '800',
+                        fontSize: '0.84rem',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        boxShadow: studioTab === 'individual' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none'
+                    }}
+                >
+                    <Tag size={15} />
+                    Individual Barcode Studio
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setStudioTab('bulk')}
+                    style={{
+                        padding: '0.55rem 1.15rem',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: studioTab === 'bulk' ? '#FFFFFF' : 'transparent',
+                        color: studioTab === 'bulk' ? '#064E3B' : '#475569',
+                        fontWeight: '800',
+                        fontSize: '0.84rem',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        boxShadow: studioTab === 'bulk' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none'
+                    }}
+                >
+                    <Layers size={15} />
+                    Bulk Barcode &amp; Sticker Printing
+                </button>
+            </div>
+
+            {studioTab === 'bulk' ? (
+                <BulkBarcodeSystem products={stockProducts} isLoadingProducts={isLoadingProducts} />
+            ) : (
+                <>
             {/* Presets List Selector Bar ("Canvas Layout Selector") */}
             <div style={{ background: 'white', padding: '1.25rem', borderRadius: '16px', border: '1px solid #e2e8f0', marginBottom: '1.5rem', boxShadow: '0 2px 6px rgba(0,0,0,0.03)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
@@ -3441,6 +3497,8 @@ const BusinessBarcode = () => {
                         </div>
                     </div>
                 </div>
+            )}
+                </>
             )}
         </div>
     );
