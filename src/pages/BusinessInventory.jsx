@@ -1084,9 +1084,10 @@ const BusinessInventory = () => {
                         : payload.selling_price;
                     const variantPayload = {
                         ...payload,
-                        name: `${payload.name} - ${valLabel}`,
-                        short_name: `${payload.short_name} - ${valLabel}`,
-                        display_name: `${payload.display_name} - ${valLabel}`,
+                        name: payload.name,
+                        short_name: payload.short_name,
+                        display_name: payload.display_name,
+                        size: valLabel,
                         sku: variantSku,
                         quantity: variantQty,
                         opening_stock: variantQty,
@@ -1586,11 +1587,12 @@ const BusinessInventory = () => {
                                                                         if (Array.isArray(parsed)) attrs = parsed;
                                                                     } catch { /* ignore */ }
                                                                 }
+                                                                if (row.size) attrs.push({ key: 'Size', value: row.size });
                                                                 attrs.forEach(a => {
                                                                     const val = String(a?.value || '').trim();
                                                                     if (val) {
                                                                         const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                                                                        rawName = rawName.replace(new RegExp(`\\s*[-–|]\\s*${escaped}$`, 'i'), '').trim();
+                                                                        rawName = rawName.replace(new RegExp(`\\s*(?:[-–|]\\s*${escaped}|\\(${escaped}\\))$`, 'i'), '').trim();
                                                                     }
                                                                 });
                                                                 return rawName || row.name;
@@ -3583,7 +3585,10 @@ const BusinessInventory = () => {
                                                             {variantRows.map((vr, idx) => (
                                                                 <tr key={vr.value} style={{ borderTop: '1px solid #F3E8FF' }}>
                                                                     <td style={{ padding: '0.55rem 0.85rem', fontWeight: '700', color: '#1E293B' }}>
-                                                                        {(formData.name || 'Product')} - {vr.value}
+                                                                        {formData.name || 'Product'}
+                                                                        <span style={{ display: 'inline-block', marginLeft: '6px', padding: '1px 6px', borderRadius: '6px', background: '#EDE9FE', color: '#5B21B6', fontSize: '0.68rem', fontWeight: '800' }}>
+                                                                            {vr.value}
+                                                                        </span>
                                                                         {formData.sku && (
                                                                             <span style={{ display: 'block', fontSize: '0.7rem', color: '#64748B', fontWeight: '600' }}>
                                                                                 SKU: {formData.sku}-{vr.value.replace(/\s+/g, '').toUpperCase()}
