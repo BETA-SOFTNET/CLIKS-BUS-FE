@@ -1332,6 +1332,7 @@ const BusinessPOS = () => {
                 price: price,
                 quantity: 1,
                 tax_rate: extractedTaxRate,
+                tax_type: prod.tax_type || prod.rawProduct?.tax_type || 'inclusive',
                 unit: prodUnit,
                 total: price,
                 source: prod.source,
@@ -1732,6 +1733,7 @@ const BusinessPOS = () => {
                         warehouse_id: i.warehouse_id || i.location || 'Main Godown',
                         location: i.location || i.warehouse_id || 'Main Godown',
                         tax_percentage: i.tax_percentage !== undefined && i.tax_percentage !== null ? parseFloat(i.tax_percentage) : 0,
+                        tax_type: i.tax_type || 'inclusive',
                         source: 'inventory',
                         isUnlimited: isItemUnlimited,
                         rawProduct: i
@@ -1782,6 +1784,7 @@ const BusinessPOS = () => {
                         warehouse_id: p.warehouse_id || p.location || 'Main Godown',
                         location: p.location || p.warehouse_id || 'Main Godown',
                         tax_percentage: p.tax_percentage !== undefined && p.tax_percentage !== null ? parseFloat(p.tax_percentage) : 0,
+                        tax_type: p.tax_type || 'inclusive',
                         source: 'products',
                         isUnlimited: isItemUnlimited,
                         image_url: p.image_url || p.imageUrl || p.image || null,
@@ -3213,6 +3216,7 @@ const BusinessPOS = () => {
                 price: price,
                 quantity: initialQty,
                 tax_rate: extractedTaxRate,
+                tax_type: prod.tax_type || prod.rawProduct?.tax_type || 'inclusive',
                 unit: prodUnit,
                 total: Math.round(initialQty * price * 100) / 100,
                 source: prod.source,
@@ -3293,6 +3297,7 @@ const BusinessPOS = () => {
                         warehouse_id: p.warehouse_id || p.location || 'Main Godown',
                         location: p.location || p.warehouse_id || 'Main Godown',
                         tax_percentage: p.tax_percentage !== undefined && p.tax_percentage !== null ? parseFloat(p.tax_percentage) : 0,
+                        tax_type: p.tax_type || 'inclusive',
                         source: 'products',
                         isUnlimited: isItemUnlimited,
                         image_url: p.image_url || p.imageUrl || p.image || null,
@@ -3626,15 +3631,36 @@ const BusinessPOS = () => {
     // discountPercent strictly clamped between 0 and 1
     const discountPercent = subtotal > 0 ? Math.min(1, Math.max(0, totalDiscountAmount / subtotal)) : 0;
 
-    // Calculated tax strictly non-negative
-    const calculatedTax = Math.max(0, cart.reduce((acc, item) => {
+    const isItemTaxInclusive = (item, catItem) => {
+        const rawType = item?.tax_type ?? catItem?.tax_type ?? catItem?.rawProduct?.tax_type ?? 'inclusive';
+        return !String(rawType).toLowerCase().includes('ex');
+    };
+
+    // Calculated tax strictly non-negative (handles both Tax Inclusive and Tax Exclusive products)
+    const taxBreakdown = cart.reduce((acc, item) => {
         const catItem = inventory.find(p => p.id === item.id || (p.sku && item.sku && p.sku === item.sku));
         const discountedItemTotal = Math.max(0, (parseFloat(item.total) || 0) * (1 - discountPercent));
         const itemTaxRate = parseFloat(item.tax_rate !== undefined && item.tax_rate !== null && !isNaN(parseFloat(item.tax_rate)) ? item.tax_rate : (catItem?.tax_percentage || 0)) || 0;
-        return acc + (discountedItemTotal * (itemTaxRate / 100));
-    }, 0));
+        if (itemTaxRate <= 0 || discountedItemTotal <= 0) return acc;
 
-    // Effective tax: auto-calculated from items
+        if (isItemTaxInclusive(item, catItem)) {
+            const includedTax = discountedItemTotal - (discountedItemTotal / (1 + itemTaxRate / 100));
+            return {
+                totalTax: acc.totalTax + includedTax,
+                exclusiveTax: acc.exclusiveTax
+            };
+        }
+        const addedTax = discountedItemTotal * (itemTaxRate / 100);
+        return {
+            totalTax: acc.totalTax + addedTax,
+            exclusiveTax: acc.exclusiveTax + addedTax
+        };
+    }, { totalTax: 0, exclusiveTax: 0 });
+
+    const calculatedTax = Math.max(0, taxBreakdown.totalTax);
+    const exclusiveTaxToAdd = Math.max(0, taxBreakdown.exclusiveTax);
+
+    // Effective tax: auto-calculated from items (for GST breakdown & reporting)
     const effectiveTax = calculatedTax;
 
     // Customer loyalty points allocation follows master settings / loyalty program settings
@@ -3671,7 +3697,7 @@ const BusinessPOS = () => {
 
     const availableCustomerPoints = selectedCustomerObj ? getCustomerLtp(selectedCustomerObj) : 0;
     const maxClaimablePoints = Math.floor(availableCustomerPoints * (maxClaimPct / 100));
-    const maxPointsForBill = pointValueCurrency > 0 ? Math.floor((discountedTotal + effectiveTax) / pointValueCurrency) : 0;
+    const maxPointsForBill = pointValueCurrency > 0 ? Math.floor((discountedTotal + exclusiveTaxToAdd) / pointValueCurrency) : 0;
     const maxRedeemablePoints = loyaltyEnabled ? Math.min(maxClaimablePoints, maxPointsForBill) : 0;
 
     const effectivePointsRedeemed = (loyaltyEnabled && selectedCustomerObj) ? Math.max(0, Math.min(maxRedeemablePoints, parseFloat(loyaltyPointsRedeemed) || 0)) : 0;
@@ -3679,10 +3705,10 @@ const BusinessPOS = () => {
 
     // Cross-Branch Store Credit Redemption calculation
     const availableStoreCredit = selectedCustomerObj ? (parseFloat(selectedCustomerObj.store_credit) || 0) : 0;
-    const maxRedeemableCredit = Math.min(availableStoreCredit, Math.max(0, discountedTotal + effectiveTax - loyaltyDiscountAmount));
+    const maxRedeemableCredit = Math.min(availableStoreCredit, Math.max(0, discountedTotal + exclusiveTaxToAdd - loyaltyDiscountAmount));
     const effectiveStoreCreditRedeemed = selectedCustomerObj ? Math.max(0, Math.min(maxRedeemableCredit, parseFloat(storeCreditToRedeem) || 0)) : 0;
 
-    const totalBeforeRound = Math.max(0, discountedTotal + effectiveTax - loyaltyDiscountAmount - effectiveStoreCreditRedeemed);
+    const totalBeforeRound = Math.max(0, discountedTotal + exclusiveTaxToAdd - loyaltyDiscountAmount - effectiveStoreCreditRedeemed);
     const finalTotal = activeConfig.roundOff !== false ? Math.max(0, Math.round(totalBeforeRound)) : Math.max(0, totalBeforeRound);
     const roundOff = finalTotal - totalBeforeRound;
     const hasValidCartItems = cart.some(item => (parseFloat(item.quantity) || 0) > 0);
@@ -3804,7 +3830,10 @@ const BusinessPOS = () => {
                 const catItem = inventory.find(p => p.id === item.id || (p.sku && item.sku && p.sku === item.sku));
                 const itemTaxRate = parseFloat(item.tax_rate !== undefined && item.tax_rate !== null && !isNaN(parseFloat(item.tax_rate)) ? item.tax_rate : (catItem?.tax_percentage || 0)) || 0;
                 const itemTotal = parseFloat(item.total) || (parseFloat(item.price || 0) * (parseFloat(item.quantity) || 1));
-                const itemTaxAmount = itemTotal * (itemTaxRate / 100);
+                const isInclusive = isItemTaxInclusive(item, catItem);
+                const itemTaxAmount = itemTaxRate > 0
+                    ? (isInclusive ? (itemTotal - (itemTotal / (1 + itemTaxRate / 100))) : (itemTotal * (itemTaxRate / 100)))
+                    : 0;
                 return {
                     id: item.id,
                     name: item.name,
@@ -3814,6 +3843,7 @@ const BusinessPOS = () => {
                     price: parseFloat(item.price) || 0,
                     tax_rate: itemTaxRate,
                     gst_rate: itemTaxRate,
+                    tax_type: isInclusive ? 'inclusive' : 'exclusive',
                     tax_amount: itemTaxAmount,
                     gst_amount: itemTaxAmount,
                     hsn: item.hsn || catItem?.hsn || catItem?.hsn_code || '',
@@ -7306,7 +7336,9 @@ const BusinessPOS = () => {
                                                 title="Click to view/hide CGST and SGST breakdown"
                                             >
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                    <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569' }}>Total GST</span>
+                                                    <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569' }}>
+                                                        Total GST {exclusiveTaxToAdd === 0 && effectiveTax > 0 ? '(Incl.)' : ''}
+                                                    </span>
                                                     {isGstBreakdownExpanded ? <ChevronUp size={12} color="#64748B" /> : <ChevronDown size={12} color="#64748B" />}
                                                 </div>
                                                 <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#1E293B' }}>
