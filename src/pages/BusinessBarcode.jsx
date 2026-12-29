@@ -164,6 +164,20 @@ const SCANNABLE_COLOR_PRESETS = [
 const BusinessBarcode = () => {
     const { currency } = useCurrency();
     const [studioTab, setStudioTab] = useState('individual'); // 'individual' | 'bulk'
+    const [useTemplateForBulk, setUseTemplateForBulkState] = useState(() => {
+        try {
+            return localStorage.getItem('cliks_use_template_for_bulk') === 'true';
+        } catch {
+            return false;
+        }
+    });
+    const setUseTemplateForBulk = (val) => {
+        const next = Boolean(val);
+        setUseTemplateForBulkState(next);
+        try {
+            localStorage.setItem('cliks_use_template_for_bulk', String(next));
+        } catch {}
+    };
     const [selectedPreset, setSelectedPreset] = useState('standard');
     const [showCustomPreset, setShowCustomPresetState] = useState(() => {
         try {
@@ -1502,7 +1516,27 @@ const BusinessBarcode = () => {
             </div>
 
             {studioTab === 'bulk' ? (
-                <BulkBarcodeSystem products={stockProducts} isLoadingProducts={isLoadingProducts} />
+                <BulkBarcodeSystem
+                    products={stockProducts}
+                    isLoadingProducts={isLoadingProducts}
+                    individualTemplate={{
+                        enabled: useTemplateForBulk,
+                        selectedPreset,
+                        customTemplateConfig,
+                        format: {
+                            background: format.background,
+                            lineColor: effectiveBarcodeColor,
+                            borderColor: format.borderColor,
+                            displayValue: format.displayValue
+                        },
+                        currencySymbol: labelDetails.currencySymbol || currency?.symbol || '₹',
+                        logoUrl,
+                        selectedBadge,
+                        customBadgeText,
+                        customBadgeIcon
+                    }}
+                    onToggleIndividualTemplate={setUseTemplateForBulk}
+                />
             ) : (
                 <>
             {/* Presets List Selector Bar ("Canvas Layout Selector") */}
@@ -1510,7 +1544,32 @@ const BusinessBarcode = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
                     <Layout size={18} color="#10b981" />
                     <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e293b', margin: 0 }}>Select Canvas Label Preset Layout</h3>
-                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <label
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.45rem',
+                                fontSize: '0.75rem',
+                                fontWeight: '750',
+                                color: useTemplateForBulk ? '#065F46' : '#334155',
+                                background: useTemplateForBulk ? '#ECFDF5' : '#F8FAFC',
+                                border: useTemplateForBulk ? '1.5px solid #10B981' : '1px solid #CBD5E1',
+                                padding: '0.3rem 0.7rem',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                userSelect: 'none'
+                            }}
+                            title="Apply this individual barcode template design and details (Price, Offer Price, MRP, Header/Footer, Colors) to Bulk Barcode printing & PDF"
+                        >
+                            <input
+                                type="checkbox"
+                                checked={useTemplateForBulk}
+                                onChange={(e) => setUseTemplateForBulk(e.target.checked)}
+                                style={{ accentColor: '#059669', cursor: 'pointer', width: '14px', height: '14px', margin: 0 }}
+                            />
+                            Use This Template for Bulk Barcode
+                        </label>
                         {!showCustomPreset ? (
                             <button
                                 type="button"

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { getTrialDaysFromToken } from '../utils/subscriptionUtils';
 import { 
     CreditCard, 
@@ -763,20 +764,152 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
             : user.tier;
 
         const billingDate = user.updated_at ? new Date(user.updated_at) : new Date();
+        const invoiceNo = bizSub?.invoiceId || `INV-${billingDate.getFullYear()}-${String(billingDate.getMonth() + 1).padStart(2, '0')}${String(billingDate.getDate()).padStart(2, '0')}`;
 
         return [
             { 
-                id: `INV-${billingDate.getFullYear()}-${String(billingDate.getMonth() + 1).padStart(2, '0')}${Math.floor(Math.random() * 90) + 10}`, 
+                id: invoiceNo,
                 date: billingDate.toISOString().split('T')[0], 
-                tier: tierLabel, 
+                tier: tierLabel,
+                planName: user.tier,
+                billingCycle: bizSub?.billingCycle || 'Annual',
+                addons: purchasedAddons,
                 amount: amount, 
                 status: 'Paid', 
-                method: 'Cashfree PG' 
+                method: bizSub?.paymentMethod || 'Cashfree PG' 
             }
         ];
     };
 
     const invoices = getDynamicInvoices();
+
+    const handleViewBillPdf = async (inv) => {
+        try {
+            const pdfDoc = await PDFDocument.create();
+            const page = pdfDoc.addPage([595.28, 841.89]); // A4
+            const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+            const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+            const { width, height } = page.getSize();
+            const margin = 48;
+            let y = height - 56;
+
+            // Header bar
+            page.drawRectangle({
+                x: margin,
+                y: y - 48,
+                width: width - margin * 2,
+                height: 60,
+                color: rgb(0.02, 0.31, 0.23)
+            });
+            page.drawText('CLIKS BUSINESS', {
+                x: margin + 18,
+                y: y - 16,
+                size: 16,
+                font: fontBold,
+                color: rgb(1, 1, 1)
+            });
+            page.drawText('SUBSCRIPTION TAX INVOICE / PAYMENT RECEIPT', {
+                x: margin + 18,
+                y: y - 34,
+                size: 9,
+                font: fontRegular,
+                color: rgb(0.82, 0.98, 0.9)
+            });
+            y -= 78;
+
+            // Invoice Meta & Billed To
+            page.drawText(`Invoice No: ${inv.id}`, { x: margin, y, size: 11, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+            page.drawText(`Billing Date: ${inv.date}`, { x: width - margin - 160, y, size: 10, font: fontRegular, color: rgb(0.28, 0.33, 0.41) });
+            y -= 18;
+            page.drawText(`Status: ${inv.status}`, { x: margin, y, size: 10, font: fontBold, color: rgb(0.02, 0.59, 0.41) });
+            page.drawText(`Payment Mode: ${inv.method}`, { x: width - margin - 160, y, size: 10, font: fontRegular, color: rgb(0.28, 0.33, 0.41) });
+            y -= 28;
+
+            // Billed To Box
+            const custName = user?.business_name || user?.name || user?.username || 'Business Account';
+            const custEmail = user?.email || '';
+            const custPhone = billingDetails?.phone || user?.phone || '';
+            const custAddr = [billingDetails?.address, billingDetails?.city, billingDetails?.state, billingDetails?.pincode].filter(Boolean).join(', ');
+
+            page.drawRectangle({
+                x: margin,
+                y: y - 64,
+                width: width - margin * 2,
+                height: 70,
+                color: rgb(0.97, 0.98, 0.99),
+                borderColor: rgb(0.89, 0.91, 0.94),
+                borderWidth: 1
+            });
+            page.drawText('BILLED TO', { x: margin + 12, y: y - 10, size: 8, font: fontBold, color: rgb(0.39, 0.45, 0.55) });
+            page.drawText(custName, { x: margin + 12, y: y - 24, size: 11, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+            if (custEmail || custPhone) {
+                page.drawText([custEmail, custPhone].filter(Boolean).join('  |  '), { x: margin + 12, y: y - 38, size: 9, font: fontRegular, color: rgb(0.28, 0.33, 0.41) });
+            }
+            if (custAddr) {
+                page.drawText(custAddr.slice(0, 85), { x: margin + 12, y: y - 52, size: 9, font: fontRegular, color: rgb(0.28, 0.33, 0.41) });
+            }
+            y -= 92;
+
+            // Purchased Items Header
+            page.drawRectangle({
+                x: margin,
+                y: y - 22,
+                width: width - margin * 2,
+                height: 24,
+                color: rgb(0.95, 0.96, 0.98)
+            });
+            page.drawText('PURCHASED ITEM / PLAN DESCRIPTION', { x: margin + 12, y: y - 14, size: 8.5, font: fontBold, color: rgb(0.28, 0.33, 0.41) });
+            page.drawText('QTY', { x: width - margin - 140, y: y - 14, size: 8.5, font: fontBold, color: rgb(0.28, 0.33, 0.41) });
+            page.drawText('AMOUNT (INR)', { x: width - margin - 80, y: y - 14, size: 8.5, font: fontBold, color: rgb(0.28, 0.33, 0.41) });
+            y -= 36;
+
+            const addonsList = Array.isArray(inv.addons) ? inv.addons : [];
+            const addonsSum = addonsList.reduce((acc, a) => acc + (Number(a.totalPrice ?? (Number(a.price || 0) * Number(a.quantity || 1))) || 0), 0);
+            const basePlanAmt = Math.max(0, (Number(inv.amount) || 0) - addonsSum);
+
+            // Base Plan row
+            page.drawText(`${inv.planName || inv.tier} (${inv.billingCycle || 'Annual'} Cycle)`, { x: margin + 12, y, size: 10, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+            page.drawText('1', { x: width - margin - 135, y, size: 10, font: fontRegular, color: rgb(0.06, 0.09, 0.16) });
+            page.drawText(`Rs. ${basePlanAmt.toLocaleString('en-IN')}`, { x: width - margin - 80, y, size: 10, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+            y -= 22;
+
+            // Add-ons rows
+            for (const addon of addonsList) {
+                const aQty = Number(addon.quantity || 1);
+                const aTotal = Number(addon.totalPrice ?? (Number(addon.price || 0) * aQty)) || 0;
+                page.drawText(`Add-on: ${addon.name || 'Workspace Add-on'}`, { x: margin + 12, y, size: 9.5, font: fontRegular, color: rgb(0.2, 0.25, 0.33) });
+                page.drawText(String(aQty), { x: width - margin - 135, y, size: 9.5, font: fontRegular, color: rgb(0.2, 0.25, 0.33) });
+                page.drawText(`Rs. ${aTotal.toLocaleString('en-IN')}`, { x: width - margin - 80, y, size: 9.5, font: fontRegular, color: rgb(0.2, 0.25, 0.33) });
+                y -= 20;
+            }
+
+            // Divider & Total
+            y -= 6;
+            page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 1, color: rgb(0.82, 0.85, 0.9) });
+            y -= 22;
+            page.drawText('TOTAL AMOUNT PAID', { x: margin + 12, y, size: 11, font: fontBold, color: rgb(0.06, 0.09, 0.16) });
+            page.drawText(`Rs. ${Number(inv.amount || 0).toLocaleString('en-IN')}`, { x: width - margin - 88, y, size: 12, font: fontBold, color: rgb(0.02, 0.47, 0.34) });
+
+            // Footer
+            page.drawText('This is a computer-generated subscription receipt from Cliks Business.', {
+                x: margin,
+                y: 54,
+                size: 8.5,
+                font: fontRegular,
+                color: rgb(0.45, 0.5, 0.58)
+            });
+
+            const pdfBytes = await pdfDoc.save();
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            window.open(url, '_blank', 'noopener,noreferrer');
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch (err) {
+            console.error('[Subscription Bill PDF Error]', err);
+            alert('Unable to open subscription bill PDF. Please try again.');
+        }
+    };
 
     const getRenewalDetails = () => {
         let foundTier = null;
@@ -3245,17 +3378,48 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                                 <th style={{ padding: '1.25rem', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase' }}>Payment Mode</th>
                                 <th style={{ padding: '1.25rem', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase' }}>Status</th>
                                 <th style={{ padding: '1.25rem', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', textAlign: 'right' }}>Amount Paid</th>
+                                <th style={{ padding: '1.25rem', fontSize: '0.7rem', fontWeight: '800', textTransform: 'uppercase', textAlign: 'right' }}>Bill PDF</th>
                             </tr>
                         </thead>
                         <tbody>
                             {invoices.map((inv, idx) => (
-                                <tr key={idx} className={`invoice-row ${idx % 2 === 0 ? 'inv-row-even' : 'inv-row-odd'}`}>
+                                <tr
+                                    key={idx}
+                                    onClick={() => handleViewBillPdf(inv)}
+                                    title="Click to open PDF Bill"
+                                    className={`invoice-row ${idx % 2 === 0 ? 'inv-row-even' : 'inv-row-odd'}`}
+                                    style={{ cursor: 'pointer' }}
+                                >
                                     <td className="invoice-id" style={{ padding: '1.25rem', fontWeight: '800' }}>{inv.id}</td>
                                     <td className="invoice-date" style={{ padding: '1.25rem', fontSize: '0.85rem', fontWeight: '500' }}>{inv.date}</td>
                                     <td className="invoice-tier" style={{ padding: '1.25rem', fontWeight: '700' }}>{inv.tier}</td>
                                     <td className="invoice-method" style={{ padding: '1.25rem', fontSize: '0.8rem', fontWeight: '600' }}><span className="invoice-method-pill">{inv.method}</span></td>
                                     <td className="invoice-status" style={{ padding: '1.25rem' }}><span className="invoice-status-pill">{inv.status}</span></td>
                                     <td className="invoice-amount" style={{ padding: '1.25rem', textAlign: 'right', fontWeight: '850' }}>{formatCurrency(inv.amount)}</td>
+                                    <td style={{ padding: '1.25rem', textAlign: 'right' }}>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleViewBillPdf(inv);
+                                            }}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '5px',
+                                                padding: '0.4rem 0.75rem',
+                                                borderRadius: '8px',
+                                                border: '1px solid #A7F3D0',
+                                                background: '#ECFDF5',
+                                                color: '#047857',
+                                                fontSize: '0.75rem',
+                                                fontWeight: '800',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <FileText size={14} /> View Bill
+                                        </button>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
