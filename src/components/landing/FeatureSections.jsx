@@ -29,6 +29,7 @@ import {
     FinanceAuditMockup,
     PermissionsMockup
 } from './DashboardMockups';
+import { CardDeal } from '../ui/CardDeal';
 
 const FeatureList = ({ items, columns = 2 }) => (
     <ul className={`grid gap-2.5 ${columns === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
@@ -63,115 +64,180 @@ const SectionHeader = ({ badge, title, subtitle, align = 'center' }) => (
     </motion.div>
 );
 
+const BOOKS_SUITE_CARDS = [
+    {
+        title: 'Smart Dashboard',
+        sub: 'Real-time visibility across branches & Sub-IDs',
+        icon: LayoutDashboard,
+        items: [
+            'Real-time revenue',
+            'Expenses',
+            'Receivables',
+            'Payables',
+            'Cash and bank summary',
+            'Branch-level switching',
+            'Sub-ID scoped dashboards'
+        ]
+    },
+    {
+        title: 'Sales & Invoicing',
+        sub: 'B2B/B2C GST billing, orders, returns & exchanges',
+        icon: Receipt,
+        items: [
+            'GST-compliant B2B and B2C invoices',
+            'Customizable invoice templates',
+            'Header, footer, logo, terms, and signature',
+            'Live invoice preview',
+            'Draft and hold invoices',
+            'PDF downloads',
+            'WhatsApp and email invoice sharing',
+            'Sales orders',
+            'Sales returns & Credit notes',
+            'Product exchanges and replacements'
+        ]
+    },
+    {
+        title: 'Customer Management',
+        sub: 'Udhaar ledger, credit limits & loyalty rewards',
+        icon: Users,
+        items: [
+            'Customer directory',
+            'GSTIN and PAN validation',
+            'Customer credit limits',
+            'Udhaar ledger',
+            'Receivable aging reports',
+            'Payment reminders',
+            'Customer ledger statements',
+            'Loyalty points & configurable earning rules',
+            'Tier multipliers',
+            'Loyalty redemption during POS billing'
+        ]
+    },
+    {
+        title: 'Purchases & Suppliers',
+        sub: 'End-to-end PO, ITC, debit notes & vendor sync',
+        icon: ShoppingBag,
+        items: [
+            'Purchase orders & incoming supplier orders',
+            'Connected CLIKS Business buyer/supplier sync',
+            'Purchase bills & vendor invoices',
+            'Input Tax Credit (ITC) & landed costs',
+            'Purchase returns & debit notes',
+            'Product exchange, replacement & warranty tracking',
+            'Supplier directory & GSTIN',
+            'Supplier ledgers & payment history'
+        ]
+    }
+];
+
+const BOOKS_DEAL_CARDS = BOOKS_SUITE_CARDS.map((card) => {
+    const Icon = card.icon;
+    return {
+        label: `${card.title}: ${card.sub}`,
+        content: (
+            <div
+                className="h-full w-full p-4 flex flex-col justify-start gap-2.5 border"
+                style={{
+                    backgroundColor: 'var(--deal-bg, #ffffff)',
+                    color: 'var(--deal-ink, #0f172a)',
+                    borderColor: 'var(--deal-border, #e2e8f0)'
+                }}
+            >
+                <div className="flex items-center gap-3">
+                    <div
+                        className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: 'var(--deal-chip-bg, #ecfdf5)',
+                            color: 'var(--deal-accent, #047857)'
+                        }}
+                    >
+                        <Icon size={18} />
+                    </div>
+                    <div className="min-w-0">
+                        <h3 className="text-sm sm:text-base lg:text-lg font-extrabold leading-tight truncate">
+                            {card.title}
+                        </h3>
+                        <p
+                            className="text-[11px] sm:text-xs truncate"
+                            style={{ color: 'var(--deal-mute, #64748b)' }}
+                        >
+                            {card.sub}
+                        </p>
+                    </div>
+                </div>
+
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+                    {card.items.map((item) => (
+                        <li
+                            key={item}
+                            className="flex items-start gap-1.5 text-[11px] sm:text-xs font-medium leading-snug"
+                        >
+                            <CheckCircle2
+                                size={13}
+                                className="shrink-0 mt-0.5"
+                                style={{ color: 'var(--deal-accent, #047857)' }}
+                            />
+                            <span className="line-clamp-2">{item}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        )
+    };
+});
+
 const FeatureSections = ({ onLogin, onNavigatePricing }) => {
     return (
         <>
-            {/* SECTION 4 — Complete Books & Accounting Suite */}
-            <section id="sec-books" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <SectionHeader
-                        badge="CLIKS Books Suite"
-                        title="Take Complete Control of Your Business Finances."
-                        subtitle="Unified dashboard, GST-compliant invoicing, customer Udhaar & loyalty, and supplier procurement workflows."
-                    />
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {[
-                            {
-                                title: 'Smart Dashboard',
-                                sub: 'Real-time visibility across branches & Sub-IDs',
-                                icon: LayoutDashboard,
-                                iconCls: 'bg-emerald-50 text-emerald-700',
-                                items: [
-                                    'Real-time revenue',
-                                    'Expenses',
-                                    'Receivables',
-                                    'Payables',
-                                    'Cash and bank summary',
-                                    'Branch-level switching',
-                                    'Sub-ID scoped dashboards'
-                                ]
-                            },
-                            {
-                                title: 'Sales & Invoicing',
-                                sub: 'B2B/B2C GST billing, orders, returns & exchanges',
-                                icon: Receipt,
-                                iconCls: 'bg-teal-50 text-teal-700',
-                                items: [
-                                    'GST-compliant B2B and B2C invoices',
-                                    'Customizable invoice templates',
-                                    'Header, footer, logo, terms, and signature',
-                                    'Live invoice preview',
-                                    'Draft and hold invoices',
-                                    'PDF downloads',
-                                    'WhatsApp and email invoice sharing',
-                                    'Sales orders',
-                                    'Sales returns & Credit notes',
-                                    'Product exchanges and replacements'
-                                ]
-                            },
-                            {
-                                title: 'Customer Management',
-                                sub: 'Udhaar ledger, credit limits & loyalty rewards',
-                                icon: Users,
-                                iconCls: 'bg-amber-50 text-amber-700',
-                                items: [
-                                    'Customer directory',
-                                    'GSTIN and PAN validation',
-                                    'Customer credit limits',
-                                    'Udhaar ledger',
-                                    'Receivable aging reports',
-                                    'Payment reminders',
-                                    'Customer ledger statements',
-                                    'Loyalty points & configurable earning rules',
-                                    'Tier multipliers',
-                                    'Loyalty redemption during POS billing'
-                                ]
-                            },
-                            {
-                                title: 'Purchases & Suppliers',
-                                sub: 'End-to-end PO, ITC, debit notes & vendor sync',
-                                icon: ShoppingBag,
-                                iconCls: 'bg-emerald-100 text-emerald-800',
-                                items: [
-                                    'Purchase orders & incoming supplier orders',
-                                    'Connected CLIKS Business buyer/supplier sync',
-                                    'Purchase bills & vendor invoices',
-                                    'Input Tax Credit (ITC) & landed costs',
-                                    'Purchase returns & debit notes',
-                                    'Product exchange, replacement & warranty tracking',
-                                    'Supplier directory & GSTIN',
-                                    'Supplier ledgers & payment history'
-                                ]
-                            }
-                        ].map((card, i) => {
-                            const Icon = card.icon;
-                            return (
-                                <motion.div
-                                    key={card.title}
-                                    initial={{ opacity: 0, y: 20 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true, amount: 0.15 }}
-                                    transition={{ duration: 0.4, delay: i * 0.08 }}
-                                    whileHover={{ y: -4 }}
-                                    className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm hover:shadow-lg transition-all"
-                                >
-                                    <div className="flex items-center gap-3 mb-4">
-                                        <div className={`w-10 h-10 rounded-xl ${card.iconCls} flex items-center justify-center`}>
-                                            <Icon size={20} />
-                                        </div>
-                                        <div>
-                                            <h3 className="text-lg font-extrabold text-slate-900">{card.title}</h3>
-                                            <p className="text-xs text-slate-500">{card.sub}</p>
-                                        </div>
-                                    </div>
-                                    <FeatureList items={card.items} />
-                                </motion.div>
-                            );
-                        })}
+            {/* SECTION 4 — Complete Books & Accounting Suite (3D CardDeal Scroll Animation) */}
+            <CardDeal
+                id="sec-books"
+                cards={BOOKS_DEAL_CARDS}
+                columns={2}
+                aspect={0.36}
+                radius={20}
+                length={2.3}
+                tint="#047857"
+                tintInk="#ffffff"
+                curl={95}
+                headroom={0.18}
+                footroom={0.04}
+            >
+                <div className="absolute inset-0 bg-[#022c22]" />
+                <div
+                    className="absolute inset-x-[-20%] bottom-0 h-[100svh]"
+                    style={{
+                        opacity: 'calc(0.1 + var(--form) * 0.9)',
+                        translate: '0 calc((1 - var(--form)) * 18svh)'
+                    }}
+                >
+                    <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#ecfdf5_0%,#6ee7b7_16%,#10b981_32%,#047857_48%,#064e3b_66%,#022c22_84%,transparent_96%)]" />
+                </div>
+                <div
+                    className="absolute inset-x-0 bottom-0 h-[12svh] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.35)_55%,#fff_100%)]"
+                    style={{ opacity: 'clamp(0, (var(--form) - 0.6) * 2.5, 1)' }}
+                />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center">
+                    <div
+                        className="max-w-3xl mx-auto"
+                        style={{
+                            opacity: 'clamp(0, 1 - (var(--p) - 0.01) * 11, 1)',
+                            translate: '0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)',
+                            filter: 'blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))'
+                        }}
+                    >
+                        <span className="inline-block px-3.5 py-1 rounded-full bg-emerald-900/70 border border-emerald-400/30 text-emerald-200 text-xs font-extrabold uppercase tracking-wider mb-4">
+                            CLIKS Books Suite
+                        </span>
+                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.08]">
+                            Take Complete Control of Your Business Finances.
+                        </h2>
+                        <p className="mt-4 text-sm sm:text-base text-emerald-100/80 leading-relaxed max-w-2xl mx-auto">
+                            Unified dashboard, GST-compliant invoicing, customer Udhaar & loyalty, and supplier procurement workflows.
+                        </p>
                     </div>
                 </div>
-            </section>
+            </CardDeal>
 
             {/* SECTION 5 — Advanced POS Billing */}
             <section id="sec-pos" className="py-16 lg:py-24 bg-white border-t border-slate-100">
