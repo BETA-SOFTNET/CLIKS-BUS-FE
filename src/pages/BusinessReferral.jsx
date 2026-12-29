@@ -22,7 +22,8 @@ import {
     Zap,
     FileSpreadsheet,
     HardDrive,
-    BadgeCheck
+    BadgeCheck,
+    Share2
 } from 'lucide-react';
 import referralService, { REDEMPTION_CATALOG, STAGE_REWARDS } from '../services/referralService';
 import { useAuth } from '../context';
@@ -171,15 +172,15 @@ const BusinessReferral = () => {
                             <span style={{ fontSize: '0.707rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cliks Partner Network</span>
                         </div>
                         <h2 style={{ fontSize: '2.039rem', fontWeight: '950', margin: '0 0 0.68rem 0', lineHeight: 1.15, letterSpacing: '-0.02em' }}>
-                            Refer & Earn Premium
+                            Invite Business Friends, Unlock ₹1,600+ in Rewards
                         </h2>
                         
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.453rem', opacity: 0.95 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.453rem', opacity: 0.96 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', fontSize: '0.906rem', fontWeight: '700', color: '#A7F3D0' }}>
-                                <span>🎁 You earn <strong>500 Points</strong> when your referral becomes active.</span>
+                                <span>🎁 <strong>Your Friend Gets:</strong> 250 Welcome Points + 14-Day Full Business Trial on signup.</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.453rem', fontSize: '0.906rem', fontWeight: '700', color: '#FCD34D' }}>
-                                <span>🚀 Earn <strong>1,000 Bonus Points</strong> if they upgrade to Premium.</span>
+                                <span>🚀 <strong>You Earn Up to 1,600 Pts/Friend:</strong> +100 Pts (Setup) + 500 Pts (Active) + 1,000 Pts (Paid Upgrade).</span>
                             </div>
                         </div>
                     </div>
@@ -253,6 +254,64 @@ const BusinessReferral = () => {
 
                 </div>
 
+                {/* How It Works + Partner Milestone Tier Strip */}
+                {(() => {
+                    const activeCount = referralsList.filter(r => ['ACTIVE', 'PREMIUM'].includes(String(r.stage || '').toUpperCase())).length;
+                    const tiers = [
+                        { name: 'Starter', min: 0, perk: 'Earn 1,600 Pts / referral' },
+                        { name: 'Silver Partner', min: 3, perk: '3+ Active • Priority Support' },
+                        { name: 'Gold Partner', min: 5, perk: '5+ Active • ₹500 Bonus Credit' },
+                        { name: 'Ambassador', min: 10, perk: '10+ Active • VIP Renewal Perks' }
+                    ];
+                    const nextTier = tiers.find(t => activeCount < t.min) || tiers[tiers.length - 1];
+                    const pct = Math.min(100, Math.round((activeCount / Math.max(1, nextTier.min || 10)) * 100));
+
+                    return (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.133rem', marginBottom: '1.812rem' }}>
+                            {/* 3-Step Concept Card */}
+                            <div style={{ background: 'white', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '1.25rem 1.4rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                <div style={{ fontSize: '0.88rem', fontWeight: '850', color: '#064E3B' }}>How Refer &amp; Earn Works</div>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.65rem' }}>
+                                    {[
+                                        { step: '1', title: 'Share Link', desc: 'Send your code or link via WhatsApp or Email' },
+                                        { step: '2', title: 'Friend Joins', desc: 'Friend gets 250 Welcome Pts & starts billing' },
+                                        { step: '3', title: 'Redeem Perks', desc: 'Claim subscription discounts, extensions & storage' }
+                                    ].map(s => (
+                                        <div key={s.step} style={{ background: '#F8FAFC', borderRadius: '12px', padding: '0.7rem', border: '1px solid #E2E8F0' }}>
+                                            <div style={{ width: '22px', height: '22px', borderRadius: '999px', background: '#059669', color: 'white', fontSize: '0.72rem', fontWeight: '900', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.35rem' }}>{s.step}</div>
+                                            <div style={{ fontSize: '0.78rem', fontWeight: '850', color: '#0F172A' }}>{s.title}</div>
+                                            <div style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '2px', lineHeight: 1.35 }}>{s.desc}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Partner Milestone Progress Card */}
+                            <div style={{ background: 'white', borderRadius: '18px', border: '1px solid #E2E8F0', padding: '1.25rem 1.4rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.75rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div>
+                                        <div style={{ fontSize: '0.88rem', fontWeight: '850', color: '#064E3B' }}>Partner Milestone Progress</div>
+                                        <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: '600' }}>
+                                            {activeCount} Active Referral{activeCount === 1 ? '' : 's'} • Next: {nextTier.name} ({nextTier.perk})
+                                        </div>
+                                    </div>
+                                    <span style={{ fontSize: '0.74rem', fontWeight: '850', padding: '3px 10px', borderRadius: '999px', background: '#ECFDF5', color: '#047857' }}>
+                                        {pct}%
+                                    </span>
+                                </div>
+                                <div style={{ width: '100%', height: '10px', borderRadius: '999px', background: '#E2E8F0', overflow: 'hidden' }}>
+                                    <div style={{ width: `${pct}%`, height: '100%', borderRadius: '999px', background: 'linear-gradient(90deg, #10B981, #059669)', transition: 'width 0.3s ease' }} />
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', fontWeight: '750', color: '#64748B' }}>
+                                    {tiers.map(t => (
+                                        <span key={t.name} style={{ color: activeCount >= t.min ? '#059669' : '#94A3B8' }}>{t.name} ({t.min}+)</span>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
+
                 {/* Referral Link & Social Sharing Bar */}
                 <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.586rem', marginBottom: '1.812rem', boxShadow: '0 4px 12px rgba(0,0,0,0.02)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '0.906rem' }}>
@@ -280,6 +339,22 @@ const BusinessReferral = () => {
                                 }}
                             >
                                 {copied ? <><Check size={16} /> Copied!</> : <><Copy size={16} /> Copy Referral Link</>}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const msg = `Join me on Cliks Business using my referral code ${referralCode} and get 250 Welcome Points! Sign up here: ${referralLink}`;
+                                    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                                }}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.589rem 0.9rem',
+                                    borderRadius: '12px', border: 'none', cursor: 'pointer',
+                                    background: '#16A34A', color: 'white',
+                                    fontWeight: '800', fontSize: '0.725rem', whiteSpace: 'nowrap'
+                                }}
+                                title="Share on WhatsApp"
+                            >
+                                <Share2 size={15} /> WhatsApp
                             </button>
                         </div>
 

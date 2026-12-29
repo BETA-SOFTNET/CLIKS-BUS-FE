@@ -1375,14 +1375,23 @@ const BusinessGST = () => {
                                             </td>
                                             <td style={{ padding: '0.6rem 1rem', textAlign: 'right' }}>
                                                 <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'flex-end' }}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setSelectedQrInvoice(inv)}
-                                                        style={{ border: 'none', background: '#EFF6FF', color: '#1D4ED8', padding: '0.35rem 0.5rem', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
-                                                        title="View Verified E-Invoice QR Code"
-                                                    >
-                                                        <QrCode size={15} />
-                                                    </button>
+                                                    {(() => {
+                                                        const isPosBill = String(inv.invoice_number || '').toUpperCase().startsWith('POS') ||
+                                                            String(inv.source || '').toLowerCase() === 'pos' ||
+                                                            String(inv.billing_type || '').toLowerCase() === 'pos';
+                                                        const hasEinvoiceIrn = Boolean(inv.irn_number || inv.irn || inv.SignedQRCode || inv.signed_qr_code || inv.qrCodeUrl);
+                                                        if (isPosBill || !hasEinvoiceIrn) return null;
+                                                        return (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setSelectedQrInvoice(inv)}
+                                                                style={{ border: 'none', background: '#EFF6FF', color: '#1D4ED8', padding: '0.35rem 0.5rem', borderRadius: '8px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s' }}
+                                                                title="View Verified E-Invoice QR Code"
+                                                            >
+                                                                <QrCode size={15} />
+                                                            </button>
+                                                        );
+                                                    })()}
                                                     {confirmingDeleteId === inv.id ? (
                                                         <button
                                                             onClick={(e) => { e.stopPropagation(); deleteInvoiceMutation.mutate(inv.id); setConfirmingDeleteId(null); }}

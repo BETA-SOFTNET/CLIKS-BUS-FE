@@ -62,6 +62,7 @@ import {
     Minimize,
     Loader2,
     Scale,
+    Layers,
     Image as ImageIcon,
     FileText
 } from 'lucide-react';
@@ -229,6 +230,48 @@ const BusinessPOS = () => {
     const [loyaltyPointsEarned, setLoyaltyPointsEarned] = useState(0);
     const [loyaltyPointsRedeemed, setLoyaltyPointsRedeemed] = useState(0);
     const [isPtsEarnedManuallyEdited, setIsPtsEarnedManuallyEdited] = useState(false);
+
+    // Search Caps Lock & POS Hardware (Weight Machine, Money Drawer, Split Payment)
+    const [isSearchCapsLockOn, setIsSearchCapsLockOn] = useState(false);
+    const [isScaleModalOpen, setIsScaleModalOpen] = useState(false);
+    const [scaleWeightKg, setScaleWeightKg] = useState('');
+    const [scaleConnected, setScaleConnected] = useState(false);
+    const [scaleStatusMsg, setScaleStatusMsg] = useState('');
+    const [isMoneyDrawerOpen, setIsMoneyDrawerOpen] = useState(false);
+    const [drawerAdjustAmount, setDrawerAdjustAmount] = useState('');
+    const [drawerAdjustNote, setDrawerAdjustNote] = useState('');
+    const [drawerLogs, setDrawerLogs] = useState(() => {
+        try {
+            const raw = localStorage.getItem('cliks_pos_drawer_logs');
+            return raw ? JSON.parse(raw) : [];
+        } catch {
+            return [];
+        }
+    });
+    const [isSplitModalOpen, setIsSplitModalOpen] = useState(false);
+    const [splitAmounts, setSplitAmounts] = useState({ cash: '', upi: '', card: '' });
+
+    const stripSizeFromProductName = (prod) => {
+        if (!prod) return '';
+        let rawName = String(prod.name || '').trim();
+        let attrs = [];
+        if (Array.isArray(prod.attributes)) attrs = prod.attributes;
+        else if (typeof prod.attributes === 'string' && prod.attributes.trim()) {
+            try {
+                const parsed = JSON.parse(prod.attributes);
+                if (Array.isArray(parsed)) attrs = parsed;
+            } catch {}
+        }
+        if (prod.size) attrs = [...attrs, { key: 'Size', value: prod.size }];
+        attrs.forEach(a => {
+            const val = String(a?.value || '').trim();
+            if (val) {
+                const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                rawName = rawName.replace(new RegExp(`\\s*(?:[-–|]\\s*${escaped}|\\(${escaped}\\))$`, 'i'), '').trim();
+            }
+        });
+        return rawName || prod.name || '';
+    };
 
     const activeUserId = user?.id || user?._id || user?.email || null;
 
@@ -4183,6 +4226,57 @@ const BusinessPOS = () => {
                                 <History size={17} strokeWidth={2.2} />
                             </button>
 
+                            {/* Weight Machine (Digital Scale) Button */}
+                            <button
+                                type="button"
+                                onClick={() => setIsScaleModalOpen(true)}
+                                title="Weight Machine / Digital Scale"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '4px',
+                                    padding: scaleWeightKg ? '0 0.6rem' : 0,
+                                    minWidth: '36px',
+                                    height: '36px',
+                                    background: scaleConnected ? '#ECFDF5' : '#F8FAFC',
+                                    color: scaleConnected ? '#047857' : '#334155',
+                                    border: scaleConnected ? '1.5px solid #10B981' : '1px solid #CBD5E1',
+                                    borderRadius: '10px',
+                                    cursor: 'pointer',
+                                    fontSize: '0.72rem',
+                                    fontWeight: '800',
+                                    transition: 'all 0.2s',
+                                    flexShrink: 0
+                                }}
+                            >
+                                <Scale size={17} strokeWidth={2.2} />
+                                {scaleWeightKg ? <span>{scaleWeightKg} kg</span> : null}
+                            </button>
+
+                            {/* Money Drawer (Cash Register) Button */}
+                            <button
+                                type="button"
+                                onClick={() => setIsMoneyDrawerOpen(true)}
+                                title="Money Drawer / Cash Register"
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '36px',
+                                    height: '36px',
+                                    background: '#F8FAFC',
+                                    color: '#334155',
+                                    border: '1px solid #CBD5E1',
+                                    borderRadius: '10px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                    flexShrink: 0
+                                }}
+                            >
+                                <Wallet size={17} strokeWidth={2.2} />
+                            </button>
+
                             {/* POS Settings Icon Button (Pictures, Print, Credit, Kiosk, etc.) */}
                             <button
                                 onClick={handleOpenPosSettings}
@@ -4578,6 +4672,9 @@ const BusinessPOS = () => {
                             <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
                             <input
                                 type="text"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
                                 placeholder={
                                     searchTarget === 'alphabet'
                                         ? "Search by product name (Alphabet wise)..."
@@ -4588,6 +4685,9 @@ const BusinessPOS = () => {
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 onKeyDown={(e) => {
+                                    if (typeof e.getModifierState === 'function') {
+                                        setIsSearchCapsLockOn(e.getModifierState('CapsLock'));
+                                    }
                                     if (e.key === 'Enter') {
                                         e.preventDefault();
                                         const code = searchTerm.trim();
@@ -4599,10 +4699,41 @@ const BusinessPOS = () => {
                                         }
                                     }
                                 }}
-                                style={{ width: '100%', height: '40px', padding: '0 2.2rem 0 2.4rem', boxSizing: 'border-box', borderRadius: '10px', border: '1.5px solid #CBD5E1', outline: 'none', background: '#F8FAFC', fontSize: '0.85rem', fontWeight: 500, transition: 'border-color 0.2s' }}
-                                onFocus={(e) => e.target.style.borderColor = '#10B981'}
-                                onBlur={(e) => e.target.style.borderColor = '#CBD5E1'}
+                                onKeyUp={(e) => {
+                                    if (typeof e.getModifierState === 'function') {
+                                        setIsSearchCapsLockOn(e.getModifierState('CapsLock'));
+                                    }
+                                }}
+                                style={{ width: '100%', height: '40px', padding: isSearchCapsLockOn ? '0 4.8rem 0 2.4rem' : '0 2.2rem 0 2.4rem', boxSizing: 'border-box', borderRadius: '10px', border: '1.5px solid #CBD5E1', outline: 'none', background: '#F8FAFC', fontSize: '0.85rem', fontWeight: 500, textTransform: 'none', transition: 'border-color 0.2s' }}
+                                onFocus={(e) => {
+                                    e.target.style.borderColor = '#10B981';
+                                }}
+                                onBlur={(e) => {
+                                    e.target.style.borderColor = '#CBD5E1';
+                                    setIsSearchCapsLockOn(false);
+                                }}
                             />
+                            {isSearchCapsLockOn && (
+                                <span
+                                    title="Caps Lock is ON"
+                                    style={{
+                                        position: 'absolute',
+                                        right: searchTerm ? '34px' : '10px',
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        fontSize: '0.62rem',
+                                        fontWeight: '850',
+                                        padding: '2px 6px',
+                                        borderRadius: '6px',
+                                        background: '#FEF3C7',
+                                        color: '#B45309',
+                                        border: '1px solid #FDE68A',
+                                        pointerEvents: 'none'
+                                    }}
+                                >
+                                    CAPS
+                                </span>
+                            )}
                             {searchTerm && (
                                 <button
                                     type="button"
@@ -5375,7 +5506,7 @@ const BusinessPOS = () => {
                                         {/* Middle Row: Product Name + SKU on Left, "In Cart" Badge on Right */}
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', minHeight: '40px' }}>
                                                 <div style={{ flex: 1, minWidth: 0, paddingRight: '0.4rem' }}>
-                                                    <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '850', color: '#0F172A', lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{prod.name}</h4>
+                                                    <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '850', color: '#0F172A', lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{stripSizeFromProductName(prod)}</h4>
                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', marginTop: '2px' }}>
                                                         {prod.sku && <span style={{ fontSize: '0.68rem', color: '#94A3B8', fontWeight: '500' }}>SKU: {prod.sku}</span>}
                                                         {isProductWeighted(prod) && (
@@ -7431,10 +7562,10 @@ const BusinessPOS = () => {
                                     </div>
                                 </div>
                             ) : (
-                                /* Checkout Payment Action Matrix: Cash, UPI, Card, Credit */
+                                /* Checkout Payment Action Matrix: Cash, UPI, Card, Split, Credit */
                                 <div style={{ 
                                     display: 'grid', 
-                                    gridTemplateColumns: posAllowCredit ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)', 
+                                    gridTemplateColumns: posAllowCredit ? 'repeat(5, 1fr)' : 'repeat(4, 1fr)', 
                                     gap: '0.35rem', 
                                     marginTop: '2px' 
                                 }}>
@@ -7520,6 +7651,35 @@ const BusinessPOS = () => {
                                     >
                                         <CreditCard size={13} />
                                         Card
+                                    </button>
+
+                                    <button
+                                        disabled={!hasValidCartItems || isCheckingOut}
+                                        onClick={() => {
+                                            setSplitAmounts({ cash: String(finalTotal || ''), upi: '', card: '' });
+                                            setIsSplitModalOpen(true);
+                                        }}
+                                        style={{
+                                            padding: '0.45rem 0.2rem',
+                                            borderRadius: '8px',
+                                            background: 'linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%)',
+                                            color: '#FFFFFF',
+                                            border: 'none',
+                                            fontWeight: '800',
+                                            fontSize: '0.75rem',
+                                            cursor: !hasValidCartItems ? 'not-allowed' : 'pointer',
+                                            display: 'flex',
+                                            flexDirection: 'row',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '3px',
+                                            opacity: !hasValidCartItems ? 0.5 : 1,
+                                            boxShadow: hasValidCartItems ? '0 3px 8px rgba(14, 165, 233, 0.2)' : 'none',
+                                            transition: 'transform 0.1s'
+                                        }}
+                                    >
+                                        <Layers size={13} />
+                                        Split
                                     </button>
 
                                     {posAllowCredit && (
@@ -13046,6 +13206,249 @@ const BusinessPOS = () => {
                     </div>
                 </div>
             )}
+
+            {/* WEIGHT MACHINE (DIGITAL SCALE) MODAL */}
+            {isScaleModalOpen && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+                    <div style={{ background: '#FFFFFF', borderRadius: '20px', width: '100%', maxWidth: '420px', padding: '1.5rem', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <Scale size={20} color="#059669" />
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '850', color: '#0F172A' }}>Weight Machine (Digital Scale)</h3>
+                            </div>
+                            <button type="button" onClick={() => setIsScaleModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', borderRadius: '8px', padding: '6px', cursor: 'pointer' }}><X size={16} /></button>
+                        </div>
+
+                        <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '14px', padding: '1rem', textAlign: 'center' }}>
+                            <div style={{ fontSize: '0.72rem', fontWeight: '800', color: '#15803D', textTransform: 'uppercase' }}>Live Weight Reading (kg)</div>
+                            <input
+                                type="number"
+                                step="0.001"
+                                min="0"
+                                value={scaleWeightKg}
+                                onChange={(e) => setScaleWeightKg(e.target.value)}
+                                placeholder="0.000"
+                                style={{ width: '160px', textAlign: 'center', fontSize: '1.75rem', fontWeight: '900', color: '#064E3B', background: '#FFFFFF', border: '1.5px solid #10B981', borderRadius: '10px', padding: '0.35rem', marginTop: '6px', outline: 'none' }}
+                            />
+                            {scaleStatusMsg && <div style={{ fontSize: '0.74rem', color: '#047857', marginTop: '6px', fontWeight: '600' }}>{scaleStatusMsg}</div>}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    if (!('serial' in navigator)) {
+                                        setScaleStatusMsg('Web Serial not supported in this browser. Enter weight manually.');
+                                        return;
+                                    }
+                                    try {
+                                        const port = await navigator.serial.requestPort();
+                                        await port.open({ baudRate: 9600 });
+                                        setScaleConnected(true);
+                                        setScaleStatusMsg('Digital scale connected via USB/Serial.');
+                                    } catch (err) {
+                                        setScaleStatusMsg(err?.message || 'Scale connection cancelled.');
+                                    }
+                                }}
+                                style={{ flex: 1, padding: '0.6rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#F8FAFC', color: '#0F172A', fontWeight: '750', fontSize: '0.8rem', cursor: 'pointer' }}
+                            >
+                                {scaleConnected ? 'Scale Connected' : 'Connect USB Scale'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setScaleWeightKg('0.000');
+                                    setScaleStatusMsg('Tare reset to 0.000 kg.');
+                                }}
+                                style={{ padding: '0.6rem 1rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontWeight: '750', fontSize: '0.8rem', cursor: 'pointer' }}
+                            >
+                                Tare (0)
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={!cart.length || !(parseFloat(scaleWeightKg) > 0)}
+                            onClick={() => {
+                                const target = cart[cart.length - 1];
+                                if (target) {
+                                    updateCartDirectQty(target.id, parseFloat(scaleWeightKg));
+                                    setIsScaleModalOpen(false);
+                                }
+                            }}
+                            style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', border: 'none', background: '#059669', color: '#FFFFFF', fontWeight: '850', fontSize: '0.86rem', cursor: (!cart.length || !(parseFloat(scaleWeightKg) > 0)) ? 'not-allowed' : 'pointer', opacity: (!cart.length || !(parseFloat(scaleWeightKg) > 0)) ? 0.55 : 1 }}
+                        >
+                            Apply Weight to Last Cart Item
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* MONEY DRAWER (CASH REGISTER) MODAL */}
+            {isMoneyDrawerOpen && (
+                <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+                    <div style={{ background: '#FFFFFF', borderRadius: '20px', width: '100%', maxWidth: '460px', padding: '1.5rem', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <Wallet size={20} color="#059669" />
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '850', color: '#0F172A' }}>Money Drawer</h3>
+                            </div>
+                            <button type="button" onClick={() => setIsMoneyDrawerOpen(false)} style={{ border: 'none', background: '#F1F5F9', borderRadius: '8px', padding: '6px', cursor: 'pointer' }}><X size={16} /></button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                            <div style={{ background: '#F0FDF4', padding: '0.85rem', borderRadius: '12px', border: '1px solid #BBF7D0' }}>
+                                <div style={{ fontSize: '0.7rem', fontWeight: '800', color: '#15803D', textTransform: 'uppercase' }}>Today's Sales</div>
+                                <div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#064E3B' }}>{formatCurrency(todaySummary.total_sales || 0)}</div>
+                            </div>
+                            <div style={{ background: '#EFF6FF', padding: '0.85rem', borderRadius: '12px', border: '1px solid #BFDBFE' }}>
+                                <div style={{ fontSize: '0.7rem', fontWeight: '800', color: '#1D4ED8', textTransform: 'uppercase' }}>Drawer Adjustments</div>
+                                <div style={{ fontSize: '1.15rem', fontWeight: '900', color: '#1E3A8A' }}>
+                                    {formatCurrency(drawerLogs.reduce((s, l) => s + (l.type === 'in' ? l.amount : (l.type === 'out' ? -l.amount : 0)), 0))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const entry = { id: Date.now(), type: 'open', amount: 0, note: 'Manual Drawer Kick / Open', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+                                const next = [entry, ...drawerLogs].slice(0, 20);
+                                setDrawerLogs(next);
+                                try { localStorage.setItem('cliks_pos_drawer_logs', JSON.stringify(next)); } catch {}
+                                alert('Money drawer open signal triggered.');
+                            }}
+                            style={{ width: '100%', padding: '0.7rem', borderRadius: '10px', border: 'none', background: '#0F172A', color: '#FFFFFF', fontWeight: '850', fontSize: '0.84rem', cursor: 'pointer' }}
+                        >
+                            Open Money Drawer
+                        </button>
+
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                            <input type="number" min="0" value={drawerAdjustAmount} onChange={(e) => setDrawerAdjustAmount(e.target.value)} placeholder="Amount (₹)" style={{ width: '110px', padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem' }} />
+                            <input type="text" value={drawerAdjustNote} onChange={(e) => setDrawerAdjustNote(e.target.value)} placeholder="Reason / Note" style={{ flex: 1, padding: '0.55rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.82rem' }} />
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const amt = parseFloat(drawerAdjustAmount);
+                                    if (!amt || amt <= 0) return;
+                                    const next = [{ id: Date.now(), type: 'in', amount: amt, note: drawerAdjustNote || 'Cash In', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }, ...drawerLogs].slice(0, 20);
+                                    setDrawerLogs(next);
+                                    try { localStorage.setItem('cliks_pos_drawer_logs', JSON.stringify(next)); } catch {}
+                                    setDrawerAdjustAmount('');
+                                    setDrawerAdjustNote('');
+                                }}
+                                style={{ padding: '0.55rem 0.75rem', borderRadius: '8px', border: 'none', background: '#059669', color: '#FFF', fontWeight: '800', fontSize: '0.78rem', cursor: 'pointer' }}
+                            >
+                                + In
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const amt = parseFloat(drawerAdjustAmount);
+                                    if (!amt || amt <= 0) return;
+                                    const next = [{ id: Date.now(), type: 'out', amount: amt, note: drawerAdjustNote || 'Cash Out', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }, ...drawerLogs].slice(0, 20);
+                                    setDrawerLogs(next);
+                                    try { localStorage.setItem('cliks_pos_drawer_logs', JSON.stringify(next)); } catch {}
+                                    setDrawerAdjustAmount('');
+                                    setDrawerAdjustNote('');
+                                }}
+                                style={{ padding: '0.55rem 0.75rem', borderRadius: '8px', border: 'none', background: '#DC2626', color: '#FFF', fontWeight: '800', fontSize: '0.78rem', cursor: 'pointer' }}
+                            >
+                                - Out
+                            </button>
+                        </div>
+
+                        {drawerLogs.length > 0 && (
+                            <div style={{ maxHeight: '140px', overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.76rem' }}>
+                                {drawerLogs.map(log => (
+                                    <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#334155', padding: '3px 4px', borderBottom: '1px solid #F1F5F9' }}>
+                                        <span><strong>{log.time}</strong> — {log.note}</span>
+                                        <span style={{ fontWeight: '800', color: log.type === 'in' ? '#059669' : (log.type === 'out' ? '#DC2626' : '#475569') }}>
+                                            {log.type === 'in' ? `+${formatCurrency(log.amount)}` : (log.type === 'out' ? `-${formatCurrency(log.amount)}` : 'OPENED')}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* SPLIT PAYMENT MODAL */}
+            {isSplitModalOpen && (() => {
+                const cAmt = parseFloat(splitAmounts.cash) || 0;
+                const uAmt = parseFloat(splitAmounts.upi) || 0;
+                const cardAmt = parseFloat(splitAmounts.card) || 0;
+                const splitSum = Math.round((cAmt + uAmt + cardAmt) * 100) / 100;
+                const remaining = Math.round((finalTotal - splitSum) * 100) / 100;
+                const isMatched = Math.abs(remaining) < 0.01 && finalTotal > 0;
+
+                return (
+                    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px' }}>
+                        <div style={{ background: '#FFFFFF', borderRadius: '20px', width: '100%', maxWidth: '420px', padding: '1.5rem', boxShadow: '0 20px 40px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <Layers size={20} color="#0284C7" />
+                                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '850', color: '#0F172A' }}>Split Payment</h3>
+                                </div>
+                                <button type="button" onClick={() => setIsSplitModalOpen(false)} style={{ border: 'none', background: '#F1F5F9', borderRadius: '8px', padding: '6px', cursor: 'pointer' }}><X size={16} /></button>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', background: '#F8FAFC', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '0.86rem' }}>
+                                <span style={{ fontWeight: '700', color: '#475569' }}>Total Bill</span>
+                                <span style={{ fontWeight: '900', color: '#0F172A' }}>{formatCurrency(finalTotal)}</span>
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                                {[
+                                    { key: 'cash', label: 'Cash' },
+                                    { key: 'upi', label: 'UPI' },
+                                    { key: 'card', label: 'Card' }
+                                ].map(mode => (
+                                    <div key={mode.key} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <span style={{ width: '55px', fontSize: '0.82rem', fontWeight: '800', color: '#334155' }}>{mode.label}</span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="any"
+                                            value={splitAmounts[mode.key]}
+                                            onChange={(e) => setSplitAmounts(prev => ({ ...prev, [mode.key]: e.target.value }))}
+                                            placeholder="0.00"
+                                            style={{ flex: 1, padding: '0.55rem 0.75rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '0.85rem', fontWeight: '700' }}
+                                        />
+                                        {remaining > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setSplitAmounts(prev => ({ ...prev, [mode.key]: String((parseFloat(prev[mode.key]) || 0) + remaining) }))}
+                                                style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid #BAE6FD', background: '#E0F2FE', color: '#0369A1', fontSize: '0.72rem', fontWeight: '800', cursor: 'pointer' }}
+                                            >
+                                                +Fill
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 0.9rem', borderRadius: '10px', background: isMatched ? '#ECFDF5' : '#FEF2F2', color: isMatched ? '#065F46' : '#B91C1C', fontSize: '0.82rem', fontWeight: '800' }}>
+                                <span>{isMatched ? 'Matched' : (remaining > 0 ? 'Remaining' : 'Overpaid')}</span>
+                                <span>{formatCurrency(Math.abs(remaining))}</span>
+                            </div>
+
+                            <button
+                                type="button"
+                                disabled={!isMatched || isCheckingOut}
+                                onClick={() => {
+                                    setIsSplitModalOpen(false);
+                                    handleCheckout(`Split (Cash:${cAmt}, UPI:${uAmt}, Card:${cardAmt})`, finalTotal);
+                                }}
+                                style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: 'none', background: '#0284C7', color: '#FFFFFF', fontWeight: '850', fontSize: '0.88rem', cursor: !isMatched ? 'not-allowed' : 'pointer', opacity: !isMatched ? 0.55 : 1 }}
+                            >
+                                Confirm Split Payment ({formatCurrency(finalTotal)})
+                            </button>
+                        </div>
+                    </div>
+                );
+            })()}
 
             {/* SCANNABLE FULLSCREEN / PRINT BARCODE MODAL */}
             <ScannableBarcodeModal

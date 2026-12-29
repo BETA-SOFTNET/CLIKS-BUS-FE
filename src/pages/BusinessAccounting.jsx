@@ -1803,7 +1803,24 @@ const BusinessAccounting = () => {
                 )}
 
                 {activeTab === 'cash-bank' && (() => {
-                    const accountsToDisplay = dbBankAccounts.length > 0 ? dbBankAccounts : mockBankAccounts;
+                    const baseAccounts = dbBankAccounts.length > 0 ? dbBankAccounts : mockBankAccounts;
+                    const hasCashInHand = baseAccounts.some(a =>
+                        String(a.account_name || '').trim().toLowerCase() === 'cash in hand' ||
+                        String(a.account_type || '').trim().toLowerCase() === 'cash'
+                    );
+                    const standardCashAccount = {
+                        id: 'standard-cash-in-hand',
+                        account_name: 'Cash in Hand',
+                        bank_name: 'Cash Register (Standard)',
+                        account_type: 'cash',
+                        balance: calculatedCash,
+                        total_income: 0,
+                        total_expenses: 0,
+                        status: 'Active',
+                        isStandard: true
+                    };
+                    const accountsToDisplay = hasCashInHand ? baseAccounts : [standardCashAccount, ...baseAccounts];
+                    const customBankCount = dbBankAccounts.filter(a => String(a.account_name || '').trim().toLowerCase() !== 'cash in hand').length;
                     const activeIndex = accountsToDisplay.findIndex(a => a.id === selectedAccId);
                     const selectedIndex = activeIndex !== -1 ? activeIndex : 0;
                     const selectedAccount = accountsToDisplay[selectedIndex];
@@ -1861,8 +1878,8 @@ const BusinessAccounting = () => {
                                 </div>
                                 <div 
                                     onClick={() => {
-                                        if (dbBankAccounts.length >= 10) {
-                                            alert("Account limit reached!\n\nYou have reached the maximum allowed limit of 10 Cash & Bank accounts (limit: 5-10 accounts). Please manage or remove existing accounts to add a new one.");
+                                        if (customBankCount >= 10) {
+                                            alert("Account limit reached!\n\nYou have reached the maximum allowed limit of 10 Cash & Bank accounts (limit: 10 accounts). Please manage or remove existing accounts to add a new one.");
                                             return;
                                         }
                                         setBankForm({
@@ -1880,25 +1897,25 @@ const BusinessAccounting = () => {
                                         setIsAddBankModalOpen(true);
                                     }}
                                     style={{ 
-                                        background: dbBankAccounts.length >= 10 ? '#F8FAFC' : '#FEF2F2', 
+                                        background: customBankCount >= 10 ? '#F8FAFC' : '#FEF2F2', 
                                         padding: '0.75rem 1rem', 
                                         borderRadius: '12px', 
-                                        border: dbBankAccounts.length >= 10 ? '1px solid #E2E8F0' : '1px solid #FEE2E2', 
+                                        border: customBankCount >= 10 ? '1px solid #E2E8F0' : '1px solid #FEE2E2', 
                                         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.01)',
                                         display: 'flex',
                                         flexDirection: 'column',
                                         justifyContent: 'center',
                                         alignItems: 'center',
-                                        cursor: dbBankAccounts.length >= 10 ? 'not-allowed' : 'pointer',
+                                        cursor: customBankCount >= 10 ? 'not-allowed' : 'pointer',
                                         transition: 'all 0.2s ease-in-out'
                                     }}
                                     className="stat-card"
                                 >
-                                    <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '950', color: dbBankAccounts.length >= 10 ? '#94A3B8' : '#B91C1C', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                                        + ADD NEW BANK ({dbBankAccounts.length}/10)
+                                    <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: '950', color: customBankCount >= 10 ? '#94A3B8' : '#B91C1C', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                        + ADD NEW BANK ({customBankCount}/10)
                                     </h3>
-                                    <span style={{ fontSize: '0.68rem', fontWeight: '750', color: dbBankAccounts.length >= 10 ? '#EF4444' : '#64748B', marginTop: '2px' }}>
-                                        {dbBankAccounts.length >= 10 ? 'Limit Reached (Max 10)' : 'Limit: 5-10 accounts'}
+                                    <span style={{ fontSize: '0.68rem', fontWeight: '750', color: customBankCount >= 10 ? '#EF4444' : '#64748B', marginTop: '2px' }}>
+                                        {customBankCount >= 10 ? 'Limit Reached (Max 10)' : 'Limit: 10 accounts'}
                                     </span>
                                 </div>
                             </div>
@@ -2088,7 +2105,7 @@ const BusinessAccounting = () => {
                                                                 { label: 'Record Withdrawal', action: 'withdraw' },
                                                                 { label: 'Transfer Money', action: 'transfer' },
                                                                 { label: 'View Ledger', action: 'view_ledger' },
-                                                                { label: 'Delete Account', action: 'delete' }
+                                                                ...(!(acc.isStandard || String(acc.account_name || '').trim().toLowerCase() === 'cash in hand') ? [{ label: 'Delete Account', action: 'delete' }] : [])
                                                             ].map((item, idx) => {
                                                                 const isWriteAction = ['edit', 'opening_balance', 'deposit', 'withdraw', 'transfer', 'delete'].includes(item.action);
                                                                 const userRole = String(user?.role || '').toLowerCase();
@@ -4187,8 +4204,9 @@ const BusinessAccounting = () => {
                                     setBankFormTouched({ account_number: true, ifsc_code: true });
                                     
                                     // Validations
-                                    if (dbBankAccounts.length >= 10) {
-                                        setBankFormError('Account limit reached. You can add a maximum of 10 cash & bank accounts (limit: 5-10 accounts).');
+                                    const nonCashCount = dbBankAccounts.filter(a => String(a.account_name || '').trim().toLowerCase() !== 'cash in hand').length;
+                                    if (nonCashCount >= 10) {
+                                        setBankFormError('Account limit reached. You can add a maximum of 10 cash & bank accounts (limit: 10 accounts).');
                                         return;
                                     }
 

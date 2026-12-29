@@ -638,6 +638,9 @@ const BusinessPurchases = () => {
     const incomingOrders = applyFilters(allPurchases.filter(p => p.is_incoming_po));
     const purchaseBills = applyFilters(allPurchases.filter(p => p.doc_type === 'BILL' && !p.is_incoming_po));
     const purchaseReturns = applyFilters(allPurchases.filter(p => p.doc_type === 'RETURN'));
+    const purchaseExchangesAndWarranty = applyFilters(allPurchases.filter(p => p.doc_type === 'EXCHANGE' || p.doc_type === 'WARRANTY'));
+    const [exchangeWarrantyFilter, setExchangeWarrantyFilter] = useState('all');
+    const isClaimDoc = (t) => t === 'RETURN' || t === 'EXCHANGE' || t === 'WARRANTY';
 
     // Warehouse query for Receive Goods dropdown
     const warehousesQuery = useQuery({
@@ -654,7 +657,11 @@ const BusinessPurchases = () => {
     const [toastMessage, setToastMessage] = useState('');
 
     const generateUniqueDocNumber = (docType = 'PO') => {
-        const prefix = docType === 'PO' ? (activeConfig.prefixPurchase || 'PO-') : (docType === 'RETURN' ? (activeConfig.prefixCredit || 'RET-') : 'BILL-');
+        const prefix = docType === 'PO'
+            ? (activeConfig.prefixPurchase || 'PO-')
+            : (docType === 'RETURN'
+                ? (activeConfig.prefixCredit || 'RET-')
+                : (docType === 'EXCHANGE' ? 'EXC-' : (docType === 'WARRANTY' ? 'WAR-' : 'BILL-')));
         const rand = Math.floor(1000 + Math.random() * 9000);
         return `${prefix}${rand}`;
     };
@@ -719,7 +726,9 @@ const BusinessPurchases = () => {
             advance_amount: 0,
             shipping_charge: 0,
             place_of_supply: 'Maharashtra',
-            return_reason: 'Damaged Goods'
+            return_reason: 'Damaged Goods',
+            warranty_period: '',
+            serial_number: ''
         });
         setFormItems([
             {
@@ -858,8 +867,8 @@ const BusinessPurchases = () => {
 
     // 📦 Supplier-filtered products for Purchase Return
     const supplierProducts = React.useMemo(() => {
-        if (createDocType !== 'RETURN' || (!formHeader.supplier_id && !formHeader.supplier_name)) {
-            return createDocType === 'RETURN' ? [] : catalogProducts;
+        if (!isClaimDoc(createDocType) || (!formHeader.supplier_id && !formHeader.supplier_name)) {
+            return isClaimDoc(createDocType) ? [] : catalogProducts;
         }
 
         const selectedId = String(formHeader.supplier_id || '');
@@ -912,7 +921,7 @@ const BusinessPurchases = () => {
 
     // 🏬 Product-filtered warehouses for Purchase Return
     const availableWarehouses = React.useMemo(() => {
-        if (createDocType !== 'RETURN') return warehousesList;
+        if (!isClaimDoc(createDocType)) return warehousesList;
         const selectedProd = formItems[0];
         if (!selectedProd || (!selectedProd.product_id && !selectedProd.product_name && !selectedProd.sku)) {
             return [];
@@ -1090,7 +1099,7 @@ const BusinessPurchases = () => {
             }
         }
 
-        if (createDocType === 'RETURN') {
+        if (isClaimDoc(createDocType)) {
             if (!formHeader.supplier_id && !formHeader.supplier_name) {
                 alert('Please select a supplier first.');
                 return;
@@ -1098,7 +1107,7 @@ const BusinessPurchases = () => {
 
             const item = formItems[0];
             if (!item || (!item.product_id && !item.product_name)) {
-                alert('Please select a product to return.');
+                alert(`Please select a product for this ${createDocType.toLowerCase()}.`);
                 return;
             }
 
@@ -1109,19 +1118,21 @@ const BusinessPurchases = () => {
                 return;
             }
 
-            const selectedWhName = formHeader.warehouse_id;
-            const targetWh = availableWarehouses.find(w => 
-                String(w.id) === String(selectedWhName) || 
-                (w.name || '').toLowerCase() === String(selectedWhName).toLowerCase() || 
-                (w.code || '').toLowerCase() === String(selectedWhName).toLowerCase()
-            );
+            if (createDocType === 'RETURN' || createDocType === 'EXCHANGE') {
+                const selectedWhName = formHeader.warehouse_id;
+                const targetWh = availableWarehouses.find(w => 
+                    String(w.id) === String(selectedWhName) || 
+                    (w.name || '').toLowerCase() === String(selectedWhName).toLowerCase() || 
+                    (w.code || '').toLowerCase() === String(selectedWhName).toLowerCase()
+                );
 
-            const availQty = targetWh ? targetWh.availableQty : 0;
-            const returnQty = parseFloat(item.quantity) || 1;
+                const availQty = targetWh ? targetWh.availableQty : 0;
+                const returnQty = parseFloat(item.quantity) || 1;
 
-            if (!isStarterPlan && returnQty > availQty) {
-                alert(`Return quantity (${returnQty}) exceeds available stock (${availQty} PCS) in warehouse '${formHeader.warehouse_id}'.`);
-                return;
+                if (!isStarterPlan && returnQty > availQty) {
+                    alert(`Quantity (${returnQty}) exceeds available stock (${availQty} PCS) in warehouse '${formHeader.warehouse_id}'.`);
+                    return;
+                }
             }
         }
 
@@ -1163,6 +1174,12 @@ const BusinessPurchases = () => {
         } else if (createDocType === 'RETURN') {
             resolvedStatus = 'Completed';
             resolvedPaymentStatus = 'refunded';
+        } else if (createDocType === 'EXCHANGE') {
+            resolvedStatus = 'Replacement Pending';
+            resolvedPaymentStatus = 'n/a';
+        } else if (createDocType === 'WARRANTY') {
+            resolvedStatus = 'Claim Submitted';
+            resolvedPaymentStatus = 'n/a';
         }
 
         const docPayload = {
@@ -1454,6 +1471,27 @@ const BusinessPurchases = () => {
                     }}
                 >
                     <RefreshCw size={15} /> Purchase Returns (Suppliers)
+                </button>
+                <button 
+                    onClick={() => setActiveTab('exchange-warranty')}
+                    style={{ 
+                        padding: '0.55rem 1.1rem', borderRadius: '10px', 
+                        background: activeTab === 'exchange-warranty' ? 'linear-gradient(135deg, #059669 0%, #047857 100%)' : 'white', 
+                        color: activeTab === 'exchange-warranty' ? 'white' : '#64748B',
+                        border: '1px solid',
+                        borderColor: activeTab === 'exchange-warranty' ? '#047857' : '#E2E8F0', 
+                        fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer',
+                        display: 'flex', alignItems: 'center', gap: '0.45rem',
+                        boxShadow: activeTab === 'exchange-warranty' ? '0 4px 10px rgba(5, 150, 105, 0.2)' : 'none',
+                        transition: 'all 0.15s'
+                    }}
+                >
+                    <ShieldCheck size={15} /> Exchange &amp; Warranty
+                    {purchaseExchangesAndWarranty.filter(d => !['Replacement Received', 'Completed'].includes(d.status)).length > 0 && (
+                        <span style={{ background: activeTab === 'exchange-warranty' ? 'rgba(255,255,255,0.25)' : '#EEF2FF', color: activeTab === 'exchange-warranty' ? '#FFFFFF' : '#4338CA', padding: '1px 7px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: '850' }}>
+                            {purchaseExchangesAndWarranty.filter(d => !['Replacement Received', 'Completed'].includes(d.status)).length}
+                        </span>
+                    )}
                 </button>
             </div>
             
@@ -2580,6 +2618,183 @@ const BusinessPurchases = () => {
                     </div>
                 </div>
             )}
+            {/* Tab 5: Exchange, Replacement & Warranty (Suppliers) */}
+            {activeTab === 'exchange-warranty' && (() => {
+                const filteredClaims = purchaseExchangesAndWarranty.filter(d =>
+                    exchangeWarrantyFilter === 'all' ? true : d.doc_type === exchangeWarrantyFilter
+                );
+                return (
+                    <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', padding: '1.25rem 1.5rem', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                            <div>
+                                <h2 style={{ fontSize: '1.15rem', fontWeight: '850', color: '#0F172A', margin: 0 }}>Supplier Exchange, Replacement &amp; Warranty</h2>
+                                <p style={{ fontSize: '0.8rem', color: '#64748B', margin: '0.2rem 0 0 0', fontWeight: '500' }}>
+                                    Track defective item exchanges/replacements and supplier warranty claims with automatic stock reconciliation.
+                                </p>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        resetPurchaseForm('EXCHANGE');
+                                        setCreateDocType('EXCHANGE');
+                                        setIsCreateModalOpen(true);
+                                    }}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 0.95rem', borderRadius: '10px', background: '#EEF2FF', color: '#3730A3', border: '1px solid #C7D2FE', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer' }}
+                                >
+                                    <Plus size={14} /> Log Exchange / Replacement
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        resetPurchaseForm('WARRANTY');
+                                        setCreateDocType('WARRANTY');
+                                        setIsCreateModalOpen(true);
+                                    }}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 0.95rem', borderRadius: '10px', background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)', color: 'white', border: 'none', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer', boxShadow: '0 4px 10px rgba(109, 40, 217, 0.2)' }}
+                                >
+                                    <Plus size={14} /> Log Warranty Claim
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Filter Pills */}
+                        <div style={{ display: 'flex', gap: '0.45rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                            {[
+                                { id: 'all', label: `All (${purchaseExchangesAndWarranty.length})` },
+                                { id: 'EXCHANGE', label: `Exchange / Replacement (${purchaseExchangesAndWarranty.filter(d => d.doc_type === 'EXCHANGE').length})` },
+                                { id: 'WARRANTY', label: `Warranty Claims (${purchaseExchangesAndWarranty.filter(d => d.doc_type === 'WARRANTY').length})` }
+                            ].map(f => (
+                                <button
+                                    key={f.id}
+                                    type="button"
+                                    onClick={() => setExchangeWarrantyFilter(f.id)}
+                                    style={{
+                                        padding: '0.35rem 0.85rem',
+                                        borderRadius: '999px',
+                                        border: exchangeWarrantyFilter === f.id ? '1.5px solid #059669' : '1px solid #E2E8F0',
+                                        background: exchangeWarrantyFilter === f.id ? '#ECFDF5' : '#F8FAFC',
+                                        color: exchangeWarrantyFilter === f.id ? '#065F46' : '#475569',
+                                        fontSize: '0.76rem',
+                                        fontWeight: '800',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    {f.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div style={{ border: '1px solid #E2E8F0', borderRadius: '12px', overflowX: 'auto', background: '#FFFFFF' }}>
+                            <table className="table-fixed" style={{ width: '100%', minWidth: '920px', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                <thead style={{ background: '#F8FAFC' }}>
+                                    <tr>
+                                        <th style={{ width: '16%', padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Claim / Ref No.</th>
+                                        <th style={{ width: '13%', padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Type</th>
+                                        <th style={{ width: '19%', padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Supplier</th>
+                                        <th style={{ width: '24%', padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Items &amp; Details</th>
+                                        <th style={{ width: '13%', padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase' }}>Status</th>
+                                        <th style={{ width: '15%', padding: '0.75rem 1rem', fontSize: '0.7rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', textAlign: 'right' }}>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredClaims.length > 0 ? filteredClaims.map(doc => {
+                                        const isDone = ['Replacement Received', 'Completed'].includes(doc.status);
+                                        const isExchange = doc.doc_type === 'EXCHANGE';
+                                        return (
+                                            <tr key={doc.id || doc.purchase_number} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                                <td style={{ padding: '0.85rem 1rem', fontWeight: '850', color: '#0F172A' }}>
+                                                    <div style={{ fontSize: '0.86rem' }}>{doc.purchase_number}</div>
+                                                    <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: '600' }}>{doc.purchase_date}</div>
+                                                </td>
+                                                <td style={{ padding: '0.85rem 1rem' }}>
+                                                    <span style={{
+                                                        display: 'inline-flex',
+                                                        padding: '0.2rem 0.55rem',
+                                                        borderRadius: '6px',
+                                                        background: isExchange ? '#EEF2FF' : '#F5F3FF',
+                                                        color: isExchange ? '#3730A3' : '#6D28D9',
+                                                        fontSize: '0.7rem',
+                                                        fontWeight: '850'
+                                                    }}>
+                                                        {isExchange ? 'EXCHANGE' : 'WARRANTY'}
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '0.85rem 1rem', fontWeight: '750', color: '#1E293B', fontSize: '0.85rem' }}>
+                                                    {doc.supplier_name || 'N/A'}
+                                                </td>
+                                                <td style={{ padding: '0.85rem 1rem', fontSize: '0.76rem', color: '#334155' }}>
+                                                    {(doc.items || []).map((it, i) => (
+                                                        <div key={i} style={{ fontWeight: '700' }}>
+                                                            {it.product_name} × {it.quantity} {it.primary_unit || 'pcs'}
+                                                        </div>
+                                                    ))}
+                                                    {doc.return_reason && <div style={{ color: '#64748B', marginTop: '2px' }}>Reason: {doc.return_reason}</div>}
+                                                    {(doc.serial_number || doc.warranty_period) && (
+                                                        <div style={{ color: '#475569', marginTop: '2px' }}>
+                                                            {doc.serial_number ? `S/N: ${doc.serial_number}` : ''}
+                                                            {doc.serial_number && doc.warranty_period ? ' • ' : ''}
+                                                            {doc.warranty_period ? `Warranty: ${doc.warranty_period}` : ''}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td style={{ padding: '0.85rem 1rem' }}>
+                                                    <span style={{
+                                                        display: 'inline-flex',
+                                                        padding: '0.25rem 0.6rem',
+                                                        borderRadius: '7px',
+                                                        background: isDone ? '#F0FDF4' : '#FFFBEB',
+                                                        color: isDone ? '#15803D' : '#B45309',
+                                                        fontSize: '0.72rem',
+                                                        fontWeight: '800'
+                                                    }}>
+                                                        {doc.status || (isExchange ? 'Replacement Pending' : 'Claim Submitted')}
+                                                    </span>
+                                                </td>
+                                                <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                                                    {!isDone ? (
+                                                        <button
+                                                            type="button"
+                                                            disabled={updateMutation.isPending}
+                                                            onClick={() => updateMutation.mutate({
+                                                                id: doc.id,
+                                                                data: {
+                                                                    ...doc,
+                                                                    status: isExchange ? 'Replacement Received' : 'Completed'
+                                                                }
+                                                            })}
+                                                            style={{
+                                                                padding: '0.4rem 0.75rem',
+                                                                borderRadius: '8px',
+                                                                border: 'none',
+                                                                background: '#059669',
+                                                                color: 'white',
+                                                                fontSize: '0.74rem',
+                                                                fontWeight: '800',
+                                                                cursor: 'pointer'
+                                                            }}
+                                                        >
+                                                            {isExchange ? 'Mark Replacement Received' : 'Mark Claim Resolved'}
+                                                        </button>
+                                                    ) : (
+                                                        <span style={{ fontSize: '0.74rem', fontWeight: '750', color: '#059669' }}>Closed</span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    }) : (
+                                        <tr>
+                                            <td colSpan={6} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: '#94A3B8', fontSize: '0.86rem' }}>
+                                                No supplier exchange or warranty records found.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                );
+            })()}
             </div>
 
             {/* Structured Goods Receipt Confirmation Modal */}
@@ -2706,7 +2921,7 @@ const BusinessPurchases = () => {
                                 <h2 style={{ fontSize: '1.5rem', fontWeight: '850', color: createDocType === 'REQUISITION' ? '#4F46E5' : '#064E3B' }}>
                                     {createDocType === 'REQUISITION' 
                                         ? 'New Branch Stock Requisition (Internal PO)'
-                                        : (createDocType === 'PO' ? 'New Purchase Order (PO)' : (createDocType === 'BILL' ? 'Register New Purchase Bill' : 'Log Purchase Return (Debit Note)'))
+                                        : (createDocType === 'PO' ? 'New Purchase Order (PO)' : (createDocType === 'BILL' ? 'Register New Purchase Bill' : (createDocType === 'EXCHANGE' ? 'Log Supplier Exchange / Replacement' : (createDocType === 'WARRANTY' ? 'Log Supplier Warranty Claim' : 'Log Purchase Return (Debit Note)'))))
                                     }
                                 </h2>
                                 <p style={{ fontSize: '0.85rem', color: '#64748B' }}>
@@ -2927,7 +3142,7 @@ const BusinessPurchases = () => {
                             </div>
 
                             {/* Document Meta Section */}
-                            <div style={{ display: 'grid', gridTemplateColumns: createDocType === 'RETURN' ? 'repeat(3, 1fr)' : 'repeat(4, 1fr)', gap: '1rem' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: isClaimDoc(createDocType) ? 'repeat(3, 1fr)' : 'repeat(4, 1fr)', gap: '1rem' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Tax Mode</label>
                                     <select value={formHeader.purchase_type} onChange={(e) => setFormHeader({ ...formHeader, purchase_type: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white' }}>
@@ -2943,7 +3158,7 @@ const BusinessPurchases = () => {
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Due Date</label>
                                     <input required type="date" value={formHeader.due_date} onChange={(e) => setFormHeader({ ...formHeader, due_date: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} />
                                 </div>
-                                {createDocType !== 'RETURN' && (
+                                {!isClaimDoc(createDocType) && (
                                     <div>
                                         <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Target Warehouse</label>
                                         <select 
@@ -2966,7 +3181,7 @@ const BusinessPurchases = () => {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1B6B3A', textTransform: 'uppercase' }}><Layers size={16} /> Itemized Products</h4>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                        {createDocType !== 'RETURN' && (
+                                        {!isClaimDoc(createDocType) && (
                                             <button 
                                                 type="button" 
                                                 onClick={handleGoToCreateProduct}
@@ -3010,7 +3225,7 @@ const BusinessPurchases = () => {
                                                 value={item.product_id || ''} 
                                                 onChange={(e) => {
                                                     const selectedId = e.target.value;
-                                                    const prodList = createDocType === 'RETURN' ? supplierProducts : catalogProducts;
+                                                    const prodList = isClaimDoc(createDocType) ? supplierProducts : catalogProducts;
                                                     const prod = prodList.find(p => String(p.id || p.product_id) === String(selectedId));
                                                     if (prod) {
                                                         // Atomic Batch State Update to prevent React async clobbering
@@ -3028,8 +3243,8 @@ const BusinessPurchases = () => {
                                                 }} 
                                                 style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid #DCF2E4', outline: 'none', background: 'white', fontWeight: '700', color: '#1B6B3A' }}
                                             >
-                                                <option value="">{createDocType === 'RETURN' ? ((!formHeader.supplier_id && !formHeader.supplier_name) ? '-- Select Supplier First --' : '-- Select Product --') : '-- Select Product --'}</option>
-                                                {(createDocType === 'RETURN' ? supplierProducts : catalogProducts).map(p => (
+                                                <option value="">{isClaimDoc(createDocType) ? ((!formHeader.supplier_id && !formHeader.supplier_name) ? '-- Select Supplier First --' : '-- Select Product --') : '-- Select Product --'}</option>
+                                                {(isClaimDoc(createDocType) ? supplierProducts : catalogProducts).map(p => (
                                                     <option key={p.id || p.product_id} value={p.id || p.product_id}>{p.name || p.product_name} {p.sku ? `[${p.sku}]` : ''}</option>
                                                 ))}
                                             </select>
@@ -3072,8 +3287,8 @@ const BusinessPurchases = () => {
                                 ))}
                             </div>
 
-                            {/* Additional return specifics */}
-                            {createDocType === 'RETURN' && (
+                            {/* Additional return / exchange / warranty specifics */}
+                            {isClaimDoc(createDocType) && (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                                     {!isStarterPlan && (
                                         <div>
@@ -3093,9 +3308,25 @@ const BusinessPurchases = () => {
                                             </select>
                                         </div>
                                     )}
-                                    <div>
-                                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Reason for Return</label>
-                                        <input type="text" value={formHeader.return_reason} onChange={(e) => setFormHeader({ ...formHeader, return_reason: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} placeholder="Damaged Goods / Wrong Item Shipped" />
+                                    <div style={{ display: 'grid', gridTemplateColumns: (createDocType === 'EXCHANGE' || createDocType === 'WARRANTY') ? '1.5fr 1fr 1fr' : '1fr', gap: '0.75rem' }}>
+                                        <div>
+                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>
+                                                {createDocType === 'EXCHANGE' ? 'Reason for Exchange / Replacement' : (createDocType === 'WARRANTY' ? 'Defect / Warranty Issue' : 'Reason for Return')}
+                                            </label>
+                                            <input type="text" value={formHeader.return_reason} onChange={(e) => setFormHeader({ ...formHeader, return_reason: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} placeholder="Damaged Goods / Defective Batch" />
+                                        </div>
+                                        {(createDocType === 'EXCHANGE' || createDocType === 'WARRANTY') && (
+                                            <>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Serial / Batch No.</label>
+                                                    <input type="text" value={formHeader.serial_number || ''} onChange={(e) => setFormHeader({ ...formHeader, serial_number: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} placeholder="e.g. SN-99421" />
+                                                </div>
+                                                <div>
+                                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Warranty Period</label>
+                                                    <input type="text" value={formHeader.warranty_period || ''} onChange={(e) => setFormHeader({ ...formHeader, warranty_period: e.target.value })} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none' }} placeholder="e.g. 12 Months" />
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             )}

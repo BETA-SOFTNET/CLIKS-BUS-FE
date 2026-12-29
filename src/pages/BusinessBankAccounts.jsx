@@ -80,7 +80,7 @@ const BusinessBankAccounts = () => {
     const handleCreateAccount = async (e) => {
         e.preventDefault();
         if (accounts.length >= 10) {
-            alert('Account limit reached! A maximum of 10 cash & bank accounts are allowed (limit: 5-10 accounts).');
+            alert('Account limit reached! A maximum of 10 cash & bank accounts are allowed (limit: 10 accounts).');
             return;
         }
         await paymentsStore.addBankAccount(accountForm);
@@ -132,7 +132,7 @@ const BusinessBankAccounts = () => {
                     <button 
                         onClick={() => {
                             if (accounts.length >= 10) {
-                                alert('Account limit reached! A maximum of 10 cash & bank accounts are allowed (limit: 5-10 accounts).');
+                                alert('Account limit reached! A maximum of 10 cash & bank accounts are allowed (limit: 10 accounts).');
                                 return;
                             }
                             setIsAccountModalOpen(true);
