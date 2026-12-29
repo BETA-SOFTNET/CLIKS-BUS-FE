@@ -114,7 +114,41 @@ const getProductName = (product) => {
     return String(product.name || product.title || product.product_name || product.item_name || 'Unnamed Product').trim();
 };
 
-const renderBarcodeDataUrl = (value, format = 'CODE128', showText = true) => {
+const getProductAttributesText = (product) => {
+    if (!product) return '';
+    const raw = product.attributes;
+    if (!raw) return '';
+    try {
+        const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (Array.isArray(arr) && arr.length > 0) {
+            return arr
+                .filter(a => a && (a.key || a.name) && a.value)
+                .map(a => `${a.key || a.name}: ${a.value}`)
+                .join(' • ');
+        }
+    } catch {}
+    return '';
+};
+
+const hexToRgbTuple = (hex, fallback = [0, 0, 0]) => {
+    if (!hex || typeof hex !== 'string') return fallback;
+    const clean = hex.replace('#', '').trim();
+    if (clean.length === 3) {
+        const r = parseInt(clean[0] + clean[0], 16) / 255;
+        const g = parseInt(clean[1] + clean[1], 16) / 255;
+        const b = parseInt(clean[2] + clean[2], 16) / 255;
+        return [r, g, b].some(Number.isNaN) ? fallback : [r, g, b];
+    }
+    if (clean.length === 6) {
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        return [r, g, b].some(Number.isNaN) ? fallback : [r, g, b];
+    }
+    return fallback;
+};
+
+const renderBarcodeDataUrl = (value, format = 'CODE128', showText = true, lineColor = '#000000', bgColor = '#ffffff') => {
     const canvas = document.createElement('canvas');
     const cleanVal = String(value || '').trim();
     if (!cleanVal) return null;
@@ -128,8 +162,8 @@ const renderBarcodeDataUrl = (value, format = 'CODE128', showText = true) => {
             fontSize: 18,
             fontOptions: 'bold',
             margin: 12,
-            background: '#ffffff',
-            lineColor: '#000000'
+            background: bgColor || '#ffffff',
+            lineColor: lineColor || '#000000'
         });
     };
 
@@ -145,7 +179,7 @@ const renderBarcodeDataUrl = (value, format = 'CODE128', showText = true) => {
     return canvas.toDataURL('image/png');
 };
 
-const BarcodePreviewSvg = ({ value, format = 'CODE128', showText = true }) => {
+const BarcodePreviewSvg = ({ value, format = 'CODE128', showText = true, lineColor = '#000000', bgColor = '#ffffff' }) => {
     const svgRef = useRef(null);
 
     useEffect(() => {
@@ -160,8 +194,8 @@ const BarcodePreviewSvg = ({ value, format = 'CODE128', showText = true }) => {
                 fontSize: 11,
                 fontOptions: 'bold',
                 margin: 4,
-                background: '#ffffff',
-                lineColor: '#000000'
+                background: bgColor || '#ffffff',
+                lineColor: lineColor || '#000000'
             });
         };
         try {
@@ -171,13 +205,13 @@ const BarcodePreviewSvg = ({ value, format = 'CODE128', showText = true }) => {
                 render('CODE128');
             } catch {}
         }
-    }, [value, format, showText]);
+    }, [value, format, showText, lineColor, bgColor]);
 
     if (!value) return null;
     return <svg ref={svgRef} style={{ maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto' }} />;
 };
 
-const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
+const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false, individualTemplate = null, onToggleIndividualTemplate = null }) => {
     // Bulk Mode: 'single' | 'multiple'
     const [bulkMode, setBulkMode] = useState('multiple');
 
@@ -222,14 +256,40 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
 
     // Normalize products once (never mutates existing records)
     const normalizedProducts = useMemo(() => {
-        return (products || []).map(p => ({
-            raw: p,
-            id: p.id,
-            name: getProductName(p),
-            sku: getProductSku(p),
-            barcode: getExistingBarcode(p)
-        }));
+        return (products || []).map(p => {
+            const price = parseFloat(p.selling_price ?? p.price ?? 0) || 0;
+            const mrp = parseFloat(p.mrp ?? p.original_price ?? 0) || 0;
+            const discountPct = (mrp > price && price > 0) ? Math.round(((mrp - price) / mrp) * 100) : 0;
+            return {
+                raw: p,
+                id: p.id,
+                name: getProductName(p),
+                sku: getProductSku(p),
+                barcode: getExistingBarcode(p),
+                price,
+                mrp,
+                discountPct,
+                attrText: getProductAttributesText(p)
+            };
+        });
     }, [products]);
+
+    const tplEnabled = Boolean(individualTemplate?.enabled);
+    const tplCfg = individualTemplate?.customTemplateConfig || {};
+    const tplFmt = individualTemplate?.format || {};
+    const isCustomTpl = individualTemplate?.selectedPreset === 'custom';
+    const tplBgColor = tplEnabled ? (tplFmt.background || '#ffffff') : '#ffffff';
+    const tplLineColor = tplEnabled ? (tplFmt.lineColor || '#000000') : '#000000';
+    const tplBorderColor = tplEnabled ? (isCustomTpl ? (tplCfg.borderColor || '#1B6B3A') : (tplFmt.borderColor || '#e2e8f0')) : '#cbd5e1';
+    const tplHighlightColor = tplEnabled ? (tplCfg.highlightColor || '#166534') : '#0f172a';
+    const tplCurrency = individualTemplate?.currencySymbol || '₹';
+    const pdfCurrency = tplCurrency === '₹' ? 'Rs. ' : tplCurrency;
+    const tplShowOfferPrice = tplEnabled && (isCustomTpl ? tplCfg.showPrice !== false : true);
+    const tplShowMrp = tplEnabled && (isCustomTpl ? tplCfg.showMrp !== false : true);
+    const tplShowDiscountBadge = tplEnabled && (isCustomTpl ? tplCfg.showDiscountBadge !== false : true);
+    const tplShowAttributes = tplEnabled && (isCustomTpl ? tplCfg.showAttributes !== false : true);
+    const tplHeaderText = tplEnabled && isCustomTpl && tplCfg.headerText ? String(tplCfg.headerText).trim() : '';
+    const tplFooterNote = tplEnabled && isCustomTpl && tplCfg.showFooterNote && tplCfg.footerNote ? String(tplCfg.footerNote).trim() : '';
 
     const applyPreset = (presetId) => {
         setActivePresetId(presetId);
@@ -415,7 +475,7 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
         for (const entry of entries) {
             const code = entry.product.barcode;
             if (!embeddedImageCache.has(code)) {
-                const dataUrl = renderBarcodeDataUrl(code, barcodeFormat, showBarcodeText);
+                const dataUrl = renderBarcodeDataUrl(code, barcodeFormat, showBarcodeText, tplLineColor, tplBgColor);
                 if (dataUrl) {
                     const imgBytes = await fetch(dataUrl).then(r => r.arrayBuffer());
                     const pngImg = await pdfDoc.embedPng(imgBytes);
@@ -423,6 +483,12 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                 }
             }
         }
+
+        const bgTuple = hexToRgbTuple(tplBgColor, [1, 1, 1]);
+        const borderTuple = tplEnabled ? hexToRgbTuple(tplBorderColor, [0.85, 0.88, 0.92]) : [0.85, 0.88, 0.92];
+        const lineTuple = hexToRgbTuple(tplLineColor, [0.06, 0.09, 0.16]);
+        const highlightTuple = hexToRgbTuple(tplHighlightColor, [0.09, 0.4, 0.2]);
+        const borderWidthPt = tplEnabled && isCustomTpl && tplCfg.borderStyle === 'none' ? 0 : (tplEnabled && isCustomTpl ? Math.max(0.5, Number(tplCfg.borderWidth || 1) * 0.5) : 0.5);
 
         let currentPageObj = pdfDoc.addPage([pageW, pageH]);
         let slotIndex = 0;
@@ -444,22 +510,36 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                 const yTop = pageH - marginTop - row * (stickerH + gapY);
                 const yBottom = yTop - stickerH;
 
-                // Subtle sticker border
                 currentPageObj.drawRectangle({
                     x,
                     y: yBottom,
                     width: stickerW,
                     height: stickerH,
-                    borderColor: rgb(0.85, 0.88, 0.92),
-                    borderWidth: 0.5,
-                    color: rgb(1, 1, 1)
+                    borderColor: rgb(...borderTuple),
+                    borderWidth: borderWidthPt,
+                    color: rgb(...bgTuple)
                 });
 
                 const pad = Math.min(4, stickerW * 0.06);
-                let cursorY = yTop - pad - 7;
+                let cursorY = yTop - pad - 6;
+
+                if (tplHeaderText) {
+                    const hdrFontSize = Math.max(4.5, Math.min(6.5, stickerH * 0.08));
+                    const maxChars = Math.max(10, Math.floor((stickerW - pad * 2) / (hdrFontSize * 0.55)));
+                    const safeHdr = tplHeaderText.length > maxChars ? `${tplHeaderText.slice(0, maxChars - 1)}…` : tplHeaderText;
+                    const hdrW = fontBold.widthOfTextAtSize(safeHdr, hdrFontSize);
+                    currentPageObj.drawText(safeHdr, {
+                        x: x + Math.max(pad, (stickerW - hdrW) / 2),
+                        y: cursorY,
+                        size: hdrFontSize,
+                        font: fontBold,
+                        color: rgb(...highlightTuple)
+                    });
+                    cursorY -= hdrFontSize + 1.5;
+                }
 
                 if (showProductName) {
-                    const nameFontSize = Math.max(5.5, Math.min(8.5, stickerH * 0.11));
+                    const nameFontSize = Math.max(5.5, Math.min(8, stickerH * 0.1));
                     const maxChars = Math.max(10, Math.floor((stickerW - pad * 2) / (nameFontSize * 0.52)));
                     const titleText = prod.name.length > maxChars ? `${prod.name.slice(0, maxChars - 1)}…` : prod.name;
                     const textW = fontBold.widthOfTextAtSize(titleText, nameFontSize);
@@ -468,13 +548,28 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                         y: cursorY,
                         size: nameFontSize,
                         font: fontBold,
-                        color: rgb(0.06, 0.09, 0.16)
+                        color: rgb(...lineTuple)
                     });
-                    cursorY -= nameFontSize + 2;
+                    cursorY -= nameFontSize + 1.5;
+                }
+
+                if (tplShowAttributes && prod.attrText) {
+                    const attrFontSize = Math.max(4.5, Math.min(6.2, stickerH * 0.075));
+                    const maxChars = Math.max(10, Math.floor((stickerW - pad * 2) / (attrFontSize * 0.52)));
+                    const safeAttr = prod.attrText.length > maxChars ? `${prod.attrText.slice(0, maxChars - 1)}…` : prod.attrText;
+                    const attrW = fontRegular.widthOfTextAtSize(safeAttr, attrFontSize);
+                    currentPageObj.drawText(safeAttr, {
+                        x: x + Math.max(pad, (stickerW - attrW) / 2),
+                        y: cursorY,
+                        size: attrFontSize,
+                        font: fontRegular,
+                        color: rgb(0.35, 0.42, 0.51)
+                    });
+                    cursorY -= attrFontSize + 1.5;
                 }
 
                 if (showSku && prod.sku) {
-                    const skuFontSize = Math.max(5, Math.min(7, stickerH * 0.09));
+                    const skuFontSize = Math.max(4.8, Math.min(6.5, stickerH * 0.08));
                     const skuText = `SKU: ${prod.sku}`;
                     const maxChars = Math.max(10, Math.floor((stickerW - pad * 2) / (skuFontSize * 0.52)));
                     const safeSku = skuText.length > maxChars ? `${skuText.slice(0, maxChars - 1)}…` : skuText;
@@ -486,18 +581,53 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                         font: fontRegular,
                         color: rgb(0.35, 0.42, 0.51)
                     });
-                    cursorY -= skuFontSize + 3;
+                    cursorY -= skuFontSize + 1.5;
                 }
 
+                if (tplEnabled && (tplShowOfferPrice || tplShowMrp) && (prod.price > 0 || prod.mrp > 0)) {
+                    const priceParts = [];
+                    if (tplShowOfferPrice && prod.price > 0) priceParts.push(`Price: ${pdfCurrency}${prod.price}`);
+                    if (tplShowMrp && prod.mrp > prod.price) priceParts.push(`MRP: ${pdfCurrency}${prod.mrp}`);
+                    if (tplShowDiscountBadge && prod.discountPct > 0) priceParts.push(`(${prod.discountPct}% OFF)`);
+                    const priceLine = priceParts.join('  ');
+                    if (priceLine) {
+                        const priceFontSize = Math.max(5, Math.min(7.5, stickerH * 0.09));
+                        const priceW = fontBold.widthOfTextAtSize(priceLine, priceFontSize);
+                        currentPageObj.drawText(priceLine, {
+                            x: x + Math.max(pad, (stickerW - priceW) / 2),
+                            y: cursorY,
+                            size: priceFontSize,
+                            font: fontBold,
+                            color: rgb(...highlightTuple)
+                        });
+                        cursorY -= priceFontSize + 2;
+                    }
+                }
+
+                const footerReserve = tplFooterNote ? 8 : 0;
                 if (pngImg) {
                     const availW = Math.max(10, stickerW - pad * 2);
-                    const availH = Math.max(10, cursorY - yBottom + 2);
+                    const availH = Math.max(10, cursorY - (yBottom + footerReserve) + 2);
                     const dims = pngImg.scaleToFit(availW, availH);
                     currentPageObj.drawImage(pngImg, {
                         x: x + (stickerW - dims.width) / 2,
-                        y: yBottom + Math.max(2, (availH - dims.height) / 2),
+                        y: yBottom + footerReserve + Math.max(2, (availH - dims.height) / 2),
                         width: dims.width,
                         height: dims.height
+                    });
+                }
+
+                if (tplFooterNote) {
+                    const ftrFontSize = 4.5;
+                    const maxChars = Math.max(12, Math.floor((stickerW - pad * 2) / (ftrFontSize * 0.5)));
+                    const safeFtr = tplFooterNote.length > maxChars ? `${tplFooterNote.slice(0, maxChars - 1)}…` : tplFooterNote;
+                    const ftrW = fontRegular.widthOfTextAtSize(safeFtr, ftrFontSize);
+                    currentPageObj.drawText(safeFtr, {
+                        x: x + Math.max(pad, (stickerW - ftrW) / 2),
+                        y: yBottom + 3,
+                        size: ftrFontSize,
+                        font: fontRegular,
+                        color: rgb(0.45, 0.5, 0.58)
                     });
                 }
 
@@ -555,7 +685,7 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
         for (const entry of targetEntries) {
             const code = entry.product.barcode;
             if (!imgCache.has(code)) {
-                imgCache.set(code, renderBarcodeDataUrl(code, barcodeFormat, showBarcodeText));
+                imgCache.set(code, renderBarcodeDataUrl(code, barcodeFormat, showBarcodeText, tplLineColor, tplBgColor));
             }
         }
 
@@ -565,18 +695,34 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
         const rows = Math.max(1, parseInt(layout.rows, 10) || 1);
         const perPage = cols * rows;
 
+        const esc = (s) => String(s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const stickerHtmlList = [];
         for (const entry of targetEntries) {
             const prod = entry.product;
             const imgSrc = imgCache.get(prod.barcode) || '';
-            const safeName = prod.name.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const safeSku = prod.sku.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const safeName = esc(prod.name);
+            const safeSku = esc(prod.sku);
+            const safeAttr = esc(prod.attrText);
+            const safeHdr = esc(tplHeaderText);
+            const safeFtr = esc(tplFooterNote);
+
+            const priceHtml = (tplEnabled && (tplShowOfferPrice || tplShowMrp) && (prod.price > 0 || prod.mrp > 0))
+                ? `<div class="s-price-row">
+                    ${tplShowOfferPrice && prod.price > 0 ? `<span class="s-price">${esc(tplCurrency)}${prod.price}</span>` : ''}
+                    ${tplShowMrp && prod.mrp > prod.price ? `<span class="s-mrp">${esc(tplCurrency)}${prod.mrp}</span>` : ''}
+                    ${tplShowDiscountBadge && prod.discountPct > 0 ? `<span class="s-disc">${prod.discountPct}% OFF</span>` : ''}
+                   </div>`
+                : '';
 
             const cardHtml = `
                 <div class="sticker">
+                    ${safeHdr ? `<div class="s-hdr">${safeHdr}</div>` : ''}
                     ${showProductName ? `<div class="s-name">${safeName}</div>` : ''}
+                    ${tplShowAttributes && safeAttr ? `<div class="s-attr">${safeAttr}</div>` : ''}
                     ${showSku && safeSku ? `<div class="s-sku">SKU: ${safeSku}</div>` : ''}
+                    ${priceHtml}
                     ${imgSrc ? `<img class="s-img" src="${imgSrc}" alt="${prod.barcode}" />` : ''}
+                    ${safeFtr ? `<div class="s-ftr">${safeFtr}</div>` : ''}
                 </div>
             `;
             for (let c = 0; c < entry.qty; c++) {
@@ -630,37 +776,94 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                             width: ${Number(layout.stickerWidthMm) || 50}mm;
                             height: ${Number(layout.stickerHeightMm) || 25}mm;
                             padding: 1.5mm;
-                            border: 0.2mm dashed #e2e8f0;
+                            border: ${tplEnabled && isCustomTpl ? `${tplCfg.borderStyle === 'none' ? '0' : `${Math.max(0.3, (tplCfg.borderWidth || 1) * 0.25)}mm ${tplCfg.borderStyle || 'solid'} ${tplBorderColor}`}` : '0.2mm dashed #e2e8f0'};
+                            border-radius: ${tplEnabled && isCustomTpl ? `${Math.min(4, (tplCfg.borderRadius || 0) * 0.25)}mm` : '0'};
                             display: flex;
                             flex-direction: column;
                             align-items: center;
                             justify-content: center;
                             overflow: hidden;
                             text-align: center;
-                            background: #ffffff;
+                            background: ${tplBgColor};
+                            color: ${tplLineColor};
                         }
-                        .s-name {
-                            font-size: 7.5pt;
-                            font-weight: 700;
-                            color: #0f172a;
+                        .s-hdr {
+                            font-size: 5.5pt;
+                            font-weight: 800;
+                            color: ${tplHighlightColor};
+                            text-transform: uppercase;
                             white-space: nowrap;
                             overflow: hidden;
                             text-overflow: ellipsis;
                             max-width: 100%;
-                            margin-bottom: 0.5mm;
+                            margin-bottom: 0.3mm;
                         }
-                        .s-sku {
-                            font-size: 6.5pt;
+                        .s-name {
+                            font-size: 7.5pt;
+                            font-weight: 700;
+                            color: ${tplLineColor};
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            max-width: 100%;
+                            margin-bottom: 0.4mm;
+                        }
+                        .s-attr {
+                            font-size: 5.5pt;
                             color: #475569;
                             white-space: nowrap;
                             overflow: hidden;
                             text-overflow: ellipsis;
                             max-width: 100%;
-                            margin-bottom: 0.5mm;
+                            margin-bottom: 0.3mm;
+                        }
+                        .s-sku {
+                            font-size: 6pt;
+                            color: #475569;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            max-width: 100%;
+                            margin-bottom: 0.4mm;
+                        }
+                        .s-price-row {
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 1.5mm;
+                            margin-bottom: 0.4mm;
+                            flex-wrap: wrap;
+                        }
+                        .s-price {
+                            font-size: 7.5pt;
+                            font-weight: 800;
+                            color: ${tplHighlightColor};
+                        }
+                        .s-mrp {
+                            font-size: 6pt;
+                            color: #64748b;
+                            text-decoration: line-through;
+                        }
+                        .s-disc {
+                            font-size: 5pt;
+                            font-weight: 800;
+                            background: #dcfce7;
+                            color: #166534;
+                            padding: 0.2mm 0.8mm;
+                            border-radius: 0.8mm;
+                        }
+                        .s-ftr {
+                            font-size: 4.8pt;
+                            color: #64748b;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                            max-width: 100%;
+                            margin-top: 0.3mm;
                         }
                         .s-img {
                             max-width: 100%;
-                            max-height: 70%;
+                            max-height: ${tplEnabled ? '52%' : '70%'};
                             object-fit: contain;
                             image-rendering: pixelated;
                         }
@@ -751,6 +954,45 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                     </button>
                 </div>
             </div>
+
+            {tplEnabled && (
+                <div style={{
+                    background: '#ECFDF5',
+                    border: '1.5px solid #10B981',
+                    borderRadius: '14px',
+                    padding: '0.75rem 1.15rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem'
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.82rem', fontWeight: '750', color: '#065F46' }}>
+                        <CheckCircle2 size={16} color="#059669" />
+                        <span>
+                            Using Individual Barcode Template ({individualTemplate?.selectedPreset || 'standard'}) — Price, Offer Price, MRP &amp; template styling are applied to all bulk stickers.
+                        </span>
+                    </div>
+                    {typeof onToggleIndividualTemplate === 'function' && (
+                        <button
+                            type="button"
+                            onClick={() => onToggleIndividualTemplate(false)}
+                            style={{
+                                padding: '0.3rem 0.7rem',
+                                borderRadius: '8px',
+                                border: '1px solid #A7F3D0',
+                                background: '#FFFFFF',
+                                color: '#047857',
+                                fontSize: '0.75rem',
+                                fontWeight: '750',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            Disable Template
+                        </button>
+                    )}
+                </div>
+            )}
 
             {/* Main 2-Column Workspace */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
@@ -1164,20 +1406,33 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                                 }}>
                                     {currentPreviewStickers.map((prod, idx) => (
                                         <div key={`${prod.id}-${idx}`} style={{
-                                            background: '#FFFFFF',
-                                            border: '1px solid #CBD5E1',
-                                            borderRadius: '8px',
+                                            background: tplBgColor,
+                                            border: tplEnabled && isCustomTpl
+                                                ? (tplCfg.borderStyle === 'none' ? '1px solid transparent' : `${Math.min(3, tplCfg.borderWidth || 1)}px ${tplCfg.borderStyle || 'solid'} ${tplBorderColor}`)
+                                                : `1px solid ${tplBorderColor}`,
+                                            borderRadius: tplEnabled && isCustomTpl ? `${Math.min(12, Math.round((tplCfg.borderRadius || 8) / 2))}px` : '8px',
                                             padding: '6px',
                                             textAlign: 'center',
                                             display: 'flex',
                                             flexDirection: 'column',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            overflow: 'hidden'
+                                            overflow: 'hidden',
+                                            gap: '2px'
                                         }}>
+                                            {tplHeaderText && (
+                                                <div style={{ fontSize: '0.58rem', fontWeight: '800', color: tplHighlightColor, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                                                    {tplHeaderText}
+                                                </div>
+                                            )}
                                             {showProductName && (
-                                                <div style={{ fontSize: '0.7rem', fontWeight: '800', color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                                                <div style={{ fontSize: '0.7rem', fontWeight: '800', color: tplLineColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
                                                     {prod.name}
+                                                </div>
+                                            )}
+                                            {tplShowAttributes && prod.attrText && (
+                                                <div style={{ fontSize: '0.58rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                                                    {prod.attrText}
                                                 </div>
                                             )}
                                             {showSku && prod.sku && (
@@ -1185,7 +1440,31 @@ const BulkBarcodeSystem = ({ products = [], isLoadingProducts = false }) => {
                                                     SKU: {prod.sku}
                                                 </div>
                                             )}
-                                            <BarcodePreviewSvg value={prod.barcode} format={barcodeFormat} showText={showBarcodeText} />
+                                            {tplEnabled && (tplShowOfferPrice || tplShowMrp) && (prod.price > 0 || prod.mrp > 0) && (
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                                                    {tplShowOfferPrice && prod.price > 0 && (
+                                                        <span style={{ fontSize: '0.72rem', fontWeight: '850', color: tplHighlightColor }}>
+                                                            {tplCurrency}{prod.price}
+                                                        </span>
+                                                    )}
+                                                    {tplShowMrp && prod.mrp > prod.price && (
+                                                        <span style={{ fontSize: '0.6rem', color: '#64748B', textDecoration: 'line-through' }}>
+                                                            {tplCurrency}{prod.mrp}
+                                                        </span>
+                                                    )}
+                                                    {tplShowDiscountBadge && prod.discountPct > 0 && (
+                                                        <span style={{ fontSize: '0.54rem', fontWeight: '800', background: '#DCFCE7', color: '#166534', padding: '1px 4px', borderRadius: '4px' }}>
+                                                            {prod.discountPct}% OFF
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+                                            <BarcodePreviewSvg value={prod.barcode} format={barcodeFormat} showText={showBarcodeText} lineColor={tplLineColor} bgColor={tplBgColor} />
+                                            {tplFooterNote && (
+                                                <div style={{ fontSize: '0.54rem', color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                                                    {tplFooterNote}
+                                                </div>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
