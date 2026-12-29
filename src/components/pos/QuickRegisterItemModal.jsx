@@ -170,7 +170,7 @@ export const QuickRegisterItemModal = ({
             setIsWeighted(Boolean(editingProduct.is_weighted || editingProduct.sold_by_weight || isProductWeighted(editingProduct)));
             const editingUnlimited = Boolean(editingProduct.isUnlimited || editingProduct.is_unlimited || (parseFloat(editingProduct.quantity) >= 999000));
             setIsUnlimited(editingUnlimited);
-            setOpeningStock(editingUnlimited ? '999999' : (editingProduct.quantity !== undefined ? String(editingProduct.quantity) : ''));
+            setOpeningStock(editingUnlimited ? '9999999' : (editingProduct.quantity !== undefined ? String(editingProduct.quantity) : ''));
             const catVal = (editingProduct.category || editingProduct.category_name || 'General').trim();
             setCategory(catVal || 'General');
             setIsCustomCategory(false);
@@ -457,8 +457,8 @@ export const QuickRegisterItemModal = ({
         mutationFn: (data) => productsService.createProduct(data),
         onSuccess: (resData, variables) => {
             const prod = resData?.data || resData || variables;
-            const isItemUnlimited = Boolean(variables?.isUnlimited || prod?.isUnlimited || prod?.is_unlimited || variables?.openingStock === 999999);
-            const stockVal = isItemUnlimited ? 999999 : (parseFloat(variables?.openingStock ?? variables?.quantity ?? prod?.quantity ?? prod?.stock ?? 0) || 0);
+            const isItemUnlimited = Boolean(variables?.isUnlimited || prod?.isUnlimited || prod?.is_unlimited || Number(variables?.openingStock) >= 999000);
+            const stockVal = isItemUnlimited ? 9999999 : (parseFloat(variables?.openingStock ?? variables?.quantity ?? prod?.quantity ?? prod?.stock ?? 0) || 0);
 
             const formattedProduct = {
                 id: prod?.id || prod?.product_id || Date.now(),
@@ -623,7 +623,7 @@ export const QuickRegisterItemModal = ({
         // 2. Sanitize Opening Stock for Unlimited Product:
         // When isUnlimited is active, set openingStock: 999999 and isUnlimited: true (do NOT pass UI display strings like ~ Unlimited).
         const cleanOpeningStock = isUnlimited
-            ? 999999
+            ? 9999999
             : (parseFloat(String(openingStock).replace(/[^0-9.]/g, '')) || 0);
 
         // 3. Fallback Values for Required Attributes:
@@ -1029,9 +1029,8 @@ export const QuickRegisterItemModal = ({
                         <div>
                             <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>Opening Stock *</label>
                             {isUnlimited ? (
-                                <div style={{ width: '100%', padding: '0.75rem', boxSizing: 'border-box', borderRadius: '12px', border: '1.5px dashed #3B82F6', background: '#EFF6FF', color: '#1D4ED8', fontSize: '0.75rem', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ width: '100%', padding: '0.75rem', boxSizing: 'border-box', borderRadius: '12px', border: '1.5px dashed #3B82F6', background: '#EFF6FF', color: '#1D4ED8', fontSize: '0.75rem', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                     <span>∞ Unlimited</span>
-                                    <span style={{ fontSize: '0.65rem', background: '#DBEAFE', color: '#1E40AF', padding: '0.1rem 0.35rem', borderRadius: '4px' }}>999999</span>
                                 </div>
                             ) : (
                                 <input
@@ -1062,7 +1061,7 @@ export const QuickRegisterItemModal = ({
                             onClick={() => {
                                 const nextState = !isUnlimited;
                                 setIsUnlimited(nextState);
-                                setOpeningStock(nextState ? '999999' : '');
+                                setOpeningStock(nextState ? '9999999' : '');
                             }}
                             style={{
                                 border: isUnlimited ? '1px solid #2563EB' : '1px solid #CBD5E1',

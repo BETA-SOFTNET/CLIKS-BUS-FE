@@ -144,7 +144,7 @@ const CsvBulkImportModal = ({
                             const customPrice = parseFloat(defaultSellingPrice);
                             obj[f.key] = Number.isNaN(customPrice) ? 0 : customPrice;
                         } else if (hasProductDefaults && f.key === 'quantity') {
-                            obj[f.key] = defaultStockMode === 'unlimited' ? 999999 : 0;
+                            obj[f.key] = defaultStockMode === 'unlimited' ? 9999999 : 0;
                         } else {
                             obj[f.key] = f.defaultNum !== undefined ? f.defaultNum : '';
                         }
@@ -337,7 +337,7 @@ const CsvBulkImportModal = ({
                                         style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none' }}
                                     >
                                         <option value="0">0 (No Stock)</option>
-                                        <option value="unlimited">∞ Unlimited Stock (999999)</option>
+                                        <option value="unlimited">∞ Unlimited Stock</option>
                                     </select>
                                 </div>
                             </div>
@@ -430,7 +430,7 @@ const CsvBulkImportModal = ({
                                         style={{ width: '100%', padding: '0.55rem', borderRadius: '10px', border: '1px solid #A7F3D0', background: '#FFFFFF', fontSize: '0.82rem', fontWeight: '700', color: '#0F172A', outline: 'none' }}
                                     >
                                         <option value="0">0 (No Stock)</option>
-                                        <option value="unlimited">∞ Unlimited Stock (999999)</option>
+                                        <option value="unlimited">∞ Unlimited Stock</option>
                                     </select>
                                 </div>
                             </div>
