@@ -121,7 +121,7 @@ const BusinessInventory = () => {
     });
 
     const ALL_EXPORT_COLUMNS = [
-        'id', 'user_id', 'name', 'display_name', 'short_name', 'sku', 'category', 'brand', 'product_type',
+        'id', 'name', 'display_name', 'short_name', 'sku', 'category', 'brand', 'product_type',
         'unit', 'primary_unit', 'secondary_unit', 'conversion_rate', 'status', 'stock_status',
         'quantity', 'low_stock_threshold', 'min_stock', 'reorder_level', 'damaged_stock', 'expired_stock',
         'purchase_price', 'selling_price', 'wholesale_price', 'dealer_price', 'mrp',
@@ -209,7 +209,7 @@ const BusinessInventory = () => {
             const extraKeys = [];
             rows.forEach((r) => {
                 Object.keys(r || {}).forEach((k) => {
-                    if (!ALL_EXPORT_COLUMNS.includes(k) && !extraKeys.includes(k)) {
+                    if (k !== 'user_id' && !ALL_EXPORT_COLUMNS.includes(k) && !extraKeys.includes(k)) {
                         extraKeys.push(k);
                     }
                 });
