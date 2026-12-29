@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import logoPng from '../../assets/cliks.png';
 import { PRODUCTS_10 } from './landingData';
@@ -10,46 +11,55 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
             {/* SECTION 22 — Final CTA */}
             <section
                 id="sec-final-cta"
-                className="py-16 lg:py-24 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white relative overflow-hidden"
+                className="py-16 lg:py-24 bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 text-white relative overflow-hidden"
             >
-                <div
+                <motion.div
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-20 right-0 w-[500px] h-[350px] rounded-full bg-blue-500/20 blur-3xl"
+                    animate={{ scale: [1, 1.12, 1], opacity: [0.25, 0.4, 0.25] }}
+                    transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute -top-20 right-0 w-[520px] h-[360px] rounded-full bg-emerald-500/25 blur-3xl"
                 />
-                <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-bold uppercase tracking-wider mb-5">
+                <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5 }}
+                    className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
+                >
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-5">
                         <ShieldCheck size={14} /> 10 Integrated Solutions • One Platform
                     </span>
-                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">
+                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight">
                         Ready to Simplify Your Entire Business?
                     </h2>
-                    <p className="mt-4 text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
+                    <p className="mt-4 text-base sm:text-lg text-emerald-100/80 max-w-2xl mx-auto leading-relaxed">
                         Bring your accounting, inventory, procurement, payroll, POS, customer management,
                         and business operations together with CLIKS Business.
                     </p>
                     <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-                        <button
+                        <motion.button
                             type="button"
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.98 }}
                             onClick={onLogin}
-                            className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-blue-900/40 inline-flex items-center justify-center gap-2 transition-all"
+                            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-xl shadow-emerald-950/50 inline-flex items-center justify-center gap-2 transition-all"
                         >
                             Get Started <ArrowRight size={18} />
-                        </button>
+                        </motion.button>
                         <a
                             href="mailto:support@cliksbusiness.com?subject=CLIKS%20Business%20Sales%20Inquiry"
-                            className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-all"
+                            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-all"
                         >
                             <Mail size={17} /> Contact Sales
                         </a>
                     </div>
-                </div>
+                </motion.div>
             </section>
 
             {/* SECTION 23 — Footer */}
-            <footer className="bg-slate-950 text-slate-300 pt-14 pb-10 border-t border-slate-800">
+            <footer className="bg-slate-950 text-slate-300 pt-14 pb-10 border-t border-emerald-950">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-slate-800">
-                        {/* Brand */}
                         <div className="lg:col-span-4 space-y-4">
                             <div className="flex items-center gap-2.5">
                                 <img src={logoPng} alt="CLIKS Business Logo" className="w-9 h-9 object-contain" />
@@ -57,7 +67,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                     <span className="text-lg font-extrabold text-white block leading-tight">
                                         CLIKS Business
                                     </span>
-                                    <span className="text-[11px] font-semibold text-blue-400">
+                                    <span className="text-[11px] font-semibold text-emerald-400">
                                         All-in-One Business Ecosystem
                                     </span>
                                 </div>
@@ -73,7 +83,6 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                             </div>
                         </div>
 
-                        {/* 10 Products (2 columns) */}
                         <div className="lg:col-span-4">
                             <h4 className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">
                                 10 Integrated Products
@@ -84,7 +93,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                         key={p.id}
                                         type="button"
                                         onClick={() => scrollToSection(p.sectionId)}
-                                        className="text-left text-slate-400 hover:text-white transition-colors"
+                                        className="text-left text-slate-400 hover:text-emerald-300 transition-colors"
                                     >
                                         CLIKS {p.name}
                                     </button>
@@ -92,7 +101,6 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                             </div>
                         </div>
 
-                        {/* Platform Links */}
                         <div className="lg:col-span-2">
                             <h4 className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">
                                 Platform
@@ -102,7 +110,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                     <button
                                         type="button"
                                         onClick={() => scrollToSection('sec-books')}
-                                        className="text-slate-400 hover:text-white"
+                                        className="text-slate-400 hover:text-emerald-300"
                                     >
                                         Features
                                     </button>
@@ -111,7 +119,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                     <button
                                         type="button"
                                         onClick={() => scrollToSection('sec-why-cliks')}
-                                        className="text-slate-400 hover:text-white"
+                                        className="text-slate-400 hover:text-emerald-300"
                                     >
                                         Solutions
                                     </button>
@@ -120,7 +128,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                     <button
                                         type="button"
                                         onClick={() => scrollToSection('sec-pricing')}
-                                        className="text-slate-400 hover:text-white"
+                                        className="text-slate-400 hover:text-emerald-300"
                                     >
                                         Pricing
                                     </button>
@@ -129,7 +137,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                     <button
                                         type="button"
                                         onClick={() => scrollToSection('sec-reports')}
-                                        className="text-slate-400 hover:text-white"
+                                        className="text-slate-400 hover:text-emerald-300"
                                     >
                                         Resources
                                     </button>
@@ -137,7 +145,6 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                             </ul>
                         </div>
 
-                        {/* Legal & Access */}
                         <div className="lg:col-span-2">
                             <h4 className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">
                                 Legal &amp; Access
@@ -147,25 +154,25 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                                     <button
                                         type="button"
                                         onClick={onLogin}
-                                        className="text-slate-400 hover:text-white"
+                                        className="text-slate-400 hover:text-emerald-300"
                                     >
                                         Login / Start Trial
                                     </button>
                                 </li>
                                 <li>
-                                    <Link to="/privacy-policy" className="text-slate-400 hover:text-white">
+                                    <Link to="/privacy-policy" className="text-slate-400 hover:text-emerald-300">
                                         Privacy Policy
                                     </Link>
                                 </li>
                                 <li>
-                                    <Link to="/terms-and-conditions" className="text-slate-400 hover:text-white">
+                                    <Link to="/terms-and-conditions" className="text-slate-400 hover:text-emerald-300">
                                         Terms and Conditions
                                     </Link>
                                 </li>
                                 <li>
                                     <a
                                         href="mailto:support@cliksbusiness.com"
-                                        className="text-slate-400 hover:text-white"
+                                        className="text-slate-400 hover:text-emerald-300"
                                     >
                                         Contact Us
                                     </a>

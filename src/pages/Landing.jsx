@@ -193,7 +193,7 @@ const Landing = () => {
             {/* Top Scroll Progress Bar */}
             <motion.div
                 style={{ scaleX }}
-                className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-700 via-blue-500 to-sky-400 origin-left z-[60]"
+                className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-900 via-emerald-500 to-amber-400 origin-left z-[60]"
             />
 
             {/* Section 1: Sticky Navigation + 10-Product Mega Menu */}

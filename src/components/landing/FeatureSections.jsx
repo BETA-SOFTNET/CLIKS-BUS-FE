@@ -6,9 +6,6 @@ import {
     Receipt,
     Users,
     ShoppingBag,
-    Wallet,
-    Briefcase,
-    Megaphone,
     Building2,
     BarChart3,
     Shield,
@@ -34,14 +31,10 @@ import {
 } from './DashboardMockups';
 
 const FeatureList = ({ items, columns = 2 }) => (
-    <ul
-        className={`grid gap-2.5 ${
-            columns === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-        }`}
-    >
+    <ul className={`grid gap-2.5 ${columns === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
         {items.map((item) => (
             <li key={item} className="flex items-start gap-2 text-xs sm:text-sm text-slate-700 font-medium">
-                <CheckCircle2 size={15} className="text-blue-700 shrink-0 mt-0.5" />
+                <CheckCircle2 size={15} className="text-emerald-700 shrink-0 mt-0.5" />
                 <span>{item}</span>
             </li>
         ))}
@@ -49,19 +42,25 @@ const FeatureList = ({ items, columns = 2 }) => (
 );
 
 const SectionHeader = ({ badge, title, subtitle, align = 'center' }) => (
-    <div className={align === 'center' ? 'max-w-3xl mx-auto text-center mb-10 lg:mb-12' : 'mb-6'}>
+    <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.45 }}
+        className={align === 'center' ? 'max-w-3xl mx-auto text-center mb-10 lg:mb-12' : 'mb-6'}
+    >
         {badge && (
-            <span className="inline-block px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold uppercase tracking-wider mb-3">
+            <span className="inline-block px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold uppercase tracking-wider mb-3">
                 {badge}
             </span>
         )}
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">
             {title}
         </h2>
         {subtitle && (
             <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">{subtitle}</p>
         )}
-    </div>
+    </motion.div>
 );
 
 const FeatureSections = ({ onLogin, onNavigatePricing }) => {
@@ -77,23 +76,13 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                     />
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <motion.div
-                            initial={{ opacity: 0, y: 16 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.15 }}
-                            className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                                    <LayoutDashboard size={20} />
-                                </div>
-                                <div>
-                                    <h3 className="text-lg font-extrabold text-slate-900">Smart Dashboard</h3>
-                                    <p className="text-xs text-slate-500">Real-time visibility across branches &amp; Sub-IDs</p>
-                                </div>
-                            </div>
-                            <FeatureList
-                                items={[
+                        {[
+                            {
+                                title: 'Smart Dashboard',
+                                sub: 'Real-time visibility across branches & Sub-IDs',
+                                icon: LayoutDashboard,
+                                iconCls: 'bg-emerald-50 text-emerald-700',
+                                items: [
                                     'Real-time revenue',
                                     'Expenses',
                                     'Receivables',
@@ -101,27 +90,14 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     'Cash and bank summary',
                                     'Branch-level switching',
                                     'Sub-ID scoped dashboards'
-                                ]}
-                            />
-                        </motion.div>
-
-                        <motion.div
-                            initial={{ opacity: 0, y: 16 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.15 }}
-                            className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                                    <Receipt size={20} />
-                                </div>
-                                <div>
-                                    <h3 className="text-lg font-extrabold text-slate-900">Sales &amp; Invoicing</h3>
-                                    <p className="text-xs text-slate-500">B2B/B2C GST billing, orders, returns &amp; exchanges</p>
-                                </div>
-                            </div>
-                            <FeatureList
-                                items={[
+                                ]
+                            },
+                            {
+                                title: 'Sales & Invoicing',
+                                sub: 'B2B/B2C GST billing, orders, returns & exchanges',
+                                icon: Receipt,
+                                iconCls: 'bg-teal-50 text-teal-700',
+                                items: [
                                     'GST-compliant B2B and B2C invoices',
                                     'Customizable invoice templates',
                                     'Header, footer, logo, terms, and signature',
@@ -132,27 +108,14 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     'Sales orders',
                                     'Sales returns & Credit notes',
                                     'Product exchanges and replacements'
-                                ]}
-                            />
-                        </motion.div>
-
-                        <motion.div
-                            initial={{ opacity: 0, y: 16 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.15 }}
-                            className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
-                                    <Users size={20} />
-                                </div>
-                                <div>
-                                    <h3 className="text-lg font-extrabold text-slate-900">Customer Management</h3>
-                                    <p className="text-xs text-slate-500">Udhaar ledger, credit limits &amp; loyalty rewards</p>
-                                </div>
-                            </div>
-                            <FeatureList
-                                items={[
+                                ]
+                            },
+                            {
+                                title: 'Customer Management',
+                                sub: 'Udhaar ledger, credit limits & loyalty rewards',
+                                icon: Users,
+                                iconCls: 'bg-amber-50 text-amber-700',
+                                items: [
                                     'Customer directory',
                                     'GSTIN and PAN validation',
                                     'Customer credit limits',
@@ -163,27 +126,14 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     'Loyalty points & configurable earning rules',
                                     'Tier multipliers',
                                     'Loyalty redemption during POS billing'
-                                ]}
-                            />
-                        </motion.div>
-
-                        <motion.div
-                            initial={{ opacity: 0, y: 16 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.15 }}
-                            className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-                        >
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
-                                    <ShoppingBag size={20} />
-                                </div>
-                                <div>
-                                    <h3 className="text-lg font-extrabold text-slate-900">Purchases &amp; Suppliers</h3>
-                                    <p className="text-xs text-slate-500">End-to-end PO, ITC, debit notes &amp; vendor sync</p>
-                                </div>
-                            </div>
-                            <FeatureList
-                                items={[
+                                ]
+                            },
+                            {
+                                title: 'Purchases & Suppliers',
+                                sub: 'End-to-end PO, ITC, debit notes & vendor sync',
+                                icon: ShoppingBag,
+                                iconCls: 'bg-emerald-100 text-emerald-800',
+                                items: [
                                     'Purchase orders & incoming supplier orders',
                                     'Connected CLIKS Business buyer/supplier sync',
                                     'Purchase bills & vendor invoices',
@@ -192,9 +142,33 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     'Product exchange, replacement & warranty tracking',
                                     'Supplier directory & GSTIN',
                                     'Supplier ledgers & payment history'
-                                ]}
-                            />
-                        </motion.div>
+                                ]
+                            }
+                        ].map((card, i) => {
+                            const Icon = card.icon;
+                            return (
+                                <motion.div
+                                    key={card.title}
+                                    initial={{ opacity: 0, y: 20 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true, amount: 0.15 }}
+                                    transition={{ duration: 0.4, delay: i * 0.08 }}
+                                    whileHover={{ y: -4 }}
+                                    className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm hover:shadow-lg transition-all"
+                                >
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <div className={`w-10 h-10 rounded-xl ${card.iconCls} flex items-center justify-center`}>
+                                            <Icon size={20} />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-lg font-extrabold text-slate-900">{card.title}</h3>
+                                            <p className="text-xs text-slate-500">{card.sub}</p>
+                                        </div>
+                                    </div>
+                                    <FeatureList items={card.items} />
+                                </motion.div>
+                            );
+                        })}
                     </div>
                 </div>
             </section>
@@ -313,7 +287,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                 subtitle="Design individual barcode stickers with MRP, Offer Price, Discount %, and sync the exact template across bulk A4 or thermal PDF label sheets."
                             />
                             <div className="space-y-4">
-                                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
+                                <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 p-4">
                                     <h4 className="text-sm font-extrabold text-slate-900 mb-2">Individual Barcode Studio</h4>
                                     <FeatureList
                                         items={[
@@ -348,7 +322,6 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
             {/* SECTION 8 & 9 — Procurement + Expense Management */}
             <section id="sec-procurement" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-                    {/* Section 8: Procurement */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                         <div className="lg:col-span-6">
                             <SectionHeader
@@ -394,7 +367,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                         <div key={row.po} className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
                                             <div>
                                                 <div className="font-bold text-slate-900">{row.po} • {row.vendor}</div>
-                                                <div className="text-[10px] text-blue-700 font-semibold">{row.status}</div>
+                                                <div className="text-[10px] text-emerald-700 font-semibold">{row.status}</div>
                                             </div>
                                             <span className="font-extrabold text-slate-900">{row.amt}</span>
                                         </div>
@@ -404,7 +377,6 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                         </div>
                     </div>
 
-                    {/* Section 9: Expense Management */}
                     <div id="sec-expense" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-8 border-t border-slate-200">
                         <div className="lg:col-span-6 order-2 lg:order-1">
                             <MockupFrame title="Expense & Budget Analytics" badge="OpEx + Recurring">
@@ -413,7 +385,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                         {[
                                             { label: 'Operating OpEx', val: '₹2,18,400', col: 'text-slate-900' },
                                             { label: 'Recurring Bills', val: '₹42,900', col: 'text-amber-700' },
-                                            { label: 'Department Spend', val: '4 Active', col: 'text-blue-700' }
+                                            { label: 'Department Spend', val: '4 Active', col: 'text-emerald-700' }
                                         ].map((c) => (
                                             <div key={c.label} className="bg-white rounded-xl border border-slate-200 p-3">
                                                 <div className="text-[10px] text-slate-500 font-bold">{c.label}</div>
@@ -432,8 +404,14 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                                     <span className="text-slate-700">{bar.cat}</span>
                                                     <span className="text-slate-900 font-bold">{bar.amt}</span>
                                                 </div>
-                                                <div className="h-1.5 rounded-full bg-slate-100">
-                                                    <div className="h-full rounded-full bg-amber-600" style={{ width: `${bar.pct}%` }} />
+                                                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                                    <motion.div
+                                                        initial={{ width: 0 }}
+                                                        whileInView={{ width: `${bar.pct}%` }}
+                                                        viewport={{ once: true }}
+                                                        transition={{ duration: 0.8 }}
+                                                        className="h-full rounded-full bg-gradient-to-r from-amber-600 to-amber-400"
+                                                    />
                                                 </div>
                                             </div>
                                         ))}
@@ -479,7 +457,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             />
                             <div className="space-y-4">
                                 <div>
-                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-700 mb-2">
+                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-2">
                                         Accounting
                                     </h4>
                                     <FeatureList
@@ -493,7 +471,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     />
                                 </div>
                                 <div>
-                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-700 mb-2">
+                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-2">
                                         GST &amp; Tax Compliance
                                     </h4>
                                     <FeatureList
@@ -505,7 +483,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     />
                                 </div>
                                 <div>
-                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-700 mb-2">
+                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-2">
                                         Audit Center
                                     </h4>
                                     <FeatureList
@@ -528,7 +506,6 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
             {/* SECTION 11, 12, 13, 14 — People & Payroll, CRM, Practice, Marketing */}
             <section id="sec-people-payroll" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-                    {/* Section 11: People & Payroll */}
                     <div>
                         <SectionHeader
                             badge="People & Payroll"
@@ -536,7 +513,12 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             subtitle="From employee records, attendance, and staff Sub-IDs to salary structures, deductions, payroll runs, and payslips."
                         />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                            <motion.div
+                                initial={{ opacity: 0, y: 16 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
+                            >
                                 <h3 className="text-lg font-extrabold text-slate-900 mb-3">People / Staff Management</h3>
                                 <FeatureList
                                     items={[
@@ -547,8 +529,14 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                         'Staff Sub-ID management'
                                     ]}
                                 />
-                            </div>
-                            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                            </motion.div>
+                            <motion.div
+                                initial={{ opacity: 0, y: 16 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ delay: 0.08 }}
+                                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
+                            >
                                 <h3 className="text-lg font-extrabold text-slate-900 mb-3">Payroll Management</h3>
                                 <FeatureList
                                     items={[
@@ -558,86 +546,99 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                         'Payslip generation'
                                     ]}
                                 />
-                            </div>
+                            </motion.div>
                         </div>
                     </div>
 
-                    {/* Section 12, 13, 14 Cards */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        {/* Section 12: CRM */}
-                        <div id="sec-crm" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
-                            <div>
-                                <span className="inline-block px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 text-[11px] font-bold uppercase mb-3">
-                                    CRM &amp; Udhaar
-                                </span>
-                                <h3 className="text-xl font-extrabold text-slate-900 mb-2">
-                                    Build Better Customer Relationships.
-                                </h3>
-                                <p className="text-xs text-slate-600 mb-4">
-                                    Complete customer profiles, credit limits, Udhaar tracking, and loyalty redemption.
-                                </p>
-                                <FeatureList
-                                    columns={1}
-                                    items={[
-                                        'Customer directory & profiles',
-                                        'GSTIN / PAN validation & credit limits',
-                                        'Customer ledger, Udhaar & payment history',
-                                        'Receivables aging & payment reminders',
-                                        'Customer loyalty points, redemption & offers'
-                                    ]}
-                                />
-                            </div>
-                        </div>
+                        <motion.div
+                            id="sec-crm"
+                            initial={{ opacity: 0, y: 18 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            whileHover={{ y: -4 }}
+                            className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm transition-all"
+                        >
+                            <span className="inline-block px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 text-[11px] font-bold uppercase mb-3">
+                                CRM &amp; Udhaar
+                            </span>
+                            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+                                Build Better Customer Relationships.
+                            </h3>
+                            <p className="text-xs text-slate-600 mb-4">
+                                Complete customer profiles, credit limits, Udhaar tracking, and loyalty redemption.
+                            </p>
+                            <FeatureList
+                                columns={1}
+                                items={[
+                                    'Customer directory & profiles',
+                                    'GSTIN / PAN validation & credit limits',
+                                    'Customer ledger, Udhaar & payment history',
+                                    'Receivables aging & payment reminders',
+                                    'Customer loyalty points, redemption & offers'
+                                ]}
+                            />
+                        </motion.div>
 
-                        {/* Section 13: Practice & CA */}
-                        <div id="sec-practice" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
-                            <div>
-                                <span className="inline-block px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 text-[11px] font-bold uppercase mb-3">
-                                    Practice &amp; CA Collaboration
-                                </span>
-                                <h3 className="text-xl font-extrabold text-slate-900 mb-2">
-                                    Better Collaboration Between Businesses and Chartered Accountants.
-                                </h3>
-                                <p className="text-xs text-slate-600 mb-4">
-                                    Structured audit workflows connecting business owners with their CAs and auditors.
-                                </p>
-                                <FeatureList
-                                    columns={1}
-                                    items={[
-                                        'Chartered Accountant & auditor collaboration',
-                                        'Document management workflows',
-                                        'Audit phase checklists',
-                                        'Audit progress tracking',
-                                        'Transaction locking & financial review support'
-                                    ]}
-                                />
-                            </div>
-                        </div>
+                        <motion.div
+                            id="sec-practice"
+                            initial={{ opacity: 0, y: 18 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.08 }}
+                            whileHover={{ y: -4 }}
+                            className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm transition-all"
+                        >
+                            <span className="inline-block px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-bold uppercase mb-3">
+                                Practice &amp; CA Collaboration
+                            </span>
+                            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+                                Better Collaboration Between Businesses and Chartered Accountants.
+                            </h3>
+                            <p className="text-xs text-slate-600 mb-4">
+                                Structured audit workflows connecting business owners with their CAs and auditors.
+                            </p>
+                            <FeatureList
+                                columns={1}
+                                items={[
+                                    'Chartered Accountant & auditor collaboration',
+                                    'Document management workflows',
+                                    'Audit phase checklists',
+                                    'Audit progress tracking',
+                                    'Transaction locking & financial review support'
+                                ]}
+                            />
+                        </motion.div>
 
-                        {/* Section 14: Marketing & Campaigns */}
-                        <div id="sec-campaigns" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
-                            <div>
-                                <span className="inline-block px-2.5 py-1 rounded-md bg-orange-50 text-orange-700 text-[11px] font-bold uppercase mb-3">
-                                    Marketing &amp; Campaigns
-                                </span>
-                                <h3 className="text-xl font-extrabold text-slate-900 mb-2">
-                                    Connect With Customers. Grow Your Business.
-                                </h3>
-                                <p className="text-xs text-slate-600 mb-4">
-                                    Engage buyers with automated reminders, promotional offers, and referral incentives.
-                                </p>
-                                <FeatureList
-                                    columns={1}
-                                    items={[
-                                        'Customer promotional campaigns',
-                                        'WhatsApp reminders & Email reminders',
-                                        'Customer offers & promotional outreach',
-                                        'Referral rewards',
-                                        'Refer and Earn program'
-                                    ]}
-                                />
-                            </div>
-                        </div>
+                        <motion.div
+                            id="sec-campaigns"
+                            initial={{ opacity: 0, y: 18 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.16 }}
+                            whileHover={{ y: -4 }}
+                            className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm transition-all"
+                        >
+                            <span className="inline-block px-2.5 py-1 rounded-md bg-orange-50 text-orange-700 text-[11px] font-bold uppercase mb-3">
+                                Marketing &amp; Campaigns
+                            </span>
+                            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
+                                Connect With Customers. Grow Your Business.
+                            </h3>
+                            <p className="text-xs text-slate-600 mb-4">
+                                Engage buyers with automated reminders, promotional offers, and referral incentives.
+                            </p>
+                            <FeatureList
+                                columns={1}
+                                items={[
+                                    'Customer promotional campaigns',
+                                    'WhatsApp reminders & Email reminders',
+                                    'Customer offers & promotional outreach',
+                                    'Referral rewards',
+                                    'Refer and Earn program'
+                                ]}
+                            />
+                        </motion.div>
                     </div>
                 </div>
             </section>
@@ -651,12 +652,17 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                         subtitle="Six connected personal and business finance utilities built right into your CLIKS Business workspace."
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                        {PAYMENTS_TOOLS.map((tool) => {
+                        {PAYMENTS_TOOLS.map((tool, idx) => {
                             const Icon = tool.icon;
                             return (
-                                <div
+                                <motion.div
                                     key={tool.id}
-                                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5 hover:bg-white hover:border-blue-200 hover:shadow-md transition-all"
+                                    initial={{ opacity: 0, y: 16 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true }}
+                                    transition={{ delay: idx * 0.05 }}
+                                    whileHover={{ y: -4 }}
+                                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 hover:bg-white hover:border-emerald-300 hover:shadow-lg transition-all"
                                 >
                                     <div
                                         className="w-10 h-10 rounded-xl flex items-center justify-center mb-3 bg-white border border-slate-200"
@@ -668,7 +674,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
                                         {tool.description}
                                     </p>
-                                </div>
+                                </motion.div>
                             );
                         })}
                     </div>
@@ -678,7 +684,6 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
             {/* SECTION 16 & 17 — Multi-Branch & Sub-IDs */}
             <section id="sec-branches" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-                    {/* Multi-Branch */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                         <div className="lg:col-span-6">
                             <SectionHeader
@@ -710,12 +715,12 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     ].map((br) => (
                                         <div key={br.name} className="bg-white rounded-xl border border-slate-200 p-3.5">
                                             <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                                                <Building2 size={14} className="text-blue-700" />
+                                                <Building2 size={14} className="text-emerald-700" />
                                                 <span className="truncate">{br.name}</span>
                                             </div>
                                             <div className="mt-2 text-[11px] text-slate-500">Prefix: {br.prefix}</div>
                                             <div className="text-[11px] text-slate-500">Stock: {br.stock}</div>
-                                            <div className="mt-2 text-sm font-extrabold text-blue-700">{br.rev}</div>
+                                            <div className="mt-2 text-sm font-extrabold text-emerald-700">{br.rev}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -723,7 +728,6 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                         </div>
                     </div>
 
-                    {/* Sub-IDs & Permissions */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-8 border-t border-slate-200">
                         <div className="lg:col-span-6 order-2 lg:order-1">
                             <PermissionsMockup />
@@ -760,12 +764,17 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                        {SUBSCRIPTION_TIERS.map((tier) => (
-                            <div
+                        {SUBSCRIPTION_TIERS.map((tier, idx) => (
+                            <motion.div
                                 key={tier.name}
-                                className={`rounded-2xl p-5 border flex flex-col justify-between ${
+                                initial={{ opacity: 0, y: 16 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ delay: idx * 0.05 }}
+                                whileHover={{ y: -4 }}
+                                className={`rounded-2xl p-5 border flex flex-col justify-between transition-all ${
                                     tier.highlight
-                                        ? 'border-blue-600 bg-blue-50/40 shadow-lg shadow-blue-900/5'
+                                        ? 'border-emerald-600 bg-emerald-50/50 shadow-lg shadow-emerald-950/10'
                                         : 'border-slate-200 bg-white'
                                 }`}
                             >
@@ -773,7 +782,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     <span
                                         className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
                                             tier.highlight
-                                                ? 'bg-blue-700 text-white'
+                                                ? 'bg-emerald-700 text-white'
                                                 : 'bg-slate-100 text-slate-600'
                                         }`}
                                     >
@@ -787,28 +796,28 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     onClick={onNavigatePricing || onLogin}
                                     className={`mt-5 w-full py-2 rounded-xl text-xs font-bold transition-colors ${
                                         tier.highlight
-                                            ? 'bg-blue-700 text-white hover:bg-blue-800'
-                                            : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
+                                            ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                                            : 'bg-slate-100 text-slate-800 hover:bg-emerald-50 hover:text-emerald-800'
                                     }`}
                                 >
                                     View Plan Details
                                 </button>
-                            </div>
+                            </motion.div>
                         ))}
                     </div>
 
-                    <div className="mt-8 bg-slate-50 rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs sm:text-sm font-semibold text-slate-700">
+                    <div className="mt-8 bg-emerald-50/60 rounded-2xl border border-emerald-200 p-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs sm:text-sm font-semibold text-emerald-950">
                         <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 size={15} className="text-blue-700" /> Flexible Subscriptions &amp; Add-on Packs
+                            <CheckCircle2 size={15} className="text-emerald-700" /> Flexible Subscriptions &amp; Add-on Packs
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 size={15} className="text-blue-700" /> Pro-Rata Mid-Cycle Upgrades
+                            <CheckCircle2 size={15} className="text-emerald-700" /> Pro-Rata Mid-Cycle Upgrades
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 size={15} className="text-blue-700" /> Indian Financial Year Cycle (April–March)
+                            <CheckCircle2 size={15} className="text-emerald-700" /> Indian Financial Year Cycle (April–March)
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <FileText size={15} className="text-blue-700" /> Instant PDF Tax Invoice Generation
+                            <FileText size={15} className="text-emerald-700" /> Instant PDF Tax Invoice Generation
                         </span>
                     </div>
                 </div>
@@ -817,10 +826,14 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
             {/* SECTION 19 & 20 — Security / Connected Ecosystem + Reports & Analytics */}
             <section id="sec-reports" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    {/* Section 19: Security & Connected Ecosystem */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+                    <motion.div
+                        initial={{ opacity: 0, y: 18 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col justify-between"
+                    >
                         <div>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold uppercase mb-4">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold uppercase mb-4">
                                 <Shield size={13} /> Connected Ecosystem
                             </span>
                             <h3 className="text-2xl font-extrabold text-slate-900">
@@ -855,11 +868,16 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                 Bit-Tool
                             </div>
                         </div>
-                    </div>
+                    </motion.div>
 
-                    {/* Section 20: Reports & Analytics */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase mb-4">
+                    <motion.div
+                        initial={{ opacity: 0, y: 18 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ delay: 0.1 }}
+                        className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm"
+                    >
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-bold uppercase mb-4">
                             <BarChart3 size={13} /> Reports &amp; Analytics
                         </span>
                         <h3 className="text-2xl font-extrabold text-slate-900">
@@ -880,7 +898,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                 'Branch-level performance'
                             ]}
                         />
-                    </div>
+                    </motion.div>
                 </div>
             </section>
 
@@ -893,26 +911,33 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                         subtitle="Replace disconnected spreadsheets and separate tools with one cohesive Indian business operating system."
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {WHY_CHOOSE_BENEFITS.map((benefit) => (
-                            <div
+                        {WHY_CHOOSE_BENEFITS.map((benefit, idx) => (
+                            <motion.div
                                 key={benefit}
-                                className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70"
+                                initial={{ opacity: 0, y: 12 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ delay: idx * 0.03 }}
+                                whileHover={{ y: -2, borderColor: '#10B981' }}
+                                className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 transition-colors"
                             >
-                                <div className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center shrink-0">
+                                <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center shrink-0">
                                     <Sparkles size={15} />
                                 </div>
                                 <span className="text-sm font-bold text-slate-900">{benefit}</span>
-                            </div>
+                            </motion.div>
                         ))}
                     </div>
                     <div className="mt-10 text-center">
-                        <button
+                        <motion.button
                             type="button"
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.98 }}
                             onClick={onLogin}
-                            className="px-7 py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm inline-flex items-center gap-2 shadow-md shadow-blue-700/20"
+                            className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 hover:from-emerald-900 hover:to-emerald-700 text-white font-bold text-sm inline-flex items-center gap-2 shadow-lg shadow-emerald-900/20"
                         >
                             Start With CLIKS Business <ArrowRight size={16} />
-                        </button>
+                        </motion.button>
                     </div>
                 </div>
             </section>
