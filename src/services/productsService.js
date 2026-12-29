@@ -46,6 +46,7 @@ export const productsService = {
     updateProduct: (id, data) => apiClient.put(`/products/${id}`, data).then(res => res.data.data || res.data),
 
     deleteProduct: (id) => apiClient.delete(`/products/${id}`).then(res => res.data.data || res.data),
+    bulkDeleteProducts: (ids) => apiClient.post('/products/bulk-delete', { ids }).then(res => res.data.data || res.data),
 
     searchProducts: (query) => apiClient.get(`/products/search?q=${query}`).then(res => res.data.data || res.data),
 
