@@ -618,7 +618,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
         if (path.includes('/admin/logs')) return 'Audit Trail';
         if (path.includes('/admin/settings')) return 'Engine Overrides';
         if (path.includes('/pos')) return 'POS Billing';
-        if (path.includes('/billing/simple') || path.includes('/billing/records')) return 'Simple Billing';
+        // if (path.includes('/billing/simple') || path.includes('/billing/records')) return 'Simple Billing';
         if (path.includes('/dashboard')) return 'Dashboard';
         if (path.includes('/sales/orders')) return 'Sales Orders';
         if (path.includes('/generate-invoice')) return 'Generate Invoice';
@@ -815,7 +815,7 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
                 ]
             },
             { label: 'POS Billing', icon: Monitor, path: '/pos', permission: PERMISSIONS.POS_BILLING },
-            { label: 'Simple Billing', icon: Receipt, path: '/billing/simple', permission: PERMISSIONS.SIMPLE_BILLING },
+            // { label: 'Simple Billing', icon: Receipt, path: '/billing/simple', permission: PERMISSIONS.SIMPLE_BILLING },
             { label: 'Reports', icon: BarChart3, path: '/reports', permission: PERMISSIONS.REPORTS },
             { label: 'Barcode Gen', icon: Barcode, path: '/barcode', permission: PERMISSIONS.BARCODE_GEN },
             { label: 'Marketing', icon: Megaphone, path: '/marketing', permission: PERMISSIONS.MARKETING }

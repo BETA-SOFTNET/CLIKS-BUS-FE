@@ -53,16 +53,17 @@ export const escapeCsvCell = (val) => {
  * ordered schema columns plus any extra keys found on rows.
  */
 export const downloadRecordsAsCsv = (rows, orderedColumns, filenamePrefix) => {
+    const safeOrdered = (orderedColumns || []).filter((col) => col !== 'user_id');
     const extraKeys = [];
     rows.forEach((row) => {
         Object.keys(row || {}).forEach((key) => {
-            if (!orderedColumns.includes(key) && !extraKeys.includes(key)) {
+            if (key !== 'user_id' && !safeOrdered.includes(key) && !extraKeys.includes(key)) {
                 extraKeys.push(key);
             }
         });
     });
 
-    const columns = [...orderedColumns, ...extraKeys];
+    const columns = [...safeOrdered, ...extraKeys];
     const csvLines = [
         columns.map(escapeCsvCell).join(','),
         ...rows.map((row) => columns.map((col) => escapeCsvCell(row?.[col])).join(','))
