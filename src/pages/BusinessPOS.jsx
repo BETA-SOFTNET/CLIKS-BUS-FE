@@ -53,6 +53,7 @@ import {
     ShoppingCart,
     Palette,
     LayoutGrid,
+    List,
     QrCode,
     Clock,
     RotateCcw,
@@ -137,6 +138,21 @@ const BusinessPOS = () => {
     const scanNotificationTimerRef = React.useRef(null);
     const [isSortFilterDropdownOpen, setIsSortFilterDropdownOpen] = useState(false);
     const sortFilterDropdownRef = React.useRef(null);
+    const [productViewMode, setProductViewMode] = useState(() => {
+        try {
+            return localStorage.getItem('pos_product_view_mode') || 'grid';
+        } catch {
+            return 'grid';
+        }
+    });
+    const handleChangeProductViewMode = (mode) => {
+        setProductViewMode(mode);
+        try {
+            localStorage.setItem('pos_product_view_mode', mode);
+        } catch {
+            // ignore storage errors
+        }
+    };
     const [isCreditMode, setIsCreditMode] = useState(false);
     const [creditReceivedAmount, setCreditReceivedAmount] = useState('');
     const [gstType, setGstType] = useState('intra'); // 'intra' (CGST+SGST) | 'inter' (IGST)
@@ -4363,6 +4379,69 @@ const BusinessPOS = () => {
                                 </button>
                             )}
                         </div>
+
+                        {/* Grid / List View Switcher */}
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                background: '#F1F5F9',
+                                border: '1.5px solid #CBD5E1',
+                                borderRadius: '10px',
+                                padding: '2px',
+                                height: '40px',
+                                boxSizing: 'border-box',
+                                gap: '2px',
+                                flexShrink: 0
+                            }}
+                            role="group"
+                            aria-label="Product catalog view mode"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleChangeProductViewMode('grid')}
+                                title="Grid View"
+                                aria-pressed={productViewMode === 'grid'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: productViewMode === 'grid' ? '#FFFFFF' : 'transparent',
+                                    color: productViewMode === 'grid' ? '#047857' : '#64748B',
+                                    boxShadow: productViewMode === 'grid' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                            >
+                                <LayoutGrid size={16} strokeWidth={2.2} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChangeProductViewMode('list')}
+                                title="List View"
+                                aria-pressed={productViewMode === 'list'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: productViewMode === 'list' ? '#FFFFFF' : 'transparent',
+                                    color: productViewMode === 'list' ? '#047857' : '#64748B',
+                                    boxShadow: productViewMode === 'list' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                            >
+                                <List size={16} strokeWidth={2.2} />
+                            </button>
+                        </div>
                     </div>
 
                     {/* Top Filtering Row (Warehouse, Search, Categories) */}
@@ -5105,6 +5184,69 @@ const BusinessPOS = () => {
                                 </div>
                             )}
                         </div>
+
+                        {/* Grid / List View Switcher */}
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                background: '#F1F5F9',
+                                border: '1.5px solid #CBD5E1',
+                                borderRadius: '10px',
+                                padding: '2px',
+                                height: '40px',
+                                boxSizing: 'border-box',
+                                gap: '2px',
+                                flexShrink: 0
+                            }}
+                            role="group"
+                            aria-label="Product catalog view mode"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleChangeProductViewMode('grid')}
+                                title="Grid View"
+                                aria-pressed={productViewMode === 'grid'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: productViewMode === 'grid' ? '#FFFFFF' : 'transparent',
+                                    color: productViewMode === 'grid' ? '#047857' : '#64748B',
+                                    boxShadow: productViewMode === 'grid' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                            >
+                                <LayoutGrid size={16} strokeWidth={2.2} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChangeProductViewMode('list')}
+                                title="List View"
+                                aria-pressed={productViewMode === 'list'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: productViewMode === 'list' ? '#FFFFFF' : 'transparent',
+                                    color: productViewMode === 'list' ? '#047857' : '#64748B',
+                                    boxShadow: productViewMode === 'list' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                            >
+                                <List size={16} strokeWidth={2.2} />
+                            </button>
+                        </div>
                     </div>
 
                     {/* Quick Alphabet Letter Jump Strip (When Alphabet Wise or Name Search is Active) */}
@@ -5199,7 +5341,10 @@ const BusinessPOS = () => {
                         </div>
                     ) : (
                         <>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '1rem' }}>
+                        <div style={productViewMode === 'list'
+                            ? { display: 'flex', flexDirection: 'column', gap: '0.55rem' }
+                            : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '1rem' }
+                        }>
                             <AnimatePresence>
                                 {filteredProducts.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(prod => {
                                     const cartItem = cart.find(c => c.id === prod.id || (c.sku && prod.sku && c.sku === prod.sku));
@@ -5215,6 +5360,409 @@ const BusinessPOS = () => {
 
                                     const isOutOfStock = !isUnlimited && displayStock <= 0;
                                     const isLowStock = !isUnlimited && displayStock > 0 && displayStock < 10;
+
+                                    const prodImg = prod.image_url || prod.imageUrl || prod.image || prod.photo || prod.photo_url || prod.thumbnail || prod.rawProduct?.image_url || prod.rawProduct?.imageUrl || prod.rawProduct?.image || null;
+                                    const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
+                                    let prodAttrs = [];
+                                    if (Array.isArray(rawAttrs)) prodAttrs = rawAttrs;
+                                    else if (typeof rawAttrs === 'string' && rawAttrs.trim()) {
+                                        try {
+                                            const parsed = JSON.parse(rawAttrs);
+                                            if (Array.isArray(parsed)) prodAttrs = parsed;
+                                        } catch { /* ignore */ }
+                                    }
+
+                                    const renderQuickActions = (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+                                            {/* Small Product Information Button */}
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleOpenProductInfo(prod);
+                                                }}
+                                                style={{
+                                                    border: '1px solid #E2E8F0',
+                                                    background: '#F8FAFC',
+                                                    cursor: 'pointer',
+                                                    width: '22px',
+                                                    height: '22px',
+                                                    borderRadius: '6px',
+                                                    color: '#0284C7',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    transition: 'all 0.15s ease',
+                                                    padding: 0
+                                                }}
+                                                onMouseOver={(e) => {
+                                                    e.currentTarget.style.backgroundColor = '#E0F2FE';
+                                                    e.currentTarget.style.borderColor = '#BAE6FD';
+                                                    e.currentTarget.style.color = '#0369A1';
+                                                }}
+                                                onMouseOut={(e) => {
+                                                    e.currentTarget.style.backgroundColor = '#F8FAFC';
+                                                    e.currentTarget.style.borderColor = '#E2E8F0';
+                                                    e.currentTarget.style.color = '#0284C7';
+                                                }}
+                                                title="Product Info, Stock, Rack, Expiry, Warranty & Sales"
+                                            >
+                                                <Info size={13} strokeWidth={2.5} />
+                                            </button>
+
+                                            {/* Three-Dot Option Icon */}
+                                            <div style={{ position: 'relative' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setActiveProductMenuId(activeProductMenuId === prod.id ? null : prod.id);
+                                                    }}
+                                                    style={{
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        cursor: 'pointer',
+                                                        padding: '2px 4px',
+                                                        borderRadius: '4px',
+                                                        color: '#64748B',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        transition: 'background 0.15s ease'
+                                                    }}
+                                                    onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F1F5F9'}
+                                                    onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                    title="Options"
+                                                >
+                                                    <MoreVertical size={16} />
+                                                </button>
+
+                                                {/* Dropdown Menu */}
+                                                {activeProductMenuId === prod.id && (
+                                                    <div
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        style={{
+                                                            position: 'absolute',
+                                                            top: '100%',
+                                                            right: 0,
+                                                            marginTop: '4px',
+                                                            background: '#FFFFFF',
+                                                            border: '1px solid #E2E8F0',
+                                                            borderRadius: '10px',
+                                                            boxShadow: '0 10px 25px -5px rgba(0,0,0,0.18), 0 8px 10px -6px rgba(0,0,0,0.12)',
+                                                            zIndex: 60,
+                                                            minWidth: '160px',
+                                                            padding: '0.35rem 0',
+                                                            overflow: 'hidden'
+                                                        }}
+                                                    >
+                                                        {/* 0. Product Info & Sales */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveProductMenuId(null);
+                                                                handleOpenProductInfo(prod);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '0.5rem 0.85rem',
+                                                                background: 'transparent',
+                                                                border: 'none',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                gap: '8px',
+                                                                fontSize: '0.78rem',
+                                                                fontWeight: '700',
+                                                                color: '#0284C7',
+                                                                transition: 'background 0.15s'
+                                                            }}
+                                                            onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F0F9FF'}
+                                                            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                        >
+                                                            <Info size={14} color="#0284C7" />
+                                                            <span>Product Info & Sales</span>
+                                                        </button>
+                                                        <div style={{ height: '1px', background: '#F1F5F9', margin: '0.2rem 0' }} />
+                                                        {/* 1. Edit Item */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveProductMenuId(null);
+                                                                handleOpenEditProduct(prod);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '0.5rem 0.85rem',
+                                                                background: 'transparent',
+                                                                border: 'none',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                gap: '8px',
+                                                                fontSize: '0.78rem',
+                                                                fontWeight: '700',
+                                                                color: '#1E293B',
+                                                                transition: 'background 0.15s'
+                                                            }}
+                                                            onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
+                                                            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                        >
+                                                            <Edit size={14} color="#3B82F6" />
+                                                            <span>Edit Item</span>
+                                                        </button>
+
+                                                        {/* 2. Increase Stock */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveProductMenuId(null);
+                                                                handleOpenIncreaseStock(prod);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '0.5rem 0.85rem',
+                                                                background: 'transparent',
+                                                                border: 'none',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                gap: '8px',
+                                                                fontSize: '0.78rem',
+                                                                fontWeight: '700',
+                                                                color: '#1E293B',
+                                                                transition: 'background 0.15s'
+                                                            }}
+                                                            onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
+                                                            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                        >
+                                                            <TrendingUp size={14} color="#10B981" />
+                                                            <span>Increase Stock</span>
+                                                        </button>
+
+                                                        {/* 3. Decrease Stock */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveProductMenuId(null);
+                                                                handleOpenDecreaseStock(prod);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '0.5rem 0.85rem',
+                                                                background: 'transparent',
+                                                                border: 'none',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                gap: '8px',
+                                                                fontSize: '0.78rem',
+                                                                fontWeight: '700',
+                                                                color: '#1E293B',
+                                                                transition: 'background 0.15s'
+                                                            }}
+                                                            onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
+                                                            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                        >
+                                                            <TrendingDown size={14} color="#F59E0B" />
+                                                            <span>Decrease Stock</span>
+                                                        </button>
+
+                                                        {/* Divider */}
+                                                        <div style={{ height: '1px', background: '#F1F5F9', margin: '0.25rem 0' }} />
+
+                                                        {/* 4. Delete Item */}
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveProductMenuId(null);
+                                                                handleDeleteProduct(prod);
+                                                            }}
+                                                            style={{
+                                                                width: '100%',
+                                                                textAlign: 'left',
+                                                                padding: '0.5rem 0.85rem',
+                                                                background: 'transparent',
+                                                                border: 'none',
+                                                                cursor: 'pointer',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                gap: '8px',
+                                                                fontSize: '0.78rem',
+                                                                fontWeight: '700',
+                                                                color: '#EF4444',
+                                                                transition: 'background 0.15s'
+                                                            }}
+                                                            onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#FEF2F2'}
+                                                            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                                        >
+                                                            <Trash2 size={14} color="#EF4444" />
+                                                            <span>Delete Item</span>
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+
+                                    if (productViewMode === 'list') {
+                                        return (
+                                            <motion.div
+                                                layout
+                                                key={prod.id ? `prod_list_${prod.id}_${prod.sku}` : `list_${prod.source}_${prod.sku}`}
+                                                whileHover={{ y: -1, boxShadow: '0 6px 12px -2px rgba(0, 0, 0, 0.05)' }}
+                                                whileTap={{ scale: 0.99 }}
+                                                onClick={() => !isOutOfStock && addToCart(prod)}
+                                                style={{
+                                                    background: '#FFFFFF',
+                                                    border: cartQty > 0
+                                                        ? '1.5px solid #10B981'
+                                                        : (isUnlimited ? '1.5px solid #BFDBFE' : '1px solid #E2E8F0'),
+                                                    borderRadius: '14px',
+                                                    padding: '0.65rem 0.9rem',
+                                                    cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'space-between',
+                                                    gap: '0.75rem',
+                                                    position: 'relative',
+                                                    zIndex: activeProductMenuId === prod.id ? 40 : 1,
+                                                    opacity: isOutOfStock ? 0.6 : 1,
+                                                    transition: 'all 0.15s ease',
+                                                    boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
+                                                }}
+                                            >
+                                                {/* Left: Optional Image + Name + SKU + Category + Attributes */}
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
+                                                    {posShowImages && (
+                                                        <div style={{
+                                                            width: '42px',
+                                                            height: '42px',
+                                                            borderRadius: '10px',
+                                                            background: '#F8FAFC',
+                                                            border: '1px solid #E2E8F0',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center',
+                                                            overflow: 'hidden',
+                                                            flexShrink: 0
+                                                        }}>
+                                                            {prodImg ? (
+                                                                <img
+                                                                    src={prodImg}
+                                                                    alt={prod.name}
+                                                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                                    onError={(e) => {
+                                                                        e.currentTarget.style.display = 'none';
+                                                                        const fallback = e.currentTarget.nextElementSibling;
+                                                                        if (fallback) fallback.style.display = 'flex';
+                                                                    }}
+                                                                />
+                                                            ) : null}
+                                                            <div style={{ display: prodImg ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', color: '#94A3B8' }}>
+                                                                <Package size={18} strokeWidth={1.6} />
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                            <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '850', color: '#0F172A', lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                                                                {stripSizeFromProductName(prod)}
+                                                            </h4>
+                                                            <span style={{ fontSize: '0.6rem', fontWeight: '800', color: '#64748B', background: '#F1F5F9', padding: '1px 6px', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.03em', flexShrink: 0 }}>
+                                                                {prod.category || 'General'}
+                                                            </span>
+                                                            {isProductWeighted(prod) && (
+                                                                <span style={{ fontSize: '0.6rem', fontWeight: '850', color: '#047857', background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '1px 5px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                                                                    ⚖️ Sold by Weight
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '3px' }}>
+                                                            {prod.sku && <span style={{ fontSize: '0.68rem', color: '#94A3B8', fontWeight: '600' }}>SKU: {prod.sku}</span>}
+                                                            {prodAttrs.slice(0, 4).map((attr, idx) => (
+                                                                <span
+                                                                    key={idx}
+                                                                    style={{
+                                                                        fontSize: '0.6rem',
+                                                                        fontWeight: '750',
+                                                                        background: '#EEF2FF',
+                                                                        color: '#4338CA',
+                                                                        border: '1px solid #C7D2FE',
+                                                                        padding: '0px 5px',
+                                                                        borderRadius: '4px',
+                                                                        whiteSpace: 'nowrap'
+                                                                    }}
+                                                                >
+                                                                    {attr.key}: {attr.value}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Right: In Cart + Stock + Price + Quick Actions */}
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexShrink: 0 }}>
+                                                    {cartQty > 0 && (
+                                                        <span
+                                                            title={`${cartQty} In Cart`}
+                                                            style={{
+                                                                fontSize: '0.65rem',
+                                                                fontWeight: '800',
+                                                                color: '#FFFFFF',
+                                                                background: '#FF5722',
+                                                                padding: '0.24rem 0.55rem',
+                                                                borderRadius: '8px',
+                                                                whiteSpace: 'nowrap'
+                                                            }}
+                                                        >
+                                                            {cartQty > 999 ? '999+ In Cart' : `${cartQty} In Cart`}
+                                                        </span>
+                                                    )}
+
+                                                    {isUnlimited ? (
+                                                        <span className="bg-cyan-50 text-cyan-600 border border-cyan-200 rounded-lg px-2 py-0.5 font-black text-[11px]">
+                                                            ♾ UP
+                                                        </span>
+                                                    ) : (
+                                                        <span style={{
+                                                            padding: '0.26rem 0.6rem',
+                                                            borderRadius: '8px',
+                                                            fontSize: '0.7rem',
+                                                            fontWeight: '800',
+                                                            whiteSpace: 'nowrap',
+                                                            background: isOutOfStock ? '#FEE2E2' : (isLowStock ? '#FFFBEB' : '#ECFDF5'),
+                                                            color: isOutOfStock ? '#B91C1C' : (isLowStock ? '#B45309' : '#047857')
+                                                        }}>
+                                                            {isOutOfStock ? 'OUT' : `${displayStock} ${prod.unit || 'PCS'} left`}
+                                                        </span>
+                                                    )}
+
+                                                    <div style={{ textAlign: 'right', minWidth: '72px' }}>
+                                                        <div style={{ fontSize: '0.9rem', fontWeight: '900', color: '#0F172A', lineHeight: 1.1 }}>
+                                                            {formatCurrency(prod.price || 0)}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: '700' }}>
+                                                            / {prod.unit || 'PCS'}
+                                                        </div>
+                                                    </div>
+
+                                                    {renderQuickActions}
+                                                </div>
+                                            </motion.div>
+                                        );
+                                    }
 
                                     return (
                                         <motion.div
@@ -5245,251 +5793,11 @@ const BusinessPOS = () => {
                                                     {prod.category || 'General'}
                                                 </span>
 
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                                                    {/* Small Product Information Button */}
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleOpenProductInfo(prod);
-                                                        }}
-                                                        style={{
-                                                            border: '1px solid #E2E8F0',
-                                                            background: '#F8FAFC',
-                                                            cursor: 'pointer',
-                                                            width: '22px',
-                                                            height: '22px',
-                                                            borderRadius: '6px',
-                                                            color: '#0284C7',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            transition: 'all 0.15s ease',
-                                                            padding: 0
-                                                        }}
-                                                        onMouseOver={(e) => {
-                                                            e.currentTarget.style.backgroundColor = '#E0F2FE';
-                                                            e.currentTarget.style.borderColor = '#BAE6FD';
-                                                            e.currentTarget.style.color = '#0369A1';
-                                                        }}
-                                                        onMouseOut={(e) => {
-                                                            e.currentTarget.style.backgroundColor = '#F8FAFC';
-                                                            e.currentTarget.style.borderColor = '#E2E8F0';
-                                                            e.currentTarget.style.color = '#0284C7';
-                                                        }}
-                                                        title="Product Info, Stock, Rack, Expiry, Warranty & Sales"
-                                                    >
-                                                        <Info size={13} strokeWidth={2.5} />
-                                                    </button>
-
-                                                    {/* Three-Dot Option Icon */}
-                                                    <div style={{ position: 'relative' }}>
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setActiveProductMenuId(activeProductMenuId === prod.id ? null : prod.id);
-                                                            }}
-                                                            style={{
-                                                                border: 'none',
-                                                                background: 'transparent',
-                                                                cursor: 'pointer',
-                                                                padding: '2px 4px',
-                                                                borderRadius: '4px',
-                                                                color: '#64748B',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                transition: 'background 0.15s ease'
-                                                            }}
-                                                            onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F1F5F9'}
-                                                            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                                            title="Options"
-                                                        >
-                                                            <MoreVertical size={16} />
-                                                        </button>
-
-                                                        {/* Dropdown Menu */}
-                                                        {activeProductMenuId === prod.id && (
-                                                            <div
-                                                                onClick={(e) => e.stopPropagation()}
-                                                                style={{
-                                                                    position: 'absolute',
-                                                                    top: '100%',
-                                                                    right: 0,
-                                                                    marginTop: '4px',
-                                                                    background: '#FFFFFF',
-                                                                    border: '1px solid #E2E8F0',
-                                                                    borderRadius: '10px',
-                                                                    boxShadow: '0 10px 25px -5px rgba(0,0,0,0.18), 0 8px 10px -6px rgba(0,0,0,0.12)',
-                                                                    zIndex: 60,
-                                                                    minWidth: '160px',
-                                                                    padding: '0.35rem 0',
-                                                                    overflow: 'hidden'
-                                                                }}
-                                                            >
-                                                                {/* 0. Product Info & Sales */}
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        setActiveProductMenuId(null);
-                                                                        handleOpenProductInfo(prod);
-                                                                    }}
-                                                                    style={{
-                                                                        width: '100%',
-                                                                        textAlign: 'left',
-                                                                        padding: '0.5rem 0.85rem',
-                                                                        background: 'transparent',
-                                                                        border: 'none',
-                                                                        cursor: 'pointer',
-                                                                        display: 'flex',
-                                                                        alignItems: 'center',
-                                                                        gap: '8px',
-                                                                        fontSize: '0.78rem',
-                                                                        fontWeight: '700',
-                                                                        color: '#0284C7',
-                                                                        transition: 'background 0.15s'
-                                                                    }}
-                                                                    onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F0F9FF'}
-                                                                    onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                                                >
-                                                                    <Info size={14} color="#0284C7" />
-                                                                    <span>Product Info & Sales</span>
-                                                                </button>
-                                                                <div style={{ height: '1px', background: '#F1F5F9', margin: '0.2rem 0' }} />
-                                                            {/* 1. Edit Item */}
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setActiveProductMenuId(null);
-                                                                    handleOpenEditProduct(prod);
-                                                                }}
-                                                                style={{
-                                                                    width: '100%',
-                                                                    textAlign: 'left',
-                                                                    padding: '0.5rem 0.85rem',
-                                                                    background: 'transparent',
-                                                                    border: 'none',
-                                                                    cursor: 'pointer',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '8px',
-                                                                    fontSize: '0.78rem',
-                                                                    fontWeight: '700',
-                                                                    color: '#1E293B',
-                                                                    transition: 'background 0.15s'
-                                                                }}
-                                                                onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
-                                                                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                                            >
-                                                                <Edit size={14} color="#3B82F6" />
-                                                                <span>Edit Item</span>
-                                                            </button>
-
-                                                            {/* 2. Increase Stock */}
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setActiveProductMenuId(null);
-                                                                    handleOpenIncreaseStock(prod);
-                                                                }}
-                                                                style={{
-                                                                    width: '100%',
-                                                                    textAlign: 'left',
-                                                                    padding: '0.5rem 0.85rem',
-                                                                    background: 'transparent',
-                                                                    border: 'none',
-                                                                    cursor: 'pointer',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '8px',
-                                                                    fontSize: '0.78rem',
-                                                                    fontWeight: '700',
-                                                                    color: '#1E293B',
-                                                                    transition: 'background 0.15s'
-                                                                }}
-                                                                onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
-                                                                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                                            >
-                                                                <TrendingUp size={14} color="#10B981" />
-                                                                <span>Increase Stock</span>
-                                                            </button>
-
-                                                            {/* 3. Decrease Stock */}
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setActiveProductMenuId(null);
-                                                                    handleOpenDecreaseStock(prod);
-                                                                }}
-                                                                style={{
-                                                                    width: '100%',
-                                                                    textAlign: 'left',
-                                                                    padding: '0.5rem 0.85rem',
-                                                                    background: 'transparent',
-                                                                    border: 'none',
-                                                                    cursor: 'pointer',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '8px',
-                                                                    fontSize: '0.78rem',
-                                                                    fontWeight: '700',
-                                                                    color: '#1E293B',
-                                                                    transition: 'background 0.15s'
-                                                                }}
-                                                                onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#F8FAFC'}
-                                                                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                                            >
-                                                                <TrendingDown size={14} color="#F59E0B" />
-                                                                <span>Decrease Stock</span>
-                                                            </button>
-
-                                                            {/* Divider */}
-                                                            <div style={{ height: '1px', background: '#F1F5F9', margin: '0.25rem 0' }} />
-
-                                                            {/* 4. Delete Item */}
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setActiveProductMenuId(null);
-                                                                    handleDeleteProduct(prod);
-                                                                }}
-                                                                style={{
-                                                                    width: '100%',
-                                                                    textAlign: 'left',
-                                                                    padding: '0.5rem 0.85rem',
-                                                                    background: 'transparent',
-                                                                    border: 'none',
-                                                                    cursor: 'pointer',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    gap: '8px',
-                                                                    fontSize: '0.78rem',
-                                                                    fontWeight: '700',
-                                                                    color: '#EF4444',
-                                                                    transition: 'background 0.15s'
-                                                                }}
-                                                                onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#FEF2F2'}
-                                                                onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                                            >
-                                                                <Trash2 size={14} color="#EF4444" />
-                                                                <span>Delete Item</span>
-                                                            </button>
-                                                        </div>
-                                                    )}
-                                                </div>
+                                                {renderQuickActions}
                                             </div>
-                                        </div>
 
                                         {/* Picture In Card Option (Internal POS) */}
-                                        {posShowImages && (() => {
-                                            const prodImg = prod.image_url || prod.imageUrl || prod.image || prod.photo || prod.photo_url || prod.thumbnail || prod.rawProduct?.image_url || prod.rawProduct?.imageUrl || prod.rawProduct?.image || null;
-                                            return (
+                                        {posShowImages && (
                                                 <div style={{
                                                     width: '100%',
                                                     height: '110px',
@@ -5530,8 +5838,7 @@ const BusinessPOS = () => {
                                                         </span>
                                                     </div>
                                                 </div>
-                                            );
-                                        })()}
+                                        )}
 
                                         {/* Middle Row: Product Name + SKU on Left, "In Cart" Badge on Right */}
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', minHeight: '40px' }}>
@@ -5545,39 +5852,27 @@ const BusinessPOS = () => {
                                                             </span>
                                                         )}
                                                     </div>
-                                                    {(() => {
-                                                        const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
-                                                        let attrs = [];
-                                                        if (Array.isArray(rawAttrs)) attrs = rawAttrs;
-                                                        else if (typeof rawAttrs === 'string' && rawAttrs.trim()) {
-                                                            try {
-                                                                const parsed = JSON.parse(rawAttrs);
-                                                                if (Array.isArray(parsed)) attrs = parsed;
-                                                            } catch { /* ignore */ }
-                                                        }
-                                                        if (attrs.length === 0) return null;
-                                                        return (
-                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '4px' }}>
-                                                                {attrs.slice(0, 4).map((attr, idx) => (
-                                                                    <span
-                                                                        key={idx}
-                                                                        style={{
-                                                                            fontSize: '0.62rem',
-                                                                            fontWeight: '750',
-                                                                            background: '#EEF2FF',
-                                                                            color: '#4338CA',
-                                                                            border: '1px solid #C7D2FE',
-                                                                            padding: '1px 5px',
-                                                                            borderRadius: '4px',
-                                                                            whiteSpace: 'nowrap'
-                                                                        }}
-                                                                    >
-                                                                        {attr.key}: {attr.value}
-                                                                    </span>
-                                                                ))}
-                                                            </div>
-                                                        );
-                                                    })()}
+                                                    {prodAttrs.length > 0 && (
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '4px' }}>
+                                                            {prodAttrs.slice(0, 4).map((attr, idx) => (
+                                                                <span
+                                                                    key={idx}
+                                                                    style={{
+                                                                        fontSize: '0.62rem',
+                                                                        fontWeight: '750',
+                                                                        background: '#EEF2FF',
+                                                                        color: '#4338CA',
+                                                                        border: '1px solid #C7D2FE',
+                                                                        padding: '1px 5px',
+                                                                        borderRadius: '4px',
+                                                                        whiteSpace: 'nowrap'
+                                                                    }}
+                                                                >
+                                                                    {attr.key}: {attr.value}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 {cartQty > 0 && (
                                                     <span
@@ -10062,6 +10357,69 @@ const BusinessPOS = () => {
                                     })}
                                 </div>
                             )}
+                        </div>
+
+                        {/* Grid / List View Switcher */}
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                background: '#F1F5F9',
+                                border: '1.5px solid #CBD5E1',
+                                borderRadius: '10px',
+                                padding: '2px',
+                                height: '40px',
+                                boxSizing: 'border-box',
+                                gap: '2px',
+                                flexShrink: 0
+                            }}
+                            role="group"
+                            aria-label="Product catalog view mode"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleChangeProductViewMode('grid')}
+                                title="Grid View"
+                                aria-pressed={productViewMode === 'grid'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: productViewMode === 'grid' ? '#FFFFFF' : 'transparent',
+                                    color: productViewMode === 'grid' ? '#047857' : '#64748B',
+                                    boxShadow: productViewMode === 'grid' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                            >
+                                <LayoutGrid size={16} strokeWidth={2.2} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleChangeProductViewMode('list')}
+                                title="List View"
+                                aria-pressed={productViewMode === 'list'}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: productViewMode === 'list' ? '#FFFFFF' : 'transparent',
+                                    color: productViewMode === 'list' ? '#047857' : '#64748B',
+                                    boxShadow: productViewMode === 'list' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.15s ease'
+                                }}
+                            >
+                                <List size={16} strokeWidth={2.2} />
+                            </button>
                         </div>
                     </div>
                 </div>
