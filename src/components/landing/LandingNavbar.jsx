@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Menu, X, ArrowRight, Sparkles } from 'lucide-react';
-import logoPng from '../../assets/cliks.png';
+import logoPng from '../../assets/cliks6.png';
 import { PRODUCTS_10 } from './landingData';
 
 const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
@@ -47,15 +47,16 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                     onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                     className="flex items-center gap-2.5 shrink-0 text-left group"
                 >
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center p-1.5 group-hover:scale-105 transition-transform">
+                    {/* <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center p-1.5 group-hover:scale-105 transition-transform">
                         <img src={logoPng} alt="CLIKS Business Logo" className="w-full h-full object-contain" />
-                    </div>
+                    </div> */}
+                    <img src={logoPng} alt="CLIKS Business Logo" className="object-contain w-12 h-12" />
                     <div className="leading-tight">
                         <span className="block text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
                             CLIKS <span className="text-emerald-700">Business</span>
                         </span>
-                        <span className="hidden sm:flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700/80">
-                            <Sparkles size={10} /> 10-in-1 Business OS
+                        <span className="hidden sm:flex items-center gap-1 text-[10px] font-bold capitalize tracking-wider text-emerald-700/80">
+                            <Sparkles size={10} /> one stop financial solution
                         </span>
                     </div>
                 </button>

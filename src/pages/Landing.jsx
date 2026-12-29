@@ -187,7 +187,7 @@ const Landing = () => {
 
     return (
         <div
-            className="min-h-screen bg-white text-slate-900 overflow-x-hidden relative"
+            className="min-h-screen bg-white text-slate-900 overflow-x-clip relative"
             style={{ fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif" }}
         >
             {/* Top Scroll Progress Bar */}
