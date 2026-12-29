@@ -27,7 +27,7 @@ import CsvBulkImportModal from '../common/CsvBulkImportModal';
 const formatInr = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 
 const PRODUCT_EXPORT_COLUMNS = [
-    'id', 'user_id', 'name', 'display_name', 'short_name', 'sku', 'category', 'brand', 'product_type',
+    'id', 'name', 'display_name', 'short_name', 'sku', 'category', 'brand', 'product_type',
     'unit', 'primary_unit', 'secondary_unit', 'conversion_rate', 'status', 'stock_status',
     'quantity', 'low_stock_threshold', 'min_stock', 'reorder_level', 'damaged_stock', 'expired_stock',
     'purchase_price', 'selling_price', 'wholesale_price', 'dealer_price', 'mrp',
@@ -35,7 +35,7 @@ const PRODUCT_EXPORT_COLUMNS = [
     'tax_percentage', 'gst_percentage', 'tax_type', 'hsn_code', 'warehouse_id', 'warehouse',
     'rack_number', 'rack_location', 'shelf_number', 'bin_number', 'zone',
     'has_warranty', 'warranty_period', 'is_perishable', 'item_role', 'group_id', 'subgroup_id',
-    'is_group_product', 'is_weighted', 'raw_materials', 'image_url', 'created_at', 'updated_at'
+    'is_group_product', 'is_weighted', 'raw_materials', 'attributes', 'image_url', 'created_at', 'updated_at'
 ];
 
 const PRODUCT_SYSTEM_FIELDS = [
@@ -89,11 +89,13 @@ const PRODUCT_SYSTEM_FIELDS = [
     { key: 'is_group_product', label: 'Is Group Product', type: 'number', synonyms: ['is_group_product', 'is group product'] },
     { key: 'is_weighted', label: 'Is Weighted', type: 'number', synonyms: ['is_weighted', 'is weighted'] },
     { key: 'raw_materials', label: 'Raw Materials (JSON)', synonyms: ['raw_materials', 'raw materials'] },
+    { key: 'attributes', label: 'Attributes / Variants (JSON)', synonyms: ['attributes', 'variants', 'properties', 'product attributes'] },
+    { key: 'size', label: 'Size', synonyms: ['size', 'product size', 'variant size'] },
     { key: 'image_url', label: 'Image URL', synonyms: ['image_url', 'image url'] }
 ];
 
 const CUSTOMER_EXPORT_COLUMNS = [
-    'id', 'user_id', 'customer_code', 'name', 'email', 'phone', 'phone_number', 'alternate_phone',
+    'id', 'customer_code', 'name', 'email', 'phone', 'phone_number', 'alternate_phone',
     'company', 'business_name', 'contact_person', 'website', 'customer_type', 'gstin', 'tax_type',
     'pan', 'pan_number', 'place_of_supply', 'address', 'billing_address', 'shipping_address',
     'city', 'state', 'pincode', 'country', 'opening_balance', 'outstanding_balance', 'current_balance',
@@ -143,7 +145,7 @@ const CUSTOMER_SYSTEM_FIELDS = [
 ];
 
 const SUPPLIER_EXPORT_COLUMNS = [
-    'id', 'user_id', 'supplier_code', 'name', 'email', 'phone', 'alternate_phone',
+    'id', 'supplier_code', 'name', 'email', 'phone', 'alternate_phone',
     'company', 'contact_person', 'website', 'supplier_type', 'gstin', 'pan_number',
     'tax_type', 'place_of_supply', 'address', 'billing_address', 'shipping_address',
     'city', 'state', 'pincode', 'country', 'opening_balance', 'outstanding_balance',
@@ -187,7 +189,7 @@ const SUPPLIER_SYSTEM_FIELDS = [
 ];
 
 const PURCHASE_EXPORT_COLUMNS = [
-    'id', 'user_id', 'purchase_number', 'purchase_type', 'purchase_date', 'due_date', 'doc_type',
+    'id', 'purchase_number', 'purchase_type', 'purchase_date', 'due_date', 'doc_type',
     'status', 'supplier_name', 'supplier_gstin', 'billing_address', 'contact_number', 'warehouse_id',
     'purchase_by', 'payment_status', 'payment_mode', 'bank_account_id', 'paid_amount', 'advance_amount',
     'shipping_charge', 'round_off', 'place_of_supply', 'return_reason', 'subtotal', 'total_discount',
@@ -234,7 +236,7 @@ const PURCHASE_SYSTEM_FIELDS = [
 ];
 
 const SALES_EXPORT_COLUMNS = [
-    'id', 'user_id', 'invoice_number', 'client_name', 'client_email', 'amount', 'status',
+    'id', 'invoice_number', 'client_name', 'client_email', 'amount', 'status',
     'due_date', 'items', 'client_gstin', 'billing_address', 'shipping_address',
     'tax_amount', 'total_amount', 'paid_amount', 'due_amount', 'bank_account_id',
     'discount_amount', 'round_off', 'payment_mode', 'invoice_type', 'tax_type',
@@ -297,7 +299,7 @@ const SALES_SYSTEM_FIELDS = [
 ];
 
 const STAFF_EXPORT_COLUMNS = [
-    'id', 'user_id', 'employee_code', 'name', 'role', 'department', 'designation',
+    'id', 'employee_code', 'name', 'role', 'department', 'designation',
     'email', 'phone', 'salary', 'salary_type', 'status', 'hire_date', 'shift',
     'emergency_contact', 'bank_details', 'address', 'city', 'state', 'pincode',
     'pan_number', 'pf_number', 'esi_number', 'salary_structure', 'roles', 'permissions',

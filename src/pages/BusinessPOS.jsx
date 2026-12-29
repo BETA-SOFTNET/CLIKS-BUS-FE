@@ -6652,7 +6652,10 @@ const BusinessPOS = () => {
                                     const catItem = inventory.find(p => p.id === item.id || (p.sku && item.sku && p.sku === item.sku));
                                     const itemTaxRate = parseFloat(item.tax_rate !== undefined && item.tax_rate !== null && !isNaN(parseFloat(item.tax_rate)) ? item.tax_rate : (catItem?.tax_percentage || 0)) || 0;
                                     const discountedItemTotal = (item.total || 0) * (1 - discountPercent);
-                                    const itemGstAmt = discountedItemTotal * (itemTaxRate / 100);
+                                    const isInclusive = isItemTaxInclusive(item, catItem);
+                                    const itemGstAmt = isInclusive
+                                        ? (discountedItemTotal - (discountedItemTotal / (1 + itemTaxRate / 100)))
+                                        : (discountedItemTotal * (itemTaxRate / 100));
                                     const totalStr = formatCurrency(item.total);
 
                                     return (
@@ -6823,7 +6826,7 @@ const BusinessPOS = () => {
                                                             </span>
                                                             {itemTaxRate > 0 && itemGstAmt > 0 && (
                                                                 <span style={{ fontSize: '0.62rem', fontWeight: '700', color: '#0D9488', display: 'block' }}>
-                                                                    +{formatCurrency(itemGstAmt)} GST
+                                                                    {isInclusive ? `Incl. ${formatCurrency(itemGstAmt)} GST` : `+${formatCurrency(itemGstAmt)} GST`}
                                                                 </span>
                                                             )}
                                                         </div>
@@ -6897,10 +6900,10 @@ const BusinessPOS = () => {
                                                         <span style={{ fontSize: '0.85rem', fontWeight: '800', color: '#0F172A', whiteSpace: 'nowrap', display: 'block' }}>{totalStr}</span>
                                                         {itemTaxRate > 0 && itemGstAmt > 0 && (
                                                             <span
-                                                                title={`${itemTaxRate}% GST`}
+                                                                title={`${itemTaxRate}% GST${isInclusive ? ' (Incl.)' : ''}`}
                                                                 style={{ fontSize: '0.68rem', fontWeight: '700', color: '#0D9488', whiteSpace: 'nowrap', display: 'block', marginTop: '1px' }}
                                                             >
-                                                                +{formatCurrency(itemGstAmt)} GST
+                                                                {isInclusive ? `Incl. ${formatCurrency(itemGstAmt)} GST` : `+${formatCurrency(itemGstAmt)} GST`}
                                                             </span>
                                                         )}
                                                     </div>
@@ -8170,7 +8173,11 @@ const BusinessPOS = () => {
                                             const itemQty = parseFloat(item?.quantity) || 0;
                                             const itemPrice = parseFloat(item?.price || item?.unit_price || 0);
                                             const itemTotal = parseFloat(item?.total || item?.amount || (itemQty * itemPrice)) || 0;
-                                            const itemTaxAmount = parseFloat(item?.tax_amount ?? item?.gst_amount ?? (itemTotal * (itemTaxRate / 100))) || 0;
+                                            const isItemInclusive = isItemTaxInclusive(item);
+                                            const fallbackTaxAmt = isItemInclusive
+                                                ? (itemTotal - (itemTotal / (1 + itemTaxRate / 100)))
+                                                : (itemTotal * (itemTaxRate / 100));
+                                            const itemTaxAmount = parseFloat(item?.tax_amount ?? item?.gst_amount ?? fallbackTaxAmt) || 0;
                                             const itemHsn = item?.hsn || item?.hsn_code || '';
 
                                             return (

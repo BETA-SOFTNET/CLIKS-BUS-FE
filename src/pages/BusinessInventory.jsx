@@ -906,7 +906,7 @@ const BusinessInventory = () => {
             bin_number: item.bin_number || '',
             has_warranty: item.has_warranty || 'No',
             warranty_period: item.warranty_period || '',
-            isUnlimited: Boolean(item.isUnlimited === true || item.is_unlimited === true || (parseFloat(item.quantity) >= 999999) || (parseFloat(item.opening_stock) >= 999999)),
+            isUnlimited: Boolean(item.isUnlimited === true || item.is_unlimited === true || (parseFloat(item.quantity) >= 999000) || (parseFloat(item.opening_stock) >= 999000)),
             is_group_product: Boolean(item.is_group_product === 1 || item.is_group_product === true || String(item.is_group_product) === '1' || String(item.is_group_product) === 'true'),
             raw_materials: (() => {
                 if (!item.raw_materials) return [];
@@ -998,7 +998,7 @@ const BusinessInventory = () => {
 
         const isService = formData.product_type === 'service';
         const isUnlimited = Boolean(formData.isUnlimited) || isService;
-        const openingStockVal = isService ? 0 : (isUnlimited ? 999999 : (parseFloat(formData.opening_stock) || 0));
+        const openingStockVal = isService ? 0 : (isUnlimited ? 9999999 : (parseFloat(formData.opening_stock) || 0));
 
         const payload = {
             name: formData.name,
@@ -1078,7 +1078,7 @@ const BusinessInventory = () => {
                         : null;
                     const variantQty = isService
                         ? 0
-                        : (isUnlimited ? 999999 : (vr.opening_stock !== '' && vr.opening_stock !== undefined ? (parseFloat(vr.opening_stock) || 0) : openingStockVal));
+                        : (isUnlimited ? 9999999 : (vr.opening_stock !== '' && vr.opening_stock !== undefined ? (parseFloat(vr.opening_stock) || 0) : openingStockVal));
                     const variantPrice = vr.selling_price !== '' && vr.selling_price !== undefined
                         ? (parseFloat(vr.selling_price) || 0)
                         : payload.selling_price;
@@ -1294,7 +1294,7 @@ const BusinessInventory = () => {
 
     // Dynamic Report Computations (Excluding Damaged Godowns & parsing valid stock metrics)
     const totalInventoryValue = items.reduce((acc, i) => {
-        const isUnlimited = Boolean(i.isUnlimited === true || i.is_unlimited === true || (parseFloat(i.quantity) >= 999999) || (parseFloat(i.opening_stock) >= 999999));
+        const isUnlimited = Boolean(i.isUnlimited === true || i.is_unlimited === true || (parseFloat(i.quantity) >= 999000) || (parseFloat(i.opening_stock) >= 999000));
         if (isUnlimited || i.product_type === 'service') return acc;
         const qty = parseFloat(i.quantity ?? i.current_stock ?? i.stock ?? i.opening_stock ?? 0) || 0;
         const price = parseFloat(i.purchase_price ?? i.unit_price ?? i.cost_price ?? 0) || 0;
@@ -1303,7 +1303,7 @@ const BusinessInventory = () => {
     }, 0);
 
     const potentialRevenue = items.reduce((acc, i) => {
-        const isUnlimited = Boolean(i.isUnlimited === true || i.is_unlimited === true || (parseFloat(i.quantity) >= 999999) || (parseFloat(i.opening_stock) >= 999999));
+        const isUnlimited = Boolean(i.isUnlimited === true || i.is_unlimited === true || (parseFloat(i.quantity) >= 999000) || (parseFloat(i.opening_stock) >= 999000));
         if (isUnlimited || i.product_type === 'service') return acc;
         const qty = parseFloat(i.quantity ?? i.current_stock ?? i.stock ?? i.opening_stock ?? 0) || 0;
         const price = parseFloat(i.selling_price ?? i.price ?? (i.purchase_price * 1.2) ?? 0) || 0;
@@ -1319,7 +1319,7 @@ const BusinessInventory = () => {
 
     // Total Physical Units computed accurately across all inventory items
     const totalPhysicalUnits = items.reduce((acc, i) => {
-        const isUnlimited = Boolean(i.isUnlimited === true || i.is_unlimited === true || (parseFloat(i.quantity) >= 999999) || (parseFloat(i.opening_stock) >= 999999));
+        const isUnlimited = Boolean(i.isUnlimited === true || i.is_unlimited === true || (parseFloat(i.quantity) >= 999000) || (parseFloat(i.opening_stock) >= 999000));
         if (isUnlimited || i.product_type === 'service') return acc;
         const qty = parseFloat(i.quantity ?? i.current_stock ?? i.stock ?? i.opening_stock ?? 0) || 0;
         if (qty > 10000000) return acc;
@@ -1717,7 +1717,7 @@ const BusinessInventory = () => {
                                                     </span>
                                                 </div>
                                             ) : (() => {
-                                                const isUnlimited = Boolean(row.isUnlimited === true || row.is_unlimited === true || (parseFloat(row.quantity) >= 999999) || (parseFloat(row.opening_stock) >= 999999));
+                                                const isUnlimited = Boolean(row.isUnlimited === true || row.is_unlimited === true || (parseFloat(row.quantity) >= 999000) || (parseFloat(row.opening_stock) >= 999000));
                                                 if (isUnlimited) {
                                                     return (
                                                         <div>
@@ -1799,7 +1799,7 @@ const BusinessInventory = () => {
                                         </td>
                                         <td style={{ width: '15%', padding: '0.85rem 0.9rem', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                                             {(() => {
-                                                const isUnlimited = Boolean(row.isUnlimited === true || row.is_unlimited === true || (parseFloat(row.quantity) >= 999999) || (parseFloat(row.opening_stock) >= 999999));
+                                                const isUnlimited = Boolean(row.isUnlimited === true || row.is_unlimited === true || (parseFloat(row.quantity) >= 999000) || (parseFloat(row.opening_stock) >= 999000));
                                                 if (isUnlimited) {
                                                     return (
                                                         <div style={{
