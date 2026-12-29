@@ -83,6 +83,7 @@ const BusinessInventory = () => {
     const [adjustAmount, setAdjustAmount] = useState(1);
     const [selectedItem, setSelectedItem] = useState(null);
     const [selectedProductIds, setSelectedProductIds] = useState([]);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const [activeTab, setActiveTab] = useState('list'); // 'list', 'movement', 'reports'
     const [filterCategory, setFilterCategory] = useState('All');
@@ -1326,6 +1327,43 @@ const BusinessInventory = () => {
         return acc + qty;
     }, 0);
 
+    const visibleTableRows = filteredItems
+        .map(row => ({
+            ...row,
+            product_name: `${row.name || row.product_name || ''} ${row.sku || ''} ${row.barcode || ''}`,
+            stock: row.stock_quantity ?? row.quantity ?? 0,
+            price: row.selling_price ?? row.price ?? 0,
+            hsn: `${row.gst_rate ?? 0}% ${row.hsn_code || ''}`
+        }))
+        .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}));
+
+    const visibleProductIds = visibleTableRows.map(r => r.id);
+    const isAllVisibleSelected = visibleProductIds.length > 0 && visibleProductIds.every(id => selectedProductIds.includes(id));
+
+    const handleToggleSelectAll = () => {
+        if (isAllVisibleSelected) {
+            setSelectedProductIds(prev => prev.filter(id => !visibleProductIds.includes(id)));
+        } else {
+            setSelectedProductIds(prev => Array.from(new Set([...prev, ...visibleProductIds])));
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedProductIds.length === 0 || isBulkDeleting) return;
+        const confirmed = await customConfirm(`Are you sure you want to delete ${selectedProductIds.length} selected product(s)? All historical logs and stock information will be removed.`);
+        if (!confirmed) return;
+        setIsBulkDeleting(true);
+        try {
+            await productsService.bulkDeleteProducts(selectedProductIds);
+            setSelectedProductIds([]);
+            queryClient.invalidateQueries({ queryKey: ['products'] });
+            queryClient.invalidateQueries({ queryKey: ['stocks'] });
+            queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
+        } finally {
+            setIsBulkDeleting(false);
+        }
+    };
+
     return (
         <div style={{ padding: '1.25rem 2rem', background: '#F8FAFC', height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', fontFamily: "'Inter', sans-serif" }}>
             {/* Header */}
@@ -1485,36 +1523,68 @@ const BusinessInventory = () => {
                                     ))}
                                 </select>
                             )}
+                            {visibleProductIds.length > 0 && (
+                                <label
+                                    style={{
+                                        height: '38px',
+                                        padding: '0 0.85rem',
+                                        borderRadius: '10px',
+                                        border: isAllVisibleSelected ? '1px solid #1B6B3A' : '1px solid #E2E8F0',
+                                        background: isAllVisibleSelected ? '#F0FDF4' : 'white',
+                                        color: isAllVisibleSelected ? '#166534' : '#475569',
+                                        fontWeight: '700',
+                                        fontSize: '0.82rem',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.45rem',
+                                        cursor: 'pointer',
+                                        userSelect: 'none',
+                                        boxSizing: 'border-box'
+                                    }}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={isAllVisibleSelected}
+                                        onChange={handleToggleSelectAll}
+                                        style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: '#1B6B3A', margin: 0 }}
+                                    />
+                                    Select All ({visibleProductIds.length})
+                                </label>
+                            )}
                         </div>
                     </div>
 
                     <div style={{ overflowX: 'auto' }}>
                         {selectedProductIds.length > 0 && (
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 1rem', background: '#FEF2F2', borderBottom: '1px solid #FECACA' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.65rem 1rem', background: '#FEF2F2', borderBottom: '1px solid #FECACA', flexWrap: 'wrap', gap: '8px' }}>
                                 <span style={{ fontSize: '0.82rem', fontWeight: '800', color: '#991B1B' }}>
                                     {selectedProductIds.length} product(s) selected
                                 </span>
-                                <div style={{ display: 'flex', gap: '8px' }}>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                    {!isAllVisibleSelected && visibleProductIds.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={handleToggleSelectAll}
+                                            style={{ padding: '0.35rem 0.75rem', borderRadius: '8px', border: '1px solid #1B6B3A', background: '#F0FDF4', color: '#166534', fontSize: '0.78rem', fontWeight: '700', cursor: 'pointer' }}
+                                        >
+                                            Select All ({visibleProductIds.length})
+                                        </button>
+                                    )}
                                     <button
                                         type="button"
                                         onClick={() => setSelectedProductIds([])}
+                                        disabled={isBulkDeleting}
                                         style={{ padding: '0.35rem 0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', background: 'white', color: '#475569', fontSize: '0.78rem', fontWeight: '700', cursor: 'pointer' }}
                                     >
                                         Clear
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={async () => {
-                                            if (!(await window.confirm(`Delete ${selectedProductIds.length} selected product(s)?`))) return;
-                                            await Promise.allSettled(selectedProductIds.map(id => productsService.deleteProduct(id)));
-                                            setSelectedProductIds([]);
-                                            queryClient.invalidateQueries({ queryKey: ['products'] });
-                                            queryClient.invalidateQueries({ queryKey: ['stocks'] });
-                                            queryClient.invalidateQueries({ queryKey: ['pos-catalog'] });
-                                        }}
-                                        style={{ padding: '0.35rem 0.85rem', borderRadius: '8px', border: 'none', background: '#DC2626', color: 'white', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer' }}
+                                        onClick={handleBulkDelete}
+                                        disabled={isBulkDeleting}
+                                        style={{ padding: '0.35rem 0.85rem', borderRadius: '8px', border: 'none', background: isBulkDeleting ? '#F87171' : '#DC2626', color: 'white', fontSize: '0.78rem', fontWeight: '800', cursor: isBulkDeleting ? 'not-allowed' : 'pointer' }}
                                     >
-                                        Delete Selected ({selectedProductIds.length})
+                                        {isBulkDeleting ? 'Deleting...' : `Delete Selected (${selectedProductIds.length})`}
                                     </button>
                                 </div>
                             </div>
@@ -1530,16 +1600,7 @@ const BusinessInventory = () => {
                                 { key: '_actions', label: 'Stock Actions', noFilter: true, align: 'right', style: { width: '11%', minWidth: '100px' } }
                             ]} onFilterChange={setColFilters} />
                             <tbody>
-                                {filteredItems
-                                    .map(row => ({
-                                        ...row,
-                                        product_name: `${row.name || row.product_name || ''} ${row.sku || ''} ${row.barcode || ''}`,
-                                        stock: row.stock_quantity ?? row.quantity ?? 0,
-                                        price: row.selling_price ?? row.price ?? 0,
-                                        hsn: `${row.gst_rate ?? 0}% ${row.hsn_code || ''}`
-                                    }))
-                                    .filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}))
-                                    .map((row) => (
+                                {visibleTableRows.map((row) => (
                                     <tr key={row.id} style={{ borderBottom: '1px solid #F8FAFC', transition: 'background-color 0.15s' }}>
                                         <td style={{ width: '23%', padding: '0.85rem 0.9rem', verticalAlign: 'middle', overflow: 'hidden' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
