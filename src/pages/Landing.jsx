@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { motion, useScroll, useSpring } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import logoPng from '../assets/cliks.png';
 import { useAuth } from '../context';
@@ -15,13 +15,6 @@ const Landing = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const [scrolled, setScrolled] = useState(false);
-
-    const { scrollYProgress } = useScroll();
-    const scaleX = useSpring(scrollYProgress, {
-        stiffness: 100,
-        damping: 30,
-        restDelta: 0.001
-    });
 
     const { isAuthenticated, ssoLogin } = useAuth();
     const [isProcessingAuth, setIsProcessingAuth] = useState(false);
@@ -190,12 +183,6 @@ const Landing = () => {
             className="min-h-screen bg-white text-slate-900 overflow-x-clip relative"
             style={{ fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif" }}
         >
-            {/* Top Scroll Progress Bar */}
-            <motion.div
-                style={{ scaleX }}
-                className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-900 via-emerald-500 to-amber-400 origin-left z-[60]"
-            />
-
             {/* Section 1: Sticky Navigation + 10-Product Mega Menu */}
             <LandingNavbar
                 scrolled={scrolled}
