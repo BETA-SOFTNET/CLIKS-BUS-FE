@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useRef } from 'react';
+import { motion, AnimatePresence, useScroll, useSpring, useMotionValueEvent } from 'framer-motion';
 import {
     CheckCircle2,
     LayoutDashboard,
@@ -186,6 +186,649 @@ const BOOKS_DEAL_CARDS = BOOKS_SUITE_CARDS.map((card) => {
     };
 });
 
+const ScrollVisualCard = ({ children }) => (
+    <motion.div
+        initial={{ opacity: 0, y: 28, scale: 0.98 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full"
+    >
+        {children}
+    </motion.div>
+);
+
+const StickyShowcase = ({
+    id,
+    bg = 'bg-white',
+    reverse = false,
+    badge,
+    title,
+    subtitle,
+    textColSpan = 'lg:col-span-5',
+    visualColSpan = 'lg:col-span-7',
+    textContent,
+    visualContent
+}) => (
+    <section id={id} className={`py-20 lg:py-28 ${bg} border-t border-slate-100`}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+                <div
+                    className={`${textColSpan} lg:sticky lg:top-24 ${
+                        reverse ? 'order-1 lg:order-2' : ''
+                    }`}
+                >
+                    <SectionHeader align="left" badge={badge} title={title} subtitle={subtitle} />
+                    {textContent}
+                </div>
+                <div
+                    className={`${visualColSpan} space-y-8 ${
+                        reverse ? 'order-2 lg:order-1' : ''
+                    }`}
+                >
+                    {visualContent}
+                </div>
+            </div>
+        </div>
+    </section>
+);
+
+const PEOPLE_PAYROLL_TABS = [
+    {
+        id: 'people',
+        label: 'People / Staff Management',
+        badge: 'HR & Sub-IDs',
+        title: 'Employee Directory, Attendance & Role Access',
+        description: 'Organize staff profiles, track daily attendance, and assign module-level permissions with owner-controlled Sub-IDs.',
+        items: [
+            'Employee directory',
+            'Staff management',
+            'Attendance tracking',
+            'Employee roles & role-based access',
+            'Staff Sub-ID management'
+        ],
+        previewTitle: 'Active Staff & Sub-IDs',
+        previewRows: [
+            { name: 'Arun K. • Store Cashier', meta: 'POS + Billing Access', status: 'Present' },
+            { name: 'Priya S. • Inventory Lead', meta: 'Warehouse + Stock Access', status: 'Present' },
+            { name: 'Karthik M. • Accounts', meta: 'Books + GST Read-Only', status: 'Sub-ID Active' }
+        ]
+    },
+    {
+        id: 'payroll',
+        label: 'Payroll Management',
+        badge: 'Salary & Payslips',
+        title: 'Automated Salary Structures, Deductions & Payslips',
+        description: 'Configure salary components, apply deductions cleanly, run monthly payroll batches, and generate employee payslips.',
+        items: [
+            'Salary structures',
+            'Salary deductions',
+            'Payroll processing & payroll runs',
+            'Payslip generation'
+        ],
+        previewTitle: 'Monthly Payroll Run',
+        previewRows: [
+            { name: 'Basic + HRA + Allowances', meta: 'Structured Earnings', status: '₹1,84,000' },
+            { name: 'Statutory & Custom Deductions', meta: 'Auto Calculated', status: '-₹12,400' },
+            { name: 'Net Disbursal & Payslips', meta: 'Ready to Download', status: '₹1,71,600' }
+        ]
+    }
+];
+
+function PeoplePayrollInteractive() {
+    const [activeTab, setActiveTab] = useState('people');
+    const current = PEOPLE_PAYROLL_TABS.find((t) => t.id === activeTab) || PEOPLE_PAYROLL_TABS[0];
+
+    return (
+        <div className="bg-white rounded-3xl border border-emerald-100/90 shadow-lg shadow-emerald-950/5 p-5 sm:p-7">
+            {/* Animated Pill Tab Switcher */}
+            <div className="inline-flex p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80 mb-6 flex-wrap gap-1">
+                {PEOPLE_PAYROLL_TABS.map((tab) => {
+                    const isActive = tab.id === activeTab;
+                    return (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`relative px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${
+                                isActive ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            {isActive && (
+                                <motion.span
+                                    layoutId="people-payroll-pill"
+                                    transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 shadow-md"
+                                />
+                            )}
+                            <span className="relative z-10">{tab.label}</span>
+                        </button>
+                    );
+                })}
+            </div>
+
+            <AnimatePresence mode="wait">
+                <motion.div
+                    key={current.id}
+                    initial={{ opacity: 0, y: 14, filter: 'blur(4px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+                >
+                    <div className="lg:col-span-6 space-y-4">
+                        <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wider">
+                            {current.badge}
+                        </span>
+                        <h3 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+                            {current.title}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            {current.description}
+                        </p>
+                        <FeatureList items={current.items} />
+                    </div>
+                    <div className="lg:col-span-6">
+                        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 sm:p-5 space-y-3">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                                    {current.previewTitle}
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-[10px] font-bold text-emerald-700">
+                                    Live Preview
+                                </span>
+                            </div>
+                            <div className="space-y-2.5">
+                                {current.previewRows.map((row, idx) => (
+                                    <motion.div
+                                        key={row.name}
+                                        initial={{ opacity: 0, x: 12 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ delay: idx * 0.07, duration: 0.25 }}
+                                        className="flex items-center justify-between gap-3 bg-white rounded-xl border border-slate-200/80 p-3 shadow-sm"
+                                    >
+                                        <div>
+                                            <div className="text-xs sm:text-sm font-bold text-slate-900">{row.name}</div>
+                                            <div className="text-[11px] text-slate-500">{row.meta}</div>
+                                        </div>
+                                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-extrabold shrink-0">
+                                            {row.status}
+                                        </span>
+                                    </motion.div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </motion.div>
+            </AnimatePresence>
+        </div>
+    );
+}
+
+function SpotlightBentoCard({ id, badge, badgeCls, glowColor, title, description, items, delay = 0 }) {
+    const [mouse, setMouse] = useState({ x: 0, y: 0 });
+    const [hovered, setHovered] = useState(false);
+
+    const handleMove = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setMouse({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+    };
+
+    return (
+        <motion.div
+            id={id}
+            onMouseMove={handleMove}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            initial={{ opacity: 0, y: 28, rotateX: 8, scale: 0.96 }}
+            whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.18 }}
+            transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+            whileHover={{ y: -6, transition: { type: 'spring', stiffness: 320, damping: 22 } }}
+            className="relative overflow-hidden bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm hover:shadow-xl hover:shadow-emerald-950/10 transition-shadow duration-300"
+            style={{ transformPerspective: 900 }}
+        >
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                style={{
+                    opacity: hovered ? 1 : 0,
+                    background: `radial-gradient(260px circle at ${mouse.x}px ${mouse.y}px, ${glowColor}, transparent 75%)`
+                }}
+            />
+            <div className="relative z-10">
+                <span className={`inline-block px-2.5 py-1 rounded-md text-[11px] font-bold uppercase mb-3 ${badgeCls}`}>
+                    {badge}
+                </span>
+                <h3 className="text-xl font-extrabold text-slate-900 mb-2">{title}</h3>
+                <p className="text-xs text-slate-600 mb-4 leading-relaxed">{description}</p>
+                <FeatureList columns={1} items={items} />
+            </div>
+        </motion.div>
+    );
+}
+
+const CONNECTED_TOOL_PREVIEWS = {
+    'pay-people': {
+        tag: 'Peer & Contact Settlements',
+        metricLabel: 'Active Contacts',
+        metricValue: '24 Settled',
+        rows: [
+            { title: 'Ramesh Traders', sub: 'Peer transfer • Verified', val: '+₹4,200', badge: 'Settled' },
+            { title: 'Ananya S.', sub: 'Shared store supply', val: '₹1,150', badge: 'Pending' }
+        ]
+    },
+    'pay-transaction': {
+        tag: 'Categorized Cashflow Log',
+        metricLabel: 'Monthly Entries',
+        metricValue: '148 Logged',
+        rows: [
+            { title: 'Store Counter Inflow', sub: 'Income • Retail Sales', val: '+₹18,900', badge: 'Cleared' },
+            { title: 'Courier & Packaging', sub: 'Expense • Logistics', val: '-₹1,450', badge: 'Tagged' }
+        ]
+    },
+    'pay-segregation': {
+        tag: 'Automated Fund Buckets',
+        metricLabel: 'Allocated Reserves',
+        metricValue: '3 Buckets',
+        bars: [
+            { label: 'GST & Tax Reserve', pct: 35, amt: '₹1,05,000' },
+            { label: 'Inventory Restock', pct: 45, amt: '₹1,35,000' },
+            { label: 'Operating Buffer', pct: 20, amt: '₹60,000' }
+        ]
+    },
+    'pay-split': {
+        tag: 'Group Bill Splitting',
+        metricLabel: 'Group Expense',
+        metricValue: '₹3,600 ÷ 3',
+        rows: [
+            { title: 'Team Travel & Stay', sub: '3 Members • ₹1,200 each', val: '2 Paid', badge: 'Active' },
+            { title: 'Office Utility Split', sub: 'Equal share • Auto-tracked', val: '₹1,200', badge: 'Settled' }
+        ]
+    },
+    'pay-planner': {
+        tag: 'Scheduled Payments & Goals',
+        metricLabel: 'Upcoming Goals',
+        metricValue: 'On Track',
+        rows: [
+            { title: 'Quarterly GST Reserve', sub: 'Target Date: 20th', val: '82% Funded', badge: 'Goal' },
+            { title: 'Vendor Invoice Payout', sub: 'Scheduled Auto-Reminder', val: '₹24,500', badge: 'Planned' }
+        ]
+    },
+    'pay-falc': {
+        tag: 'Built-In Financial Calculators',
+        metricLabel: '5 Calculators',
+        metricValue: 'EMI • GST • SIP',
+        chips: ['EMI Calculator', 'GST Calculator', 'SIP Calculator', 'Profit Margin Calculator', 'Discount & Markup'],
+        rows: [
+            { title: 'Sample GST Calculation', sub: 'Base ₹10,000 + 18% GST', val: '₹11,800', badge: 'Instant' }
+        ]
+    }
+};
+
+const CONSTELLATION_POSITIONS = [
+    { top: '6%', left: '6%' },                     // 0: Top-Left (People)
+    { top: '2%', left: '50%', centerX: true },      // 1: Top-Center (Transaction)
+    { top: '6%', right: '6%' },                    // 2: Top-Right (Segregation)
+    { bottom: '6%', right: '6%' },                 // 3: Bottom-Right (Falc)
+    { bottom: '2%', left: '50%', centerX: true },   // 4: Bottom-Center (Planner)
+    { bottom: '6%', left: '6%' }                   // 5: Bottom-Left (Split & Collect)
+];
+
+const SPOKE_LINES = [
+    { x1: '50%', y1: '50%', x2: '18%', y2: '18%' }, // 0: Top-Left
+    { x1: '50%', y1: '50%', x2: '50%', y2: '14%' }, // 1: Top-Center
+    { x1: '50%', y1: '50%', x2: '82%', y2: '18%' }, // 2: Top-Right
+    { x1: '50%', y1: '50%', x2: '82%', y2: '82%' }, // 3: Bottom-Right
+    { x1: '50%', y1: '50%', x2: '50%', y2: '86%' }, // 4: Bottom-Center
+    { x1: '50%', y1: '50%', x2: '18%', y2: '82%' }  // 5: Bottom-Left
+];
+
+function ConnectedFinanceShowcase() {
+    const sectionRef = useRef(null);
+    const [activeId, setActiveId] = useState(PAYMENTS_TOOLS[0].id);
+    const activeIndex = Math.max(0, PAYMENTS_TOOLS.findIndex((t) => t.id === activeId));
+    const activeTool = PAYMENTS_TOOLS[activeIndex] || PAYMENTS_TOOLS[0];
+    const preview = CONNECTED_TOOL_PREVIEWS[activeTool.id] || CONNECTED_TOOL_PREVIEWS['pay-people'];
+    const ActiveIcon = activeTool.icon;
+
+    const { scrollYProgress } = useScroll({
+        target: sectionRef,
+        offset: ['start start', 'end end']
+    });
+
+    const smoothProgress = useSpring(scrollYProgress, {
+        stiffness: 140,
+        damping: 26,
+        restDelta: 0.001
+    });
+
+    useMotionValueEvent(smoothProgress, 'change', (latest) => {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+        const idx = Math.min(PAYMENTS_TOOLS.length - 1, Math.max(0, Math.floor(latest * PAYMENTS_TOOLS.length)));
+        const nextTool = PAYMENTS_TOOLS[idx];
+        if (nextTool && nextTool.id !== activeId) {
+            setActiveId(nextTool.id);
+        }
+    });
+
+    const handleSelectTool = (idx, toolId) => {
+        setActiveId(toolId);
+        if (typeof window !== 'undefined' && window.innerWidth >= 1024 && sectionRef.current) {
+            const rect = sectionRef.current.getBoundingClientRect();
+            const scrollable = Math.max(1, rect.height - window.innerHeight);
+            const targetTop = window.scrollY + rect.top + scrollable * ((idx + 0.5) / PAYMENTS_TOOLS.length);
+            window.scrollTo({ top: targetTop, behavior: 'smooth' });
+        }
+    };
+
+    return (
+        <section
+            id="sec-payments"
+            ref={sectionRef}
+            className="relative bg-white text-slate-900 border-t border-slate-100 lg:h-[320svh]"
+        >
+            <div className="lg:sticky lg:top-0 lg:min-h-[100svh] lg:flex lg:flex-col lg:justify-center py-16 lg:py-10 overflow-hidden relative">
+            {/* Paytm / PhonePe-style soft multi-color SVG gradient washes & floating perspective discs */}
+            <svg
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full"
+                xmlns="http://www.w3.org/2000/svg"
+            >
+                <defs>
+                    <radialGradient id="paytm-cyan-glow" cx="20%" cy="72%" r="48%">
+                        <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.65" />
+                        <stop offset="45%" stopColor="#A7F3D0" stopOpacity="0.32" />
+                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </radialGradient>
+                    <radialGradient id="paytm-peach-glow" cx="82%" cy="62%" r="48%">
+                        <stop offset="0%" stopColor="#FED7AA" stopOpacity="0.68" />
+                        <stop offset="50%" stopColor="#FDE68A" stopOpacity="0.28" />
+                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </radialGradient>
+                    <radialGradient id="paytm-top-mint" cx="50%" cy="10%" r="45%">
+                        <stop offset="0%" stopColor="#D1FAE5" stopOpacity="0.45" />
+                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </radialGradient>
+                    <linearGradient id="disc-peach" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#FDBA74" stopOpacity="0.55" />
+                        <stop offset="100%" stopColor="#FED7AA" stopOpacity="0.15" />
+                    </linearGradient>
+                    <linearGradient id="disc-sky" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.45" />
+                        <stop offset="100%" stopColor="#A7F3D0" stopOpacity="0.15" />
+                    </linearGradient>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#paytm-cyan-glow)" />
+                <rect width="100%" height="100%" fill="url(#paytm-peach-glow)" />
+                <rect width="100%" height="100%" fill="url(#paytm-top-mint)" />
+                {/* Floating perspective oval discs (Left Sky/Mint & Right Peach/Amber) */}
+                <ellipse cx="9%" cy="22%" rx="26" ry="11" fill="url(#disc-sky)" />
+                <ellipse cx="14%" cy="30%" rx="18" ry="8" fill="url(#disc-sky)" />
+                <ellipse cx="6%" cy="36%" rx="22" ry="9" fill="url(#disc-peach)" />
+                <ellipse cx="12%" cy="84%" rx="28" ry="12" fill="url(#disc-sky)" />
+                <ellipse cx="90%" cy="20%" rx="28" ry="12" fill="url(#disc-peach)" />
+                <ellipse cx="84%" cy="29%" rx="20" ry="8.5" fill="url(#disc-peach)" />
+                <ellipse cx="93%" cy="35%" rx="22" ry="9" fill="url(#disc-sky)" />
+                <ellipse cx="88%" cy="83%" rx="30" ry="12" fill="url(#disc-peach)" />
+            </svg>
+
+            <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+                <motion.div
+                    initial={{ opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.45 }}
+                    className="max-w-3xl mx-auto text-center mb-8 lg:mb-8"
+                >
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold uppercase tracking-wider mb-3">
+                        <Sparkles size={12} /> Payments &amp; Finance Suite
+                    </span>
+                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight">
+                        Your Financial Life, <span className="text-emerald-700">Connected.</span>
+                    </h2>
+                    <p className="mt-2.5 text-sm sm:text-base text-slate-600 leading-relaxed">
+                        Scroll to cycle through all six connected finance utilities orbiting one unified CLIKS Business core.
+                    </p>
+                </motion.div>
+
+                {/* Desktop Orbital Constellation Hub */}
+                <div className="hidden lg:block relative max-w-5xl mx-auto h-[540px]">
+                    {/* Concentric orbital rings & animated SVG spokes */}
+                    <svg className="pointer-events-none absolute inset-0 w-full h-full" aria-hidden="true">
+                        <circle cx="50%" cy="50%" r="175" fill="none" stroke="rgba(16, 185, 129, 0.14)" strokeWidth="1" strokeDasharray="5 5" />
+                        <circle cx="50%" cy="50%" r="265" fill="none" stroke="rgba(4, 120, 87, 0.10)" strokeWidth="1" />
+                        <motion.circle
+                            cx="50%"
+                            cy="50%"
+                            r="265"
+                            fill="none"
+                            stroke="#059669"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            style={{ pathLength: smoothProgress, rotate: -135, transformOrigin: '50% 50%' }}
+                        />
+                        {SPOKE_LINES.map((line, i) => {
+                            const isSelected = i === activeIndex;
+                            return (
+                                <g key={i}>
+                                    <line
+                                        x1={line.x1}
+                                        y1={line.y1}
+                                        x2={line.x2}
+                                        y2={line.y2}
+                                        stroke={isSelected ? '#059669' : 'rgba(148, 163, 184, 0.3)'}
+                                        strokeWidth={isSelected ? 2.5 : 1.25}
+                                        strokeDasharray={isSelected ? 'none' : '5 5'}
+                                        style={{ transition: 'stroke 0.25s ease, stroke-width 0.25s ease' }}
+                                    />
+                                </g>
+                            );
+                        })}
+                    </svg>
+
+                    {/* 6 Floating Orbital Tool Nodes */}
+                    {PAYMENTS_TOOLS.map((tool, idx) => {
+                        const Icon = tool.icon;
+                        const isActive = tool.id === activeId;
+                        const pos = CONSTELLATION_POSITIONS[idx];
+                        return (
+                            <motion.button
+                                key={tool.id}
+                                type="button"
+                                onClick={() => handleSelectTool(idx, tool.id)}
+                                onMouseEnter={() => setActiveId(tool.id)}
+                                initial={{ opacity: 0, scale: 0.85 }}
+                                whileInView={{ opacity: 1, scale: 1 }}
+                                viewport={{ once: true }}
+                                transition={{ delay: idx * 0.06, type: 'spring', stiffness: 260, damping: 20 }}
+                                whileHover={{ scale: 1.06, y: -3 }}
+                                className={`absolute z-20 flex items-center gap-3 px-4 py-3 rounded-full border transition-all ${
+                                    pos.centerX ? '-translate-x-1/2' : ''
+                                } ${
+                                    isActive
+                                        ? 'bg-emerald-700 text-white border-emerald-800 shadow-xl shadow-emerald-900/25'
+                                        : 'bg-white/95 text-slate-800 border-slate-200 hover:border-emerald-300 shadow-md shadow-slate-900/5'
+                                }`}
+                                style={{
+                                    top: pos.top,
+                                    bottom: pos.bottom,
+                                    left: pos.left,
+                                    right: pos.right
+                                }}
+                            >
+                                <span
+                                    className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                                        isActive ? 'bg-white/20 text-white' : 'bg-emerald-50'
+                                    }`}
+                                    style={!isActive ? { color: tool.color } : undefined}
+                                >
+                                    <Icon size={17} />
+                                </span>
+                                <div className="text-left pr-1">
+                                    <div className="text-sm font-extrabold leading-tight">{tool.name}</div>
+                                    <div className={`text-[10.5px] font-semibold ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
+                                        {CONNECTED_TOOL_PREVIEWS[tool.id]?.metricValue}
+                                    </div>
+                                </div>
+                            </motion.button>
+                        );
+                    })}
+
+                    {/* Central Circular Connected Hub (Clean Airy Dial) */}
+                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[290px] h-[290px]">
+                        {/* Soft multi-color outer halo */}
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -inset-4 rounded-full opacity-80 blur-xl"
+                            style={{
+                                background: 'linear-gradient(135deg, rgba(16,185,129,0.28), rgba(56,189,248,0.22), rgba(251,146,60,0.26))'
+                            }}
+                        />
+                        <div className="relative w-full h-full rounded-full bg-white/95 backdrop-blur-md border-2 border-emerald-200/90 shadow-2xl shadow-emerald-950/15 flex flex-col items-center justify-center text-center px-7 py-6 overflow-hidden">
+                            <AnimatePresence mode="popLayout" initial={false}>
+                                <motion.div
+                                    key={activeTool.id}
+                                    initial={{ opacity: 0, scale: 0.92 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.92 }}
+                                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                    className="w-full flex flex-col items-center space-y-2.5"
+                                >
+                                    <div
+                                        className="w-14 h-14 rounded-2xl text-white flex items-center justify-center shadow-lg"
+                                        style={{
+                                            background: `linear-gradient(135deg, ${activeTool.color}, #10b981)`
+                                        }}
+                                    >
+                                        <ActiveIcon size={26} />
+                                    </div>
+                                    <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">
+                                        {preview.tag}
+                                    </span>
+                                    <h3 className="text-2xl font-black text-slate-900 leading-none tracking-tight">
+                                        {activeTool.name}
+                                    </h3>
+                                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 max-w-[24ch]">
+                                        {activeTool.description}
+                                    </p>
+                                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-extrabold text-emerald-800">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                        {preview.metricValue}
+                                    </span>
+                                </motion.div>
+                            </AnimatePresence>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Clean Horizontal Live Strip Below Constellation */}
+                <div className="hidden lg:block max-w-3xl mx-auto mt-5">
+                    <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.div
+                            key={activeTool.id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.2 }}
+                            className="flex flex-wrap items-center justify-center gap-3"
+                        >
+                            {preview.chips &&
+                                preview.chips.map((chip) => (
+                                    <span
+                                        key={chip}
+                                        className="px-4 py-2 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-xs font-bold text-slate-800"
+                                    >
+                                        {chip}
+                                    </span>
+                                ))}
+                            {preview.bars &&
+                                preview.bars.map((bar) => (
+                                    <div
+                                        key={bar.label}
+                                        className="flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-xs"
+                                    >
+                                        <span className="font-bold text-slate-700">{bar.label}</span>
+                                        <span className="font-extrabold text-emerald-700">{bar.amt}</span>
+                                    </div>
+                                ))}
+                            {preview.rows &&
+                                preview.rows.map((row) => (
+                                    <div
+                                        key={row.title}
+                                        className="flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-xs"
+                                    >
+                                        <span className="font-bold text-slate-900">{row.title}</span>
+                                        <span className="text-slate-400">•</span>
+                                        <span className="text-slate-500">{row.sub}</span>
+                                        <span className="font-extrabold text-emerald-700">{row.val}</span>
+                                    </div>
+                                ))}
+                        </motion.div>
+                    </AnimatePresence>
+                </div>
+
+                {/* Mobile / Tablet Compact Pill Switcher + Hub */}
+                <div className="lg:hidden space-y-5">
+                    <div className="flex flex-wrap justify-center gap-2">
+                        {PAYMENTS_TOOLS.map((tool) => {
+                            const Icon = tool.icon;
+                            const isActive = tool.id === activeId;
+                            return (
+                                <button
+                                    key={tool.id}
+                                    type="button"
+                                    onClick={() => setActiveId(tool.id)}
+                                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-extrabold border transition-all ${
+                                        isActive
+                                            ? 'bg-emerald-700 text-white border-emerald-800 shadow-md'
+                                            : 'bg-white text-slate-700 border-slate-200'
+                                    }`}
+                                >
+                                    <Icon size={14} />
+                                    <span>{tool.name}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    <div className="rounded-3xl bg-white border border-emerald-200 p-5 shadow-xl space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center">
+                                    <ActiveIcon size={18} />
+                                </div>
+                                <div>
+                                    <div className="text-[10px] font-extrabold uppercase text-emerald-700">{preview.tag}</div>
+                                    <h3 className="text-base font-black text-slate-900">{activeTool.name}</h3>
+                                </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-extrabold">
+                                {preview.metricValue}
+                            </span>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">{activeTool.description}</p>
+                        {preview.rows && (
+                            <div className="space-y-2">
+                                {preview.rows.map((row) => (
+                                    <div key={row.title} className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2">
+                                        <div>
+                                            <div className="text-xs font-bold text-slate-900">{row.title}</div>
+                                            <div className="text-[10px] text-slate-500">{row.sub}</div>
+                                        </div>
+                                        <span className="text-xs font-extrabold text-emerald-700">{row.val}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+            </div>
+        </section>
+    );
+}
+
 const FeatureSections = ({ onLogin, onNavigatePricing }) => {
     return (
         <>
@@ -227,7 +870,7 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                         }}
                     >
                         <span className="inline-block px-3.5 py-1 rounded-full bg-emerald-900/70 border border-emerald-400/30 text-emerald-200 text-xs font-extrabold uppercase tracking-wider mb-4">
-                            CLIKS Books Suite
+                            CLIKS BUSINESS Books Suite
                         </span>
                         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.08]">
                             Take Complete Control of Your Business Finances.
@@ -240,176 +883,300 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
             </CardDeal>
 
             {/* SECTION 5 — Advanced POS Billing */}
-            <section id="sec-pos" className="py-16 lg:py-24 bg-white border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                        <div className="lg:col-span-5">
-                            <SectionHeader
-                                align="left"
-                                badge="CLIKS POS"
-                                title="Fast, Flexible & Intelligent Retail Billing."
-                                subtitle="Built for high-speed retail & supermarket counters with barcode/QR scanning, weighing scale integration, automatic GST, and multi-mode checkout."
-                            />
-                            <FeatureList
-                                items={[
-                                    'Fast retail & supermarket checkout',
-                                    'Barcode & QR scanning + instant search',
-                                    'Tax-inclusive & tax-exclusive pricing',
-                                    'Auto CGST, SGST & IGST calculations',
-                                    'Weighing scale & decimal units (KG, G, L, ML)',
-                                    'Quick weight presets',
-                                    'Cash, UPI, Card, Split & Customer Udhaar',
-                                    'Cash drawer / money drawer support',
-                                    'Hold cart & multiple carts',
-                                    'Loyalty & store credit redemption',
-                                    '2-inch & 3-inch thermal receipt printing'
-                                ]}
-                            />
-                        </div>
-                        <div className="lg:col-span-7">
+            <StickyShowcase
+                id="sec-pos"
+                bg="bg-white"
+                badge="CLIKS BUSINESS POS"
+                title="Fast, Flexible & Intelligent Retail Billing."
+                subtitle="Built for high-speed retail & supermarket counters with barcode/QR scanning, weighing scale integration, automatic GST, and multi-mode checkout."
+                textContent={
+                    <FeatureList
+                        items={[
+                            'Fast retail & supermarket checkout',
+                            'Barcode & QR scanning + instant search',
+                            'Tax-inclusive & tax-exclusive pricing',
+                            'Auto CGST, SGST & IGST calculations',
+                            'Weighing scale & decimal units (KG, G, L, ML)',
+                            'Quick weight presets',
+                            'Cash, UPI, Card, Split & Customer Udhaar',
+                            'Cash drawer / money drawer support',
+                            'Hold cart & multiple carts',
+                            'Loyalty & store credit redemption',
+                            '2-inch & 3-inch thermal receipt printing'
+                        ]}
+                    />
+                }
+                visualContent={
+                    <>
+                        <ScrollVisualCard>
                             <PosMockup />
-                        </div>
-                    </div>
-                </div>
-            </section>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Weighing Scale &amp; Decimal Billing" badge="KG • G • L • ML">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                                            Quick Weight Presets
+                                        </div>
+                                        <div className="grid grid-cols-4 gap-1.5">
+                                            {['250 G', '500 G', '1 KG', '2.5 KG'].map((w) => (
+                                                <span key={w} className="py-1.5 text-center rounded-lg bg-emerald-50 border border-emerald-200 font-bold text-emerald-800 text-[11px]">
+                                                    {w}
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <div className="text-[11px] text-slate-500">
+                                            Instant weight capture with live tax-inclusive &amp; exclusive totals.
+                                        </div>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                                            Multi-Cart &amp; Hold Bills
+                                        </div>
+                                        <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+                                            <span className="font-bold text-slate-800">Cart #1 • Walk-in</span>
+                                            <span className="text-emerald-700 font-extrabold">₹1,480</span>
+                                        </div>
+                                        <div className="flex items-center justify-between p-2 rounded-lg bg-amber-50/70 border border-amber-200/70">
+                                            <span className="font-bold text-amber-900">Cart #2 • On Hold</span>
+                                            <span className="text-amber-700 font-extrabold">₹640</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Split Payments, Loyalty &amp; Thermal Print" badge="2&quot; &amp; 3&quot; Thermal">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                                            Accepted Tender Modes
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {['Cash', 'UPI', 'Card', 'Split', 'Udhaar', 'Store Credit'].map((mode) => (
+                                                <span key={mode} className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200/70 text-emerald-800 font-bold text-[11px]">
+                                                    {mode}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1.5">
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                                            Counter Hardware Ready
+                                        </div>
+                                        <div className="font-bold text-slate-900">Cash Drawer + Thermal Printer</div>
+                                        <div className="text-[11px] text-slate-500">
+                                            Auto CGST / SGST / IGST breakdown with loyalty points redemption at checkout.
+                                        </div>
+                                    </div>
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                    </>
+                }
+            />
 
             {/* SECTION 6 — Inventory & Warehouse Management */}
-            <section id="sec-inventory" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                        <div className="lg:col-span-6 order-2 lg:order-1">
+            <StickyShowcase
+                id="sec-inventory"
+                bg="bg-emerald-50/30"
+                reverse
+                badge="CLIKS BUSINESS Inventory"
+                title="Complete Stock Visibility. From Products to Warehouses."
+                subtitle="Manage standard items, services, combo BOMs, split products, attributes, showroom vs warehouse stock, and bulk CSV operations."
+                textColSpan="lg:col-span-5"
+                visualColSpan="lg:col-span-7"
+                textContent={
+                    <FeatureList
+                        items={[
+                            'Standard products, services & unlimited stock',
+                            'Group / Combo BOM auto-deduction',
+                            'Split products (parent roll/sheet to child yield)',
+                            'Custom categories, subgroups, size & color',
+                            'HSN / SAC codes, batch & expiry tracking',
+                            'Perishable & warranty tracking',
+                            'Separate Main Showroom & Warehouse views',
+                            'Stock-in, stock-out, damaged & expired logs',
+                            'Warehouse-to-showroom stock transfers',
+                            'Bulk CSV import/export (Products, Customers, Suppliers, Purchases, Invoices, Staff)'
+                        ]}
+                    />
+                }
+                visualContent={
+                    <>
+                        <ScrollVisualCard>
                             <InventoryWarehouseMockup />
-                        </div>
-                        <div className="lg:col-span-6 order-1 lg:order-2">
-                            <SectionHeader
-                                align="left"
-                                badge="CLIKS Inventory"
-                                title="Complete Stock Visibility. From Products to Warehouses."
-                                subtitle="Manage standard items, services, combo BOMs, split products, attributes, showroom vs warehouse stock, and bulk CSV operations."
-                            />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                                <div className="bg-white rounded-xl border border-slate-200 p-4">
-                                    <h4 className="font-extrabold text-slate-900 mb-2">Product Catalog</h4>
-                                    <FeatureList
-                                        columns={1}
-                                        items={[
-                                            'Standard products & Services',
-                                            'Group / Combo products with BOM auto-deduction',
-                                            'Split products (parent roll/sheet to child yield)',
-                                            'Unlimited stock products'
-                                        ]}
-                                    />
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Combo BOM &amp; Split Product Yield" badge="Manufacturing + Cut">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1.5">
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                                            Split Product Engine
+                                        </div>
+                                        <div className="font-bold text-slate-900">Parent Roll / Sheet → Child Units</div>
+                                        <p className="text-[11px] text-slate-500">
+                                            Track expected vs actual yield when cutting bulk sheets or rolls into finished SKUs.
+                                        </p>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1.5">
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">
+                                            Group / Combo BOM
+                                        </div>
+                                        <div className="font-bold text-slate-900">Automatic Component Deduction</div>
+                                        <p className="text-[11px] text-slate-500">
+                                            Selling a bundle automatically deducts linked raw materials across stock locations.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div className="bg-white rounded-xl border border-slate-200 p-4">
-                                    <h4 className="font-extrabold text-slate-900 mb-2">Product Attributes</h4>
-                                    <FeatureList
-                                        columns={1}
-                                        items={[
-                                            'Custom categories & subgroups',
-                                            'Size & Color attributes + HSN / SAC codes',
-                                            'Batch numbers, expiry & perishable tracking',
-                                            'Warranty tracking'
-                                        ]}
-                                    />
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Showroom ⇄ Warehouse Transfers &amp; CSV Sync" badge="Multi-Location">
+                                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                                    {[
+                                        { label: 'Stock Adjustments', val: 'In / Out / Damaged', tone: 'text-slate-900' },
+                                        { label: 'Expiry &amp; Batch', val: 'Perishable Alerts', tone: 'text-amber-700' },
+                                        { label: 'CSV Bulk Sync', val: '6 Modules Ready', tone: 'text-emerald-700' }
+                                    ].map((item) => (
+                                        <div key={item.label} className="bg-white rounded-xl border border-slate-200 p-3">
+                                            <div className="text-[10px] font-bold uppercase text-slate-400">{item.label}</div>
+                                            <div className={`text-xs font-extrabold mt-1 ${item.tone}`}>{item.val}</div>
+                                        </div>
+                                    ))}
                                 </div>
-                                <div className="bg-white rounded-xl border border-slate-200 p-4">
-                                    <h4 className="font-extrabold text-slate-900 mb-2">Stock Management</h4>
-                                    <FeatureList
-                                        columns={1}
-                                        items={[
-                                            'Separate Main Showroom & Warehouse views',
-                                            'Stock-in, stock-out, damaged & expired tracking',
-                                            'Warehouse-to-showroom transfers',
-                                            'Multi-location stock control'
-                                        ]}
-                                    />
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Product Attributes, Batch &amp; Warranty Tracking" badge="SKU Intelligence">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-emerald-700">Attributes &amp; HSN</div>
+                                        <div className="font-bold text-slate-900 mt-1">Categories, Size, Color &amp; SAC</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Custom subgroups with clean variant filtering across POS and inventory.
+                                        </p>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-amber-700">Expiry &amp; Warranty</div>
+                                        <div className="font-bold text-slate-900 mt-1">Perishable &amp; Serial Coverage</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Batch-wise expiry alerts and item warranty tracking from purchase to sale.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div className="bg-white rounded-xl border border-slate-200 p-4">
-                                    <h4 className="font-extrabold text-slate-900 mb-2">Bulk Import &amp; Export</h4>
-                                    <FeatureList
-                                        columns={1}
-                                        items={[
-                                            'Product & Customer CSV import/export',
-                                            'Supplier & Purchase CSV import/export',
-                                            'Invoice & Staff CSV import/export'
-                                        ]}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                    </>
+                }
+            />
 
             {/* SECTION 7 — Barcode Studio & Bulk Printing */}
-            <section id="sec-barcode" className="py-16 lg:py-24 bg-white border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                        <div className="lg:col-span-5">
-                            <SectionHeader
-                                align="left"
-                                badge="Barcode Studio"
-                                title="Professional Barcode Generation & Bulk Sticker Printing."
-                                subtitle="Design individual barcode stickers with MRP, Offer Price, Discount %, and sync the exact template across bulk A4 or thermal PDF label sheets."
-                            />
-                            <div className="space-y-4">
-                                <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 p-4">
-                                    <h4 className="text-sm font-extrabold text-slate-900 mb-2">Individual Barcode Studio</h4>
-                                    <FeatureList
-                                        items={[
-                                            'Custom sticker designer & presets',
-                                            'Store header & footer',
-                                            'Product name & attributes',
-                                            'Original MRP, Offer price & Discount %',
-                                            'Contrast-safe colors & print preview'
-                                        ]}
-                                    />
-                                </div>
-                                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
-                                    <h4 className="text-sm font-extrabold text-slate-900 mb-2">Bulk Barcode Printing</h4>
-                                    <FeatureList
-                                        items={[
-                                            'Multiple quantities of one or many products',
-                                            'A4 sheets (24-label & 40-label layouts)',
-                                            'Thermal rolls (50×25 mm, 100×50 mm, custom)',
-                                            'Combined PDF generation, preview & download'
-                                        ]}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                        <div className="lg:col-span-7">
-                            <BarcodeMockup />
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* SECTION 8 & 9 — Procurement + Expense Management */}
-            <section id="sec-procurement" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                        <div className="lg:col-span-6">
-                            <SectionHeader
-                                align="left"
-                                badge="CLIKS Procurement"
-                                title="Smarter Purchasing. Better Supplier Management."
-                                subtitle="Streamline purchase orders, incoming supplier deliveries, vendor bills, debit notes, and Input Tax Credit tracking."
-                            />
+            <StickyShowcase
+                id="sec-barcode"
+                bg="bg-white"
+                badge="Barcode Studio"
+                title="Professional Barcode Generation & Bulk Sticker Printing."
+                subtitle="Design individual barcode stickers with MRP, Offer Price, Discount %, and sync the exact template across bulk A4 or thermal PDF label sheets."
+                textContent={
+                    <div className="space-y-3.5">
+                        <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 p-4">
+                            <h4 className="text-sm font-extrabold text-slate-900 mb-2">Individual Barcode Studio</h4>
                             <FeatureList
                                 items={[
-                                    'Purchase order creation & incoming order tracking',
-                                    'Supplier order management',
-                                    'Purchase bill & vendor invoice management',
-                                    'Purchase returns & debit notes',
-                                    'Supplier profiles, GSTIN & ledgers',
-                                    'Purchase payment history',
-                                    'Landed cost & Input Tax Credit tracking',
-                                    'Connected buyer and supplier workflows'
+                                    'Custom sticker designer & presets',
+                                    'Store header & footer',
+                                    'Product name & attributes',
+                                    'Original MRP, Offer price & Discount %',
+                                    'Contrast-safe colors & print preview'
                                 ]}
                             />
                         </div>
-                        <div className="lg:col-span-6">
+                        <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
+                            <h4 className="text-sm font-extrabold text-slate-900 mb-2">Bulk Barcode Printing</h4>
+                            <FeatureList
+                                items={[
+                                    'Multiple quantities of one or many products',
+                                    'A4 sheets (24-label & 40-label layouts)',
+                                    'Thermal rolls (50×25 mm, 100×50 mm, custom)',
+                                    'Combined PDF generation, preview & download'
+                                ]}
+                            />
+                        </div>
+                    </div>
+                }
+                visualContent={
+                    <>
+                        <ScrollVisualCard>
+                            <BarcodeMockup />
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Bulk PDF Sheet &amp; Thermal Roll Layouts" badge="A4 + Thermal">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                                    {[
+                                        { label: 'A4 Sheet', val: '24 Labels', sub: 'Standard Grid' },
+                                        { label: 'A4 Dense', val: '40 Labels', sub: 'High Volume' },
+                                        { label: 'Thermal Roll', val: '50×25 mm', sub: 'Retail Tag' },
+                                        { label: 'Wide Label', val: '100×50 mm', sub: 'Carton / Box' }
+                                    ].map((layout) => (
+                                        <div key={layout.val} className="bg-white rounded-xl border border-slate-200 p-3 text-center">
+                                            <div className="text-[10px] font-bold uppercase text-slate-400">{layout.label}</div>
+                                            <div className="text-sm font-extrabold text-emerald-700 mt-0.5">{layout.val}</div>
+                                            <div className="text-[10px] text-slate-500 mt-0.5">{layout.sub}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="One-Click Template Sync Across Bulk Queues" badge="MRP + Offer %">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-emerald-700">Template Sync</div>
+                                        <div className="font-bold text-slate-900 mt-1">Use Individual Design for Bulk</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Apply your store header, MRP, Offer Price &amp; Discount % across hundreds of labels in one PDF.
+                                        </p>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-slate-500">Multi-Product Selection</div>
+                                        <div className="font-bold text-slate-900 mt-1">Custom Sticker Quantities</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Mix different SKUs with per-item counts and adjustable sheet margins.
+                                        </p>
+                                    </div>
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                    </>
+                }
+            />
+
+            {/* SECTION 8 — Procurement Management */}
+            <StickyShowcase
+                id="sec-procurement"
+                bg="bg-slate-50"
+                reverse
+                badge="CLIKS BUSINESS Procurement"
+                title="Smarter Purchasing. Better Supplier Management."
+                subtitle="Streamline purchase orders, incoming supplier deliveries, vendor bills, debit notes, and Input Tax Credit tracking."
+                textContent={
+                    <FeatureList
+                        items={[
+                            'Purchase order creation & incoming order tracking',
+                            'Supplier order management',
+                            'Purchase bill & vendor invoice management',
+                            'Purchase returns & debit notes',
+                            'Supplier profiles, GSTIN & ledgers',
+                            'Purchase payment history',
+                            'Landed cost & Input Tax Credit tracking',
+                            'Connected buyer and supplier workflows'
+                        ]}
+                    />
+                }
+                visualContent={
+                    <>
+                        <ScrollVisualCard>
                             <MockupFrame title="Purchases Hub — PO, Bills & ITC" badge="Vendor Sync">
                                 <div className="grid grid-cols-3 gap-2.5 text-xs mb-3">
                                     <div className="bg-white rounded-xl border border-slate-200 p-3">
@@ -440,11 +1207,72 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     ))}
                                 </div>
                             </MockupFrame>
-                        </div>
-                    </div>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Connected Buyer &amp; Supplier Sync" badge="Real-Time PO">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4">
+                                        <div className="text-[10px] font-extrabold uppercase text-emerald-700">Incoming Orders</div>
+                                        <div className="font-bold text-slate-900 mt-1">Receive Against PO</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Convert confirmed supplier shipments directly into stock &amp; purchase bills.
+                                        </p>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-4">
+                                        <div className="text-[10px] font-extrabold uppercase text-slate-500">Supplier Directory</div>
+                                        <div className="font-bold text-slate-900 mt-1">GSTIN &amp; Payment Ledgers</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Track vendor balances, payment history &amp; Input Tax Credit eligibility.
+                                        </p>
+                                    </div>
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Landed Cost, Returns &amp; Debit Notes" badge="Warranty + Exchange">
+                                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                                    {[
+                                        { title: 'Landed Cost', desc: 'Freight & duty allocation' },
+                                        { title: 'Debit Notes', desc: 'Purchase return adjustments' },
+                                        { title: 'Replacements', desc: 'Exchange & warranty tracking' }
+                                    ].map((c) => (
+                                        <div key={c.title} className="bg-white rounded-xl border border-slate-200 p-3">
+                                            <div className="font-extrabold text-slate-900">{c.title}</div>
+                                            <div className="text-[10.5px] text-slate-500 mt-1">{c.desc}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                    </>
+                }
+            />
 
-                    <div id="sec-expense" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-8 border-t border-slate-200">
-                        <div className="lg:col-span-6 order-2 lg:order-1">
+            {/* SECTION 9 — Expense Management */}
+            <StickyShowcase
+                id="sec-expense"
+                bg="bg-white"
+                badge="CLIKS BUSINESS Expense"
+                title="Track Every Expense. Understand Every Rupee."
+                subtitle="Monitor operating expenses, recurring subscriptions, department budgets, and cash & bank outflows in real time."
+                textContent={
+                    <FeatureList
+                        items={[
+                            'Operating expense management',
+                            'Recurring subscriptions',
+                            'Department-wise spending',
+                            'Expense categorization',
+                            'Income and expense transaction logs',
+                            'Cash and bank tracking',
+                            'Budget and fund allocation',
+                            'Financial planning & expense reporting',
+                            'Payment tracking'
+                        ]}
+                    />
+                }
+                visualContent={
+                    <>
+                        <ScrollVisualCard>
                             <MockupFrame title="Expense & Budget Analytics" badge="OpEx + Recurring">
                                 <div className="space-y-3 text-xs">
                                     <div className="grid grid-cols-3 gap-2.5">
@@ -484,90 +1312,131 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                                     </div>
                                 </div>
                             </MockupFrame>
-                        </div>
-                        <div className="lg:col-span-6 order-1 lg:order-2">
-                            <SectionHeader
-                                align="left"
-                                badge="CLIKS Expense"
-                                title="Track Every Expense. Understand Every Rupee."
-                                subtitle="Monitor operating expenses, recurring subscriptions, department budgets, and cash & bank outflows in real time."
-                            />
-                            <FeatureList
-                                items={[
-                                    'Operating expense management',
-                                    'Recurring subscriptions',
-                                    'Department-wise spending',
-                                    'Expense categorization',
-                                    'Income and expense transaction logs',
-                                    'Cash and bank tracking',
-                                    'Budget and fund allocation',
-                                    'Financial planning & expense reporting',
-                                    'Payment tracking'
-                                ]}
-                            />
-                        </div>
-                    </div>
-                </div>
-            </section>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Department Budgets &amp; Fund Allocation" badge="Spend Control">
+                                <div className="grid grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-emerald-700">Budget Buckets</div>
+                                        <div className="font-bold text-slate-900 mt-1">Department-Wise Caps</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Allocate funds across operations, logistics &amp; retail branches.
+                                        </p>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-amber-700">Recurring Alerts</div>
+                                        <div className="font-bold text-slate-900 mt-1">Rent &amp; SaaS Renewals</div>
+                                        <p className="text-[11px] text-slate-500 mt-1">
+                                            Never miss scheduled vendor payouts or subscription cycles.
+                                        </p>
+                                    </div>
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Cash, Bank &amp; Recurring Transaction Logs" badge="Audit Trail">
+                                <div className="space-y-2 text-[11px]">
+                                    {[
+                                        { title: 'Warehouse Electricity & Rent', mode: 'Bank Transfer • Utilities', amt: '-₹28,500' },
+                                        { title: 'Cloud & POS Subscriptions', mode: 'Auto-Pay • Recurring', amt: '-₹4,999' }
+                                    ].map((tx) => (
+                                        <div key={tx.title} className="flex items-center justify-between bg-white rounded-xl border border-slate-200 p-3">
+                                            <div>
+                                                <div className="font-bold text-slate-900">{tx.title}</div>
+                                                <div className="text-[10px] text-slate-500">{tx.mode}</div>
+                                            </div>
+                                            <span className="font-extrabold text-amber-700">{tx.amt}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                    </>
+                }
+            />
 
             {/* SECTION 10 — Finance, Accounting, GST & Audit */}
-            <section id="sec-finance" className="py-16 lg:py-24 bg-white border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                        <div className="lg:col-span-6">
-                            <SectionHeader
-                                align="left"
-                                badge="Finance, GST & Audit"
-                                title="Complete Financial Control. Simplified GST Compliance."
-                                subtitle="Structured financial statements, GST summaries, and CA audit workflows built for Indian businesses."
-                            />
-                            <div className="space-y-4">
-                                <div>
-                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-2">
-                                        Accounting
-                                    </h4>
-                                    <FeatureList
-                                        items={[
-                                            'Profit and Loss Statement',
-                                            'Balance Sheet & Trial Balance',
-                                            'Chart of Accounts',
-                                            'Cash in Hand & Bank Accounts',
-                                            'Bank Statement Reconciliation'
-                                        ]}
-                                    />
-                                </div>
-                                <div>
-                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-2">
-                                        GST &amp; Tax Compliance
-                                    </h4>
-                                    <FeatureList
-                                        items={[
-                                            'GSTR-1, GSTR-2 & GSTR-3B summaries',
-                                            'GSTIN autofetch verification',
-                                            'E-Invoice & E-Way Bill readiness'
-                                        ]}
-                                    />
-                                </div>
-                                <div>
-                                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 mb-2">
-                                        Audit Center
-                                    </h4>
-                                    <FeatureList
-                                        items={[
-                                            'CA collaboration & auditor access',
-                                            'Document phase checklists',
-                                            'Audit completion progress & transaction locking'
-                                        ]}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                        <div className="lg:col-span-6">
+            <StickyShowcase
+                id="sec-finance"
+                bg="bg-slate-50"
+                reverse
+                badge="Finance, GST & Audit"
+                title="Complete Financial Control. Simplified GST Compliance."
+                subtitle="Structured financial statements, GST summaries, and CA audit workflows built for Indian businesses."
+                textColSpan="lg:col-span-5"
+                visualColSpan="lg:col-span-7"
+                textContent={
+                    <FeatureList
+                        items={[
+                            'Profit and Loss Statement',
+                            'Balance Sheet & Trial Balance',
+                            'Chart of Accounts',
+                            'Cash in Hand & Bank Accounts',
+                            'Bank Statement Reconciliation',
+                            'GSTR-1, GSTR-2 & GSTR-3B summaries',
+                            'GSTIN autofetch verification',
+                            'E-Invoice & E-Way Bill readiness',
+                            'CA collaboration & auditor access',
+                            'Document phase checklists & transaction locking'
+                        ]}
+                    />
+                }
+                visualContent={
+                    <>
+                        <ScrollVisualCard>
                             <FinanceAuditMockup />
-                        </div>
-                    </div>
-                </div>
-            </section>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="GSTR-1 / 2 / 3B &amp; GSTIN Verification" badge="Tax Compliance">
+                                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                                    {[
+                                        { label: 'GSTR-1', status: 'Outward Summary' },
+                                        { label: 'GSTR-2', status: 'ITC Matched' },
+                                        { label: 'GSTR-3B', status: 'Tax Liability' }
+                                    ].map((g) => (
+                                        <div key={g.label} className="bg-white rounded-xl border border-slate-200 p-3">
+                                            <div className="font-extrabold text-slate-900">{g.label}</div>
+                                            <div className="text-[10.5px] font-semibold text-emerald-700 mt-1">{g.status}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="Cash in Hand, Bank Reconciliation &amp; Audit Lock" badge="CA Ready">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-emerald-700">Cash &amp; Bank</div>
+                                        <div className="font-bold text-slate-900 mt-1">Standard Cash in Hand + 10 Banks</div>
+                                        <div className="text-[11px] text-slate-500 mt-1">Statement reconciliation &amp; ledger sync.</div>
+                                    </div>
+                                    <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                                        <div className="text-[10px] font-extrabold uppercase text-slate-500">Audit Center</div>
+                                        <div className="font-bold text-slate-900 mt-1">Phase Checklists &amp; Period Lock</div>
+                                        <div className="text-[11px] text-slate-500 mt-1">Direct Chartered Accountant review access.</div>
+                                    </div>
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                        <ScrollVisualCard>
+                            <MockupFrame title="E-Invoice, E-Way Bill &amp; Financial Statements" badge="P&amp;L • Balance Sheet">
+                                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                                    {[
+                                        { title: 'Trial Balance', sub: 'Real-time tally' },
+                                        { title: 'GSTIN Autofetch', sub: 'Instant lookup' },
+                                        { title: 'E-Invoice / E-Way', sub: 'B2B readiness' }
+                                    ].map((item) => (
+                                        <div key={item.title} className="bg-white rounded-xl border border-slate-200 p-3">
+                                            <div className="font-extrabold text-slate-900">{item.title}</div>
+                                            <div className="text-[10.5px] text-emerald-700 font-semibold mt-1">{item.sub}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </MockupFrame>
+                        </ScrollVisualCard>
+                    </>
+                }
+            />
 
             {/* SECTION 11, 12, 13, 14 — People & Payroll, CRM, Practice, Marketing */}
             <section id="sec-people-payroll" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
@@ -578,174 +1447,64 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             title="Manage Your Team. Simplify Workforce Operations."
                             subtitle="From employee records, attendance, and staff Sub-IDs to salary structures, deductions, payroll runs, and payslips."
                         />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <motion.div
-                                initial={{ opacity: 0, y: 16 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-                            >
-                                <h3 className="text-lg font-extrabold text-slate-900 mb-3">People / Staff Management</h3>
-                                <FeatureList
-                                    items={[
-                                        'Employee directory',
-                                        'Staff management',
-                                        'Attendance tracking',
-                                        'Employee roles & role-based access',
-                                        'Staff Sub-ID management'
-                                    ]}
-                                />
-                            </motion.div>
-                            <motion.div
-                                initial={{ opacity: 0, y: 16 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: 0.08 }}
-                                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-                            >
-                                <h3 className="text-lg font-extrabold text-slate-900 mb-3">Payroll Management</h3>
-                                <FeatureList
-                                    items={[
-                                        'Salary structures',
-                                        'Salary deductions',
-                                        'Payroll processing & payroll runs',
-                                        'Payslip generation'
-                                    ]}
-                                />
-                            </motion.div>
-                        </div>
+                        <PeoplePayrollInteractive />
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        <motion.div
+                        <SpotlightBentoCard
                             id="sec-crm"
-                            initial={{ opacity: 0, y: 18 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            whileHover={{ y: -4 }}
-                            className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm transition-all"
-                        >
-                            <span className="inline-block px-2.5 py-1 rounded-md bg-sky-50 text-sky-700 text-[11px] font-bold uppercase mb-3">
-                                CRM &amp; Udhaar
-                            </span>
-                            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
-                                Build Better Customer Relationships.
-                            </h3>
-                            <p className="text-xs text-slate-600 mb-4">
-                                Complete customer profiles, credit limits, Udhaar tracking, and loyalty redemption.
-                            </p>
-                            <FeatureList
-                                columns={1}
-                                items={[
-                                    'Customer directory & profiles',
-                                    'GSTIN / PAN validation & credit limits',
-                                    'Customer ledger, Udhaar & payment history',
-                                    'Receivables aging & payment reminders',
-                                    'Customer loyalty points, redemption & offers'
-                                ]}
-                            />
-                        </motion.div>
-
-                        <motion.div
+                            badge="CRM & Udhaar"
+                            badgeCls="bg-sky-50 text-sky-700"
+                            glowColor="rgba(14, 165, 233, 0.12)"
+                            title="Build Better Customer Relationships."
+                            description="Complete customer profiles, credit limits, Udhaar tracking, and loyalty redemption."
+                            delay={0}
+                            items={[
+                                'Customer directory & profiles',
+                                'GSTIN / PAN validation & credit limits',
+                                'Customer ledger, Udhaar & payment history',
+                                'Receivables aging & payment reminders',
+                                'Customer loyalty points, redemption & offers'
+                            ]}
+                        />
+                        <SpotlightBentoCard
                             id="sec-practice"
-                            initial={{ opacity: 0, y: 18 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ delay: 0.08 }}
-                            whileHover={{ y: -4 }}
-                            className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm transition-all"
-                        >
-                            <span className="inline-block px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-bold uppercase mb-3">
-                                Practice &amp; CA Collaboration
-                            </span>
-                            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
-                                Better Collaboration Between Businesses and Chartered Accountants.
-                            </h3>
-                            <p className="text-xs text-slate-600 mb-4">
-                                Structured audit workflows connecting business owners with their CAs and auditors.
-                            </p>
-                            <FeatureList
-                                columns={1}
-                                items={[
-                                    'Chartered Accountant & auditor collaboration',
-                                    'Document management workflows',
-                                    'Audit phase checklists',
-                                    'Audit progress tracking',
-                                    'Transaction locking & financial review support'
-                                ]}
-                            />
-                        </motion.div>
-
-                        <motion.div
+                            badge="Practice & CA Collaboration"
+                            badgeCls="bg-emerald-50 text-emerald-800"
+                            glowColor="rgba(16, 185, 129, 0.14)"
+                            title="Better Collaboration Between Businesses and Chartered Accountants."
+                            description="Structured audit workflows connecting business owners with their CAs and auditors."
+                            delay={0.08}
+                            items={[
+                                'Chartered Accountant & auditor collaboration',
+                                'Document management workflows',
+                                'Audit phase checklists',
+                                'Audit progress tracking',
+                                'Transaction locking & financial review support'
+                            ]}
+                        />
+                        <SpotlightBentoCard
                             id="sec-campaigns"
-                            initial={{ opacity: 0, y: 18 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ delay: 0.16 }}
-                            whileHover={{ y: -4 }}
-                            className="bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-6 shadow-sm transition-all"
-                        >
-                            <span className="inline-block px-2.5 py-1 rounded-md bg-orange-50 text-orange-700 text-[11px] font-bold uppercase mb-3">
-                                Marketing &amp; Campaigns
-                            </span>
-                            <h3 className="text-xl font-extrabold text-slate-900 mb-2">
-                                Connect With Customers. Grow Your Business.
-                            </h3>
-                            <p className="text-xs text-slate-600 mb-4">
-                                Engage buyers with automated reminders, promotional offers, and referral incentives.
-                            </p>
-                            <FeatureList
-                                columns={1}
-                                items={[
-                                    'Customer promotional campaigns',
-                                    'WhatsApp reminders & Email reminders',
-                                    'Customer offers & promotional outreach',
-                                    'Referral rewards',
-                                    'Refer and Earn program'
-                                ]}
-                            />
-                        </motion.div>
+                            badge="Marketing & Campaigns"
+                            badgeCls="bg-orange-50 text-orange-700"
+                            glowColor="rgba(249, 115, 22, 0.12)"
+                            title="Connect With Customers. Grow Your Business."
+                            description="Engage buyers with automated reminders, promotional offers, and referral incentives."
+                            delay={0.16}
+                            items={[
+                                'Customer promotional campaigns',
+                                'WhatsApp reminders & Email reminders',
+                                'Customer offers & promotional outreach',
+                                'Referral rewards',
+                                'Refer and Earn program'
+                            ]}
+                        />
                     </div>
                 </div>
             </section>
 
             {/* SECTION 15 — Built-in Payments & Personal Finance Tools */}
-            <section id="sec-payments" className="py-16 lg:py-24 bg-white border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <SectionHeader
-                        badge="Payments & Finance Suite"
-                        title="Your Financial Life, Connected."
-                        subtitle="Six connected personal and business finance utilities built right into your CLIKS Business workspace."
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                        {PAYMENTS_TOOLS.map((tool, idx) => {
-                            const Icon = tool.icon;
-                            return (
-                                <motion.div
-                                    key={tool.id}
-                                    initial={{ opacity: 0, y: 16 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true }}
-                                    transition={{ delay: idx * 0.05 }}
-                                    whileHover={{ y: -4 }}
-                                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 hover:bg-white hover:border-emerald-300 hover:shadow-lg transition-all"
-                                >
-                                    <div
-                                        className="w-10 h-10 rounded-xl flex items-center justify-center mb-3 bg-white border border-slate-200"
-                                        style={{ color: tool.color }}
-                                    >
-                                        <Icon size={19} />
-                                    </div>
-                                    <h3 className="text-base font-extrabold text-slate-900">{tool.name}</h3>
-                                    <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                        {tool.description}
-                                    </p>
-                                </motion.div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </section>
+            <ConnectedFinanceShowcase />
 
             {/* SECTION 16 & 17 — Multi-Branch & Sub-IDs */}
             <section id="sec-branches" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
