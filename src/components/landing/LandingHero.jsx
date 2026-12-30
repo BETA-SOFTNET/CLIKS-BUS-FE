@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 const HERO_HIGHLIGHTS = [
-    { icon: Layers, text: '10 Integrated Business Solutions' },
+    { icon: Layers, text: 'All-in-One Business Management' },
     { icon: CheckCircle2, text: 'Complete Business Management' },
     { icon: Building2, text: 'Multi-Branch Management' },
     { icon: ShieldCheck, text: 'GST-Ready Operations' },
@@ -74,7 +74,7 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                         className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950 text-emerald-100 text-xs font-bold mb-6 shadow-md shadow-emerald-950/15"
                     >
                         <Sparkles size={13} className="text-amber-300" />
-                        India’s Unified 10-Solution Business Management Ecosystem
+                        India’s Unified Business Management Ecosystem
                     </motion.div>
 
                     <h1 className="text-3xl sm:text-5xl lg:text-[3.55rem] font-black tracking-tight text-slate-900 leading-[1.1]">

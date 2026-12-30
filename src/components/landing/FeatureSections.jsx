@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import b2authPng from '../../assets/b2auth-favicon.png';
 import bitToolPng from '../../assets/BIT-TOOL-4.png';
-import cliksLogoPng from '../../assets/cliks.png';
+import cliksLogoPng from '../../assets/cliks6.png';
 import {
     PAYMENTS_TOOLS,
     SUBSCRIPTION_TIERS,
@@ -582,9 +582,9 @@ function ConnectedFinanceShowcase() {
                     className="max-w-3xl mx-auto text-center mb-8 lg:mb-8"
                 >
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold uppercase tracking-wider mb-3">
-                        <Sparkles size={12} /> Payments &amp; Finance Suite
+                        {/* <Sparkles size={12} /> Payments &amp; Finance Suite */}
                     </span>
-                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight">
+                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight mt-5">
                         Your Financial Life, <span className="text-emerald-700">Connected.</span>
                     </h2>
                     <p className="mt-2.5 text-sm sm:text-base text-slate-600 leading-relaxed">
@@ -824,6 +824,586 @@ function ConnectedFinanceShowcase() {
                     </div>
                 </div>
             </div>
+            </div>
+        </section>
+    );
+}
+
+const BRANCH_DEMO_DATA = [
+    {
+        id: 'main',
+        name: 'Main Showroom',
+        prefix: 'INV-MAIN-',
+        stock: '1,420 items',
+        rev: '₹24.2L',
+        loyalty: 'Cross-Branch Active',
+        util: 84
+    },
+    {
+        id: 'anna',
+        name: 'Anna Nagar Branch',
+        prefix: 'INV-AN-',
+        stock: '680 items',
+        rev: '₹15.8L',
+        loyalty: 'Synced Points',
+        util: 68
+    },
+    {
+        id: 'wh',
+        name: 'Central Warehouse',
+        prefix: 'WH-01',
+        stock: '3,100 items',
+        rev: 'Stock Hub',
+        loyalty: 'Transfer Ready',
+        util: 92
+    }
+];
+
+function MultiBranchAccessCenter() {
+    const [selectedBranch, setSelectedBranch] = useState('main');
+
+    return (
+        <section id="sec-branches" className="relative py-20 lg:py-28 bg-white border-t border-slate-100 overflow-hidden">
+            {/* Subtle architectural top-to-bottom light wash */}
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-emerald-50/40 to-transparent"
+            />
+
+            <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20">
+                {/* PART 1: Multi-Branch Operations — Connected Horizontal Pipeline */}
+                <div>
+                    <SectionHeader
+                        badge="Multi-Branch Operations"
+                        title="One Business. Multiple Branches. Complete Control."
+                        subtitle="Operate multiple showrooms and warehouses under one centralized roof with branch-level metrics and cross-branch customer loyalty."
+                    />
+
+                    {/* Connected 3-Node Horizontal Pipeline */}
+                    <div className="relative max-w-5xl mx-auto">
+                        {/* Connecting dashed line on desktop */}
+                        <div
+                            aria-hidden="true"
+                            className="hidden md:block absolute top-14 left-[16%] right-[16%] h-0.5 border-t-2 border-dashed border-emerald-200"
+                        />
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
+                            {BRANCH_DEMO_DATA.map((br, idx) => {
+                                const isSel = br.id === selectedBranch;
+                                return (
+                                    <motion.button
+                                        key={br.id}
+                                        type="button"
+                                        onClick={() => setSelectedBranch(br.id)}
+                                        initial={{ opacity: 0, y: 20 }}
+                                        whileInView={{ opacity: 1, y: 0 }}
+                                        viewport={{ once: true, amount: 0.2 }}
+                                        transition={{ delay: idx * 0.08, duration: 0.4 }}
+                                        whileHover={{ y: -5 }}
+                                        className={`text-center rounded-3xl p-6 border transition-all bg-white ${
+                                            isSel
+                                                ? 'border-emerald-500 shadow-xl shadow-emerald-950/10 ring-2 ring-emerald-500/15'
+                                                : 'border-slate-200 hover:border-emerald-300 shadow-sm'
+                                        }`}
+                                    >
+                                        <div
+                                            className={`w-12 h-12 mx-auto rounded-2xl flex items-center justify-center mb-4 border transition-colors ${
+                                                isSel
+                                                    ? 'bg-emerald-700 text-white border-emerald-800 shadow-md'
+                                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            }`}
+                                        >
+                                            <Building2 size={21} />
+                                        </div>
+                                        <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-700">
+                                            {br.loyalty}
+                                        </div>
+                                        <h3 className="text-lg font-black text-slate-900 mt-1">{br.name}</h3>
+                                        <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                                            <span className="font-bold text-slate-500">{br.prefix}</span>
+                                            <span className="font-bold text-slate-700">{br.stock}</span>
+                                            <span className="font-extrabold text-emerald-700">{br.rev}</span>
+                                        </div>
+                                    </motion.button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Clean Unboxed Feature Columns */}
+                    <div className="max-w-4xl mx-auto mt-10 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+                        {[
+                            'Create multiple showroom branches',
+                            'Branch-specific stock',
+                            'Branch-specific invoice prefixes',
+                            'Branch-level dashboard',
+                            'Cross-branch customer loyalty',
+                            'Separate warehouse management',
+                            'Centralized business overview',
+                            'Branch-level performance tracking'
+                        ].map((item) => (
+                            <div key={item} className="flex items-start gap-2 text-xs font-semibold text-slate-700">
+                                <CheckCircle2 size={14} className="text-emerald-700 shrink-0 mt-0.5" />
+                                <span>{item}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* PART 2: Access & Sub-IDs — Full-Width Centered Showcase */}
+                <div className="pt-16 border-t border-slate-100">
+                    <SectionHeader
+                        badge="Access & Sub-IDs"
+                        title="Give Every Team Member the Right Access."
+                        subtitle="Create dedicated staff Sub-IDs with owner-controlled module-by-module permissions."
+                    />
+
+                    <motion.div
+                        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                        className="max-w-4xl mx-auto"
+                    >
+                        <PermissionsMockup />
+                    </motion.div>
+
+                    <div className="max-w-4xl mx-auto mt-8 grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
+                        {[
+                            'Create multiple staff Sub-IDs',
+                            'Module-wise access control',
+                            'Dashboard, POS & Inventory permissions',
+                            'Finance, HR & Reports permissions',
+                            'Owner-controlled permissions',
+                            'Restricted access based on employee roles'
+                        ].map((item) => (
+                            <div key={item} className="flex items-start gap-2 text-xs font-semibold text-slate-700">
+                                <CheckCircle2 size={14} className="text-emerald-700 shrink-0 mt-0.5" />
+                                <span>{item}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+const BILLING_MODES = [
+    {
+        id: 'annual',
+        label: 'Flexible Subscriptions',
+        note: 'Start with Trial or Free and add optional feature packs anytime.'
+    },
+    {
+        id: 'fy',
+        label: 'Indian Financial Year (Apr–Mar)',
+        note: 'Align your subscription renewal cleanly to April 1st with exact day calculation.'
+    },
+    {
+        id: 'prorata',
+        label: 'Pro-Rata Mid-Cycle Upgrade',
+        note: 'Upgrade mid-term and pay only the remaining-days difference between plans.'
+    }
+];
+
+function PricingShowcase({ onLogin, onNavigatePricing }) {
+    const [billingMode, setBillingMode] = useState('annual');
+    const activeBilling = BILLING_MODES.find((b) => b.id === billingMode) || BILLING_MODES[0];
+
+    return (
+        <section id="sec-pricing" className="relative py-20 lg:py-28 bg-gradient-to-b from-white via-emerald-50/25 to-white border-t border-slate-100 overflow-hidden">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <SectionHeader
+                    badge="Subscriptions & Add-ons"
+                    title="Flexible Plans That Grow With Your Business."
+                    subtitle="Choose the workspace tier that matches your business stage — with add-on packs, pro-rata mid-cycle upgrades, Indian Financial Year billing cycle (April–March), and instant PDF tax invoices."
+                />
+
+                {/* Interactive Billing Cycle Mode Switcher */}
+                <div className="flex flex-col items-center mb-10 space-y-3">
+                    <div className="inline-flex flex-wrap justify-center gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80">
+                        {BILLING_MODES.map((mode) => {
+                            const isActive = mode.id === billingMode;
+                            return (
+                                <button
+                                    key={mode.id}
+                                    type="button"
+                                    onClick={() => setBillingMode(mode.id)}
+                                    className={`relative px-4 py-2 rounded-xl text-xs font-extrabold transition-colors ${
+                                        isActive ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    {isActive && (
+                                        <motion.span
+                                            layoutId="pricing-mode-pill"
+                                            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                                            className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 shadow-sm"
+                                        />
+                                    )}
+                                    <span className="relative z-10">{mode.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <AnimatePresence mode="popLayout" initial={false}>
+                        <motion.p
+                            key={activeBilling.id}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.2 }}
+                            className="text-xs sm:text-sm font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-4 py-1.5 rounded-full text-center"
+                        >
+                            {activeBilling.note}
+                        </motion.p>
+                    </AnimatePresence>
+                </div>
+
+                {/* 6 Tier Cards with 3D Cascade & Featured Glow */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                    {SUBSCRIPTION_TIERS.map((tier, idx) => (
+                        <motion.div
+                            key={tier.name}
+                            initial={{ opacity: 0, y: 26, scale: 0.95 }}
+                            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                            viewport={{ once: true, amount: 0.15 }}
+                            transition={{ delay: idx * 0.06, duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                            whileHover={{ y: -8, transition: { type: 'spring', stiffness: 320, damping: 20 } }}
+                            className={`relative rounded-2xl p-5 border flex flex-col justify-between transition-shadow duration-300 ${
+                                tier.highlight
+                                    ? 'border-emerald-500 bg-gradient-to-b from-emerald-50/90 to-white shadow-xl shadow-emerald-950/10 ring-1 ring-emerald-400/40'
+                                    : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-lg'
+                            }`}
+                        >
+                            <div>
+                                <span
+                                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                                        tier.highlight
+                                            ? 'bg-emerald-700 text-white shadow-sm'
+                                            : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                >
+                                    {tier.badge}
+                                </span>
+                                <h3 className="mt-3 text-lg font-black text-slate-900">{tier.name}</h3>
+                                <p className="mt-2 text-xs text-slate-600 leading-relaxed">{tier.tagline}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={onNavigatePricing || onLogin}
+                                className={`mt-5 w-full py-2.5 rounded-xl text-xs font-extrabold transition-all inline-flex items-center justify-center gap-1 group ${
+                                    tier.highlight
+                                        ? 'bg-gradient-to-r from-emerald-800 to-emerald-600 text-white hover:from-emerald-900 hover:to-emerald-700 shadow-md shadow-emerald-900/20'
+                                        : 'bg-slate-100 text-slate-800 hover:bg-emerald-50 hover:text-emerald-800'
+                                }`}
+                            >
+                                <span>View Plan Details</span>
+                                <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
+                            </button>
+                        </motion.div>
+                    ))}
+                </div>
+
+                <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4, delay: 0.2 }}
+                    className="mt-8 bg-emerald-50/70 rounded-2xl border border-emerald-200 p-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs sm:text-sm font-semibold text-emerald-950"
+                >
+                    <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={15} className="text-emerald-700" /> Flexible Subscriptions &amp; Add-on Packs
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={15} className="text-emerald-700" /> Pro-Rata Mid-Cycle Upgrades
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={15} className="text-emerald-700" /> Indian Financial Year Cycle (April–March)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <FileText size={15} className="text-emerald-700" /> Instant PDF Tax Invoice Generation
+                    </span>
+                </motion.div>
+            </div>
+        </section>
+    );
+}
+
+function EcosystemAndReportsSection() {
+    const [exportType, setExportType] = useState('pdf');
+    const [activeApp, setActiveApp] = useState('cliks');
+
+    return (
+        <section id="sec-reports" className="relative py-20 lg:py-28 bg-gradient-to-b from-slate-50 via-white to-emerald-50/30 border-t border-slate-100 overflow-hidden">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+                {/* SECTION 19 — B2Auth Connected Identity Flow (Horizontal Architectural Strip) */}
+                <motion.div
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.18 }}
+                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    className="rounded-3xl bg-white border border-emerald-200/80 shadow-xl shadow-emerald-950/5 p-6 sm:p-10"
+                >
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                        <div className="lg:col-span-6 space-y-4">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold uppercase">
+                                <Shield size={13} /> Connected Ecosystem
+                            </span>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                                One Secure Identity Across the CLIKS Ecosystem.
+                            </h3>
+                            <p className="text-sm text-slate-600 leading-relaxed">
+                                Access CLIKS Business and connected CLIKS ecosystem tools like Bit-Tool through centralized B2Auth single sign-on.
+                            </p>
+                            <FeatureList
+                                columns={1}
+                                items={[
+                                    'B2Auth single sign-on',
+                                    'Centralized authentication & secure access management',
+                                    'CLIKS ecosystem integration',
+                                    'Integrated CLIKS Business and Bit-Tool authentication'
+                                ]}
+                            />
+                        </div>
+
+                        {/* Interactive B2Auth SSO Visual Hub */}
+                        <div className="lg:col-span-6">
+                            <div className="relative rounded-2xl bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 border border-emerald-100 p-6 flex flex-col items-center gap-5">
+                                {/* Top B2Auth Master Node */}
+                                <motion.div
+                                    animate={{ boxShadow: ['0 0 0 0 rgba(16,185,129,0.2)', '0 0 0 12px rgba(16,185,129,0)', '0 0 0 0 rgba(16,185,129,0)'] }}
+                                    transition={{ duration: 2.6, repeat: Infinity }}
+                                    className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-white border-2 border-emerald-500 shadow-md"
+                                >
+                                    <img src={b2authPng} alt="B2Auth" className="w-7 h-7 object-contain" />
+                                    <div>
+                                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                                            Central Identity Gate
+                                        </div>
+                                        <div className="text-sm font-black text-slate-900">B2Auth Single Sign-On</div>
+                                    </div>
+                                </motion.div>
+
+                                {/* Animated Connector Stem */}
+                                <div className="w-full max-w-xs flex items-center justify-center relative h-6">
+                                    <div className="w-px h-full bg-emerald-300" />
+                                    <div className="absolute bottom-0 left-1/4 right-1/4 h-0.5 border-t-2 border-dashed border-emerald-300" />
+                                </div>
+
+                                {/* Connected Apps Switcher */}
+                                <div className="grid grid-cols-2 gap-4 w-full">
+                                    {[
+                                        { id: 'cliks', name: 'CLIKS Business', desc: 'Books, POS, Inventory & Payroll', img: cliksLogoPng },
+                                        { id: 'bittool', name: 'Bit-Tool', desc: 'Daily Utility Assistant', img: bitToolPng }
+                                    ].map((app) => {
+                                        const isSel = activeApp === app.id;
+                                        return (
+                                            <button
+                                                key={app.id}
+                                                type="button"
+                                                onClick={() => setActiveApp(app.id)}
+                                                onMouseEnter={() => setActiveApp(app.id)}
+                                                className={`text-left p-4 rounded-2xl border transition-all flex items-center gap-3 ${
+                                                    isSel
+                                                        ? 'bg-emerald-700 text-white border-emerald-800 shadow-lg'
+                                                        : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300'
+                                                }`}
+                                            >
+                                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isSel ? 'bg-white' : 'bg-slate-50 border border-slate-100'}`}>
+                                                    <img src={app.img} alt={app.name} className="w-6 h-6 object-contain" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className="text-xs font-extrabold truncate">{app.name}</div>
+                                                    <div className={`text-[10.5px] truncate ${isSel ? 'text-emerald-100' : 'text-slate-500'}`}>
+                                                        {app.desc}
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </motion.div>
+
+                {/* SECTION 20 — Reports & Analytics (Animated Bar Chart + Export Format Switcher) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                    <motion.div
+                        initial={{ opacity: 0, x: -24 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.5 }}
+                        className="lg:col-span-6 order-2 lg:order-1"
+                    >
+                        <MockupFrame title="Business Intelligence &amp; Exports" badge="CSV + PDF">
+                            <div className="space-y-4">
+                                {/* Format Toggle */}
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <span className="text-xs font-extrabold text-slate-700">Live Report Preview</span>
+                                    <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+                                        {['pdf', 'csv'].map((fmt) => (
+                                            <button
+                                                key={fmt}
+                                                type="button"
+                                                onClick={() => setExportType(fmt)}
+                                                className={`px-3 py-1 rounded-lg text-[11px] font-extrabold uppercase transition-all ${
+                                                    exportType === fmt
+                                                        ? 'bg-emerald-700 text-white shadow-sm'
+                                                        : 'text-slate-600 hover:text-slate-900'
+                                                }`}
+                                            >
+                                                {fmt} Statement
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Animated Bar Chart */}
+                                <div className="bg-white rounded-2xl border border-slate-200 p-4">
+                                    <div className="flex items-end justify-between gap-3 h-28 pt-2">
+                                        {[
+                                            { label: 'Sales', h: 86, val: '₹18.4L' },
+                                            { label: 'Purchase', h: 62, val: '₹11.2L' },
+                                            { label: 'Stock Val', h: 74, val: '₹14.6L' },
+                                            { label: 'GST Tax', h: 48, val: '₹2.8L' },
+                                            { label: 'Aging', h: 36, val: '₹1.9L' }
+                                        ].map((bar, i) => (
+                                            <div key={bar.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                                                <span className="text-[10px] font-extrabold text-emerald-700">{bar.val}</span>
+                                                <motion.div
+                                                    initial={{ height: 0 }}
+                                                    whileInView={{ height: `${bar.h}%` }}
+                                                    viewport={{ once: true }}
+                                                    transition={{ duration: 0.6, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                                                    className="w-full max-w-[38px] rounded-t-lg bg-gradient-to-t from-emerald-700 to-emerald-400"
+                                                />
+                                                <span className="text-[10px] font-bold text-slate-500">{bar.label}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <AnimatePresence mode="popLayout" initial={false}>
+                                    <motion.div
+                                        key={exportType}
+                                        initial={{ opacity: 0, y: 6 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -6 }}
+                                        className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs"
+                                    >
+                                        <span className="font-bold text-emerald-900">
+                                            {exportType === 'pdf'
+                                                ? 'Formatted PDF Statements ready for CA & management review'
+                                                : 'Clean CSV Reports ready for Excel & custom tally'}
+                                        </span>
+                                        <span className="font-extrabold text-emerald-700 uppercase">{exportType}</span>
+                                    </motion.div>
+                                </AnimatePresence>
+                            </div>
+                        </MockupFrame>
+                    </motion.div>
+
+                    <motion.div
+                        initial={{ opacity: 0, x: 24 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.5 }}
+                        className="lg:col-span-6 order-1 lg:order-2"
+                    >
+                        <SectionHeader
+                            align="left"
+                            badge="Reports & Analytics"
+                            title="Turn Business Data Into Better Decisions."
+                            subtitle="Centralized sales, purchase, inventory valuation, tax, and aging statements ready for CSV or PDF export."
+                        />
+                        <FeatureList
+                            items={[
+                                'Sales & Purchase reports',
+                                'Inventory valuation & Low-stock alerts',
+                                'GST and tax reports',
+                                'Receivables & Payables aging',
+                                'Downloadable CSV reports',
+                                'Downloadable PDF statements',
+                                'Business analytics',
+                                'Branch-level performance'
+                            ]}
+                        />
+                    </motion.div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+function WhyChooseMarqueeSection({ onLogin }) {
+    const row1 = WHY_CHOOSE_BENEFITS.slice(0, 6);
+    const row2 = WHY_CHOOSE_BENEFITS.slice(6);
+
+    return (
+        <section id="sec-why-cliks" className="py-20 lg:py-28 bg-white border-t border-slate-100 overflow-hidden">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <SectionHeader
+                    badge="Why CLIKS Business"
+                    title="Everything Connected. Nothing Complicated."
+                    subtitle="Replace disconnected spreadsheets and separate tools with one cohesive Indian business operating system."
+                />
+            </div>
+
+            {/* Dual-Track Opposing Infinite Marquee Ribbons */}
+            <div className="space-y-4 py-4">
+                <div className="flex overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+                    <motion.div
+                        animate={{ x: ['0%', '-50%'] }}
+                        transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+                        className="flex gap-4 shrink-0 pr-4"
+                    >
+                        {[...row1, ...row1].map((benefit, idx) => (
+                            <div
+                                key={`${benefit}-${idx}`}
+                                className="inline-flex items-center gap-3 px-5 py-3.5 rounded-full border border-emerald-200/80 bg-emerald-50/50 shadow-sm whitespace-nowrap"
+                            >
+                                <span className="w-7 h-7 rounded-full bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                                    <Sparkles size={13} />
+                                </span>
+                                <span className="text-sm font-extrabold text-slate-900">{benefit}</span>
+                            </div>
+                        ))}
+                    </motion.div>
+                </div>
+
+                <div className="flex overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+                    <motion.div
+                        animate={{ x: ['-50%', '0%'] }}
+                        transition={{ duration: 32, repeat: Infinity, ease: 'linear' }}
+                        className="flex gap-4 shrink-0 pr-4"
+                    >
+                        {[...row2, ...row2].map((benefit, idx) => (
+                            <div
+                                key={`${benefit}-${idx}`}
+                                className="inline-flex items-center gap-3 px-5 py-3.5 rounded-full border border-slate-200 bg-white shadow-sm whitespace-nowrap"
+                            >
+                                <span className="w-7 h-7 rounded-full bg-slate-900 text-emerald-400 flex items-center justify-center shrink-0">
+                                    <CheckCircle2 size={14} />
+                                </span>
+                                <span className="text-sm font-extrabold text-slate-900">{benefit}</span>
+                            </div>
+                        ))}
+                    </motion.div>
+                </div>
+            </div>
+
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 text-center">
+                <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={onLogin}
+                    className="px-8 py-4 rounded-full bg-gradient-to-r from-emerald-800 to-emerald-600 hover:from-emerald-900 hover:to-emerald-700 text-white font-extrabold text-sm inline-flex items-center gap-2 shadow-xl shadow-emerald-900/20"
+                >
+                    Start With CLIKS Business <ArrowRight size={16} />
+                </motion.button>
             </div>
         </section>
     );
@@ -1507,265 +2087,16 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
             <ConnectedFinanceShowcase />
 
             {/* SECTION 16 & 17 — Multi-Branch & Sub-IDs */}
-            <section id="sec-branches" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                        <div className="lg:col-span-6">
-                            <SectionHeader
-                                align="left"
-                                badge="Multi-Branch Operations"
-                                title="One Business. Multiple Branches. Complete Control."
-                                subtitle="Operate multiple showrooms and warehouses under one centralized roof with branch-level metrics and cross-branch customer loyalty."
-                            />
-                            <FeatureList
-                                items={[
-                                    'Create multiple showroom branches',
-                                    'Branch-specific stock',
-                                    'Branch-specific invoice prefixes',
-                                    'Branch-level dashboard',
-                                    'Cross-branch customer loyalty',
-                                    'Separate warehouse management',
-                                    'Centralized business overview',
-                                    'Branch-level performance tracking'
-                                ]}
-                            />
-                        </div>
-                        <div className="lg:col-span-6">
-                            <MockupFrame title="Multi-Branch Showroom Control" badge="Consolidated View">
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                                    {[
-                                        { name: 'Main Showroom', prefix: 'INV-MAIN-', stock: '1,420 items', rev: '₹24.2L' },
-                                        { name: 'Anna Nagar Branch', prefix: 'INV-AN-', stock: '680 items', rev: '₹15.8L' },
-                                        { name: 'Central Warehouse', prefix: 'WH-01', stock: '3,100 items', rev: 'Stock Hub' }
-                                    ].map((br) => (
-                                        <div key={br.name} className="bg-white rounded-xl border border-slate-200 p-3.5">
-                                            <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                                                <Building2 size={14} className="text-emerald-700" />
-                                                <span className="truncate">{br.name}</span>
-                                            </div>
-                                            <div className="mt-2 text-[11px] text-slate-500">Prefix: {br.prefix}</div>
-                                            <div className="text-[11px] text-slate-500">Stock: {br.stock}</div>
-                                            <div className="mt-2 text-sm font-extrabold text-emerald-700">{br.rev}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </MockupFrame>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-8 border-t border-slate-200">
-                        <div className="lg:col-span-6 order-2 lg:order-1">
-                            <PermissionsMockup />
-                        </div>
-                        <div className="lg:col-span-6 order-1 lg:order-2">
-                            <SectionHeader
-                                align="left"
-                                badge="Access & Sub-IDs"
-                                title="Give Every Team Member the Right Access."
-                                subtitle="Create dedicated staff Sub-IDs with owner-controlled module-by-module permissions."
-                            />
-                            <FeatureList
-                                items={[
-                                    'Create multiple staff Sub-IDs',
-                                    'Module-wise access control',
-                                    'Dashboard, POS & Inventory permissions',
-                                    'Finance, HR & Reports permissions',
-                                    'Owner-controlled permissions',
-                                    'Restricted access based on employee roles'
-                                ]}
-                            />
-                        </div>
-                    </div>
-                </div>
-            </section>
+            <MultiBranchAccessCenter />
 
             {/* SECTION 18 — Subscription Plans & Add-ons */}
-            <section id="sec-pricing" className="py-16 lg:py-24 bg-white border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <SectionHeader
-                        badge="Subscriptions & Add-ons"
-                        title="Flexible Plans That Grow With Your Business."
-                        subtitle="Choose the workspace tier that matches your business stage — with add-on packs, pro-rata mid-cycle upgrades, Indian Financial Year billing cycle (April–March), and instant PDF tax invoices."
-                    />
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                        {SUBSCRIPTION_TIERS.map((tier, idx) => (
-                            <motion.div
-                                key={tier.name}
-                                initial={{ opacity: 0, y: 16 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: idx * 0.05 }}
-                                whileHover={{ y: -4 }}
-                                className={`rounded-2xl p-5 border flex flex-col justify-between transition-all ${
-                                    tier.highlight
-                                        ? 'border-emerald-600 bg-emerald-50/50 shadow-lg shadow-emerald-950/10'
-                                        : 'border-slate-200 bg-white'
-                                }`}
-                            >
-                                <div>
-                                    <span
-                                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                                            tier.highlight
-                                                ? 'bg-emerald-700 text-white'
-                                                : 'bg-slate-100 text-slate-600'
-                                        }`}
-                                    >
-                                        {tier.badge}
-                                    </span>
-                                    <h3 className="mt-3 text-lg font-extrabold text-slate-900">{tier.name}</h3>
-                                    <p className="mt-2 text-xs text-slate-600 leading-relaxed">{tier.tagline}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={onNavigatePricing || onLogin}
-                                    className={`mt-5 w-full py-2 rounded-xl text-xs font-bold transition-colors ${
-                                        tier.highlight
-                                            ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                                            : 'bg-slate-100 text-slate-800 hover:bg-emerald-50 hover:text-emerald-800'
-                                    }`}
-                                >
-                                    View Plan Details
-                                </button>
-                            </motion.div>
-                        ))}
-                    </div>
-
-                    <div className="mt-8 bg-emerald-50/60 rounded-2xl border border-emerald-200 p-5 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs sm:text-sm font-semibold text-emerald-950">
-                        <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 size={15} className="text-emerald-700" /> Flexible Subscriptions &amp; Add-on Packs
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 size={15} className="text-emerald-700" /> Pro-Rata Mid-Cycle Upgrades
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                            <CheckCircle2 size={15} className="text-emerald-700" /> Indian Financial Year Cycle (April–March)
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                            <FileText size={15} className="text-emerald-700" /> Instant PDF Tax Invoice Generation
-                        </span>
-                    </div>
-                </div>
-            </section>
+            <PricingShowcase onLogin={onLogin} onNavigatePricing={onNavigatePricing} />
 
             {/* SECTION 19 & 20 — Security / Connected Ecosystem + Reports & Analytics */}
-            <section id="sec-reports" className="py-16 lg:py-24 bg-slate-50 border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    <motion.div
-                        initial={{ opacity: 0, y: 18 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col justify-between"
-                    >
-                        <div>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold uppercase mb-4">
-                                <Shield size={13} /> Connected Ecosystem
-                            </span>
-                            <h3 className="text-2xl font-extrabold text-slate-900">
-                                One Secure Identity Across the CLIKS Ecosystem.
-                            </h3>
-                            <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
-                                Access CLIKS Business and connected CLIKS ecosystem tools like Bit-Tool through centralized B2Auth single sign-on.
-                            </p>
-                            <div className="mt-5">
-                                <FeatureList
-                                    columns={1}
-                                    items={[
-                                        'B2Auth single sign-on',
-                                        'Centralized authentication & secure access management',
-                                        'CLIKS ecosystem integration',
-                                        'Integrated CLIKS Business and Bit-Tool authentication'
-                                    ]}
-                                />
-                            </div>
-                        </div>
-                        <div className="mt-6 pt-5 border-t border-slate-100 flex items-center gap-4 flex-wrap">
-                            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
-                                <img src={b2authPng} alt="B2Auth" className="w-5 h-5 object-contain" />
-                                B2Auth SSO
-                            </div>
-                            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
-                                <img src={cliksLogoPng} alt="CLIKS Business" className="w-5 h-5 object-contain" />
-                                CLIKS Business
-                            </div>
-                            <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
-                                <img src={bitToolPng} alt="Bit-Tool" className="w-5 h-5 object-contain" />
-                                Bit-Tool
-                            </div>
-                        </div>
-                    </motion.div>
-
-                    <motion.div
-                        initial={{ opacity: 0, y: 18 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.1 }}
-                        className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm"
-                    >
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-bold uppercase mb-4">
-                            <BarChart3 size={13} /> Reports &amp; Analytics
-                        </span>
-                        <h3 className="text-2xl font-extrabold text-slate-900">
-                            Turn Business Data Into Better Decisions.
-                        </h3>
-                        <p className="mt-2.5 text-sm text-slate-600 leading-relaxed mb-5">
-                            Centralized sales, purchase, inventory valuation, tax, and aging statements ready for CSV or PDF export.
-                        </p>
-                        <FeatureList
-                            items={[
-                                'Sales & Purchase reports',
-                                'Inventory valuation & Low-stock alerts',
-                                'GST and tax reports',
-                                'Receivables & Payables aging',
-                                'Downloadable CSV reports',
-                                'Downloadable PDF statements',
-                                'Business analytics',
-                                'Branch-level performance'
-                            ]}
-                        />
-                    </motion.div>
-                </div>
-            </section>
+            <EcosystemAndReportsSection />
 
             {/* SECTION 21 — Why Choose CLIKS Business? */}
-            <section id="sec-why-cliks" className="py-16 lg:py-24 bg-white border-t border-slate-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <SectionHeader
-                        badge="Why CLIKS Business"
-                        title="Everything Connected. Nothing Complicated."
-                        subtitle="Replace disconnected spreadsheets and separate tools with one cohesive Indian business operating system."
-                    />
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {WHY_CHOOSE_BENEFITS.map((benefit, idx) => (
-                            <motion.div
-                                key={benefit}
-                                initial={{ opacity: 0, y: 12 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: idx * 0.03 }}
-                                whileHover={{ y: -2, borderColor: '#10B981' }}
-                                className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 bg-slate-50/70 transition-colors"
-                            >
-                                <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center shrink-0">
-                                    <Sparkles size={15} />
-                                </div>
-                                <span className="text-sm font-bold text-slate-900">{benefit}</span>
-                            </motion.div>
-                        ))}
-                    </div>
-                    <div className="mt-10 text-center">
-                        <motion.button
-                            type="button"
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.98 }}
-                            onClick={onLogin}
-                            className="px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 hover:from-emerald-900 hover:to-emerald-700 text-white font-bold text-sm inline-flex items-center gap-2 shadow-lg shadow-emerald-900/20"
-                        >
-                            Start With CLIKS Business <ArrowRight size={16} />
-                        </motion.button>
-                    </div>
-                </div>
-            </section>
+            <WhyChooseMarqueeSection onLogin={onLogin} />
         </>
     );
 };
