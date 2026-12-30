@@ -415,7 +415,7 @@ const CONNECTED_TOOL_PREVIEWS = {
         metricValue: '24 Settled',
         rows: [
             { title: 'Ramesh Traders', sub: 'Peer transfer • Verified', val: '+₹4,200', badge: 'Settled' },
-            { title: 'Ananya S.', sub: 'Shared store supply', val: '₹1,150', badge: 'Pending' }
+            { title: 'Ananya S.', sub: 'Shared expense', val: '₹1,150', badge: 'Pending' }
         ]
     },
     'pay-transaction': {
@@ -423,8 +423,8 @@ const CONNECTED_TOOL_PREVIEWS = {
         metricLabel: 'Monthly Entries',
         metricValue: '148 Logged',
         rows: [
-            { title: 'Store Counter Inflow', sub: 'Income • Retail Sales', val: '+₹18,900', badge: 'Cleared' },
-            { title: 'Courier & Packaging', sub: 'Expense • Logistics', val: '-₹1,450', badge: 'Tagged' }
+            { title: 'Monthly Salary Credit', sub: 'Income • HDFC Bank', val: '+₹1,20,000', badge: 'Cleared' },
+            { title: 'Groceries & Utilities', sub: 'Expense • Needs Bucket', val: '-₹3,840', badge: 'Tagged' }
         ]
     },
     'pay-segregation': {
@@ -432,9 +432,9 @@ const CONNECTED_TOOL_PREVIEWS = {
         metricLabel: 'Allocated Reserves',
         metricValue: '3 Buckets',
         bars: [
-            { label: 'GST & Tax Reserve', pct: 35, amt: '₹1,05,000' },
-            { label: 'Inventory Restock', pct: 45, amt: '₹1,35,000' },
-            { label: 'Operating Buffer', pct: 20, amt: '₹60,000' }
+            { label: 'Needs & Bills', pct: 50, amt: '₹60,000' },
+            { label: 'Savings & Goals', pct: 30, amt: '₹36,000' },
+            { label: 'Wants & Buffer', pct: 20, amt: '₹24,000' }
         ]
     },
     'pay-split': {
@@ -442,8 +442,8 @@ const CONNECTED_TOOL_PREVIEWS = {
         metricLabel: 'Group Expense',
         metricValue: '₹3,600 ÷ 3',
         rows: [
-            { title: 'Team Travel & Stay', sub: '3 Members • ₹1,200 each', val: '2 Paid', badge: 'Active' },
-            { title: 'Office Utility Split', sub: 'Equal share • Auto-tracked', val: '₹1,200', badge: 'Settled' }
+            { title: 'Goa Trip & Stay', sub: '3 Members • ₹1,200 each', val: '2 Paid', badge: 'Active' },
+            { title: 'Flat Utility Split', sub: 'Equal share • Auto-tracked', val: '₹1,200', badge: 'Settled' }
         ]
     },
     'pay-planner': {
@@ -451,17 +451,17 @@ const CONNECTED_TOOL_PREVIEWS = {
         metricLabel: 'Upcoming Goals',
         metricValue: 'On Track',
         rows: [
-            { title: 'Quarterly GST Reserve', sub: 'Target Date: 20th', val: '82% Funded', badge: 'Goal' },
-            { title: 'Vendor Invoice Payout', sub: 'Scheduled Auto-Reminder', val: '₹24,500', badge: 'Planned' }
+            { title: 'Education & Life Plan', sub: 'Target Milestone', val: '82% Funded', badge: 'Goal' },
+            { title: 'Recurring EMI Payout', sub: 'Scheduled Auto-Reminder', val: '₹18,500', badge: 'Planned' }
         ]
     },
     'pay-falc': {
         tag: 'Built-In Financial Calculators',
         metricLabel: '5 Calculators',
         metricValue: 'EMI • GST • SIP',
-        chips: ['EMI Calculator', 'GST Calculator', 'SIP Calculator', 'Profit Margin Calculator', 'Discount & Markup'],
+        chips: ['EMI Calculator', 'GST Calculator', 'SIP Calculator', 'Income Tax Calculator', 'PPF & FD'],
         rows: [
-            { title: 'Sample GST Calculation', sub: 'Base ₹10,000 + 18% GST', val: '₹11,800', badge: 'Instant' }
+            { title: 'Sample SIP Projection', sub: '₹15,000/mo @ 12% for 10Y', val: '₹34.8L', badge: 'Instant' }
         ]
     }
 };
@@ -633,23 +633,9 @@ function ConnectedFinanceShowcase() {
                         const isActive = tool.id === activeId;
                         const pos = CONSTELLATION_POSITIONS[idx];
                         return (
-                            <motion.button
+                            <div
                                 key={tool.id}
-                                type="button"
-                                onClick={() => handleSelectTool(idx, tool.id)}
-                                onMouseEnter={() => setActiveId(tool.id)}
-                                initial={{ opacity: 0, scale: 0.85 }}
-                                whileInView={{ opacity: 1, scale: 1 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: idx * 0.06, type: 'spring', stiffness: 260, damping: 20 }}
-                                whileHover={{ scale: 1.06, y: -3 }}
-                                className={`absolute z-20 flex items-center gap-3 px-4 py-3 rounded-full border transition-all ${
-                                    pos.centerX ? '-translate-x-1/2' : ''
-                                } ${
-                                    isActive
-                                        ? 'bg-emerald-700 text-white border-emerald-800 shadow-xl shadow-emerald-900/25'
-                                        : 'bg-white/95 text-slate-800 border-slate-200 hover:border-emerald-300 shadow-md shadow-slate-900/5'
-                                }`}
+                                className={`absolute z-20 ${pos.centerX ? '-translate-x-1/2' : ''}`}
                                 style={{
                                     top: pos.top,
                                     bottom: pos.bottom,
@@ -657,21 +643,37 @@ function ConnectedFinanceShowcase() {
                                     right: pos.right
                                 }}
                             >
-                                <span
-                                    className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                                        isActive ? 'bg-white/20 text-white' : 'bg-emerald-50'
+                                <motion.button
+                                    type="button"
+                                    onClick={() => handleSelectTool(idx, tool.id)}
+                                    onMouseEnter={() => setActiveId(tool.id)}
+                                    initial={{ opacity: 0, scale: 0.85 }}
+                                    whileInView={{ opacity: 1, scale: 1 }}
+                                    viewport={{ once: true }}
+                                    transition={{ delay: idx * 0.06, type: 'spring', stiffness: 260, damping: 20 }}
+                                    whileHover={{ scale: 1.06, y: -3 }}
+                                    className={`flex items-center gap-3 px-4 py-3 rounded-full border transition-all whitespace-nowrap ${
+                                        isActive
+                                            ? 'bg-emerald-700 text-white border-emerald-800 shadow-xl shadow-emerald-900/25'
+                                            : 'bg-white/95 text-slate-800 border-slate-200 hover:border-emerald-300 shadow-md shadow-slate-900/5'
                                     }`}
-                                    style={!isActive ? { color: tool.color } : undefined}
                                 >
-                                    <Icon size={17} />
-                                </span>
-                                <div className="text-left pr-1">
-                                    <div className="text-sm font-extrabold leading-tight">{tool.name}</div>
-                                    <div className={`text-[10.5px] font-semibold ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
-                                        {CONNECTED_TOOL_PREVIEWS[tool.id]?.metricValue}
+                                    <span
+                                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                                            isActive ? 'bg-white/20 text-white' : 'bg-emerald-50'
+                                        }`}
+                                        style={!isActive ? { color: tool.color } : undefined}
+                                    >
+                                        <Icon size={17} />
+                                    </span>
+                                    <div className="text-left pr-1">
+                                        <div className="text-sm font-extrabold leading-tight">{tool.name}</div>
+                                        <div className={`text-[10.5px] font-semibold ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
+                                            {CONNECTED_TOOL_PREVIEWS[tool.id]?.metricValue}
+                                        </div>
                                     </div>
-                                </div>
-                            </motion.button>
+                                </motion.button>
+                            </div>
                         );
                     })}
 
