@@ -213,11 +213,11 @@ export const PAYMENTS_TOOLS = [
         color: '#7C3AED'
     },
     {
-        id: 'pay-split',
-        name: 'Split & Collect',
-        description: 'Split bills and expenses among groups and track every settlement effortlessly.',
-        icon: Split,
-        color: '#BE123C'
+        id: 'pay-falc',
+        name: 'Falc',
+        description: 'Built-in EMI, GST, SIP, Profit Margin, and business financial calculators.',
+        icon: Calculator,
+        color: '#047857'
     },
     {
         id: 'pay-planner',
@@ -227,11 +227,11 @@ export const PAYMENTS_TOOLS = [
         color: '#B45309'
     },
     {
-        id: 'pay-falc',
-        name: 'Falc',
-        description: 'Built-in EMI, GST, SIP, Profit Margin, and business financial calculators.',
-        icon: Calculator,
-        color: '#047857'
+        id: 'pay-split',
+        name: 'Split & Collect',
+        description: 'Split bills and expenses among groups and track every settlement effortlessly.',
+        icon: Split,
+        color: '#BE123C'
     }
 ];
 

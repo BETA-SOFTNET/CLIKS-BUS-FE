@@ -4379,69 +4379,6 @@ const BusinessPOS = () => {
                                 </button>
                             )}
                         </div>
-
-                        {/* Grid / List View Switcher */}
-                        <div
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                background: '#F1F5F9',
-                                border: '1.5px solid #CBD5E1',
-                                borderRadius: '10px',
-                                padding: '2px',
-                                height: '40px',
-                                boxSizing: 'border-box',
-                                gap: '2px',
-                                flexShrink: 0
-                            }}
-                            role="group"
-                            aria-label="Product catalog view mode"
-                        >
-                            <button
-                                type="button"
-                                onClick={() => handleChangeProductViewMode('grid')}
-                                title="Grid View"
-                                aria-pressed={productViewMode === 'grid'}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: productViewMode === 'grid' ? '#FFFFFF' : 'transparent',
-                                    color: productViewMode === 'grid' ? '#047857' : '#64748B',
-                                    boxShadow: productViewMode === 'grid' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
-                            >
-                                <LayoutGrid size={16} strokeWidth={2.2} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleChangeProductViewMode('list')}
-                                title="List View"
-                                aria-pressed={productViewMode === 'list'}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: productViewMode === 'list' ? '#FFFFFF' : 'transparent',
-                                    color: productViewMode === 'list' ? '#047857' : '#64748B',
-                                    boxShadow: productViewMode === 'list' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
-                            >
-                                <List size={16} strokeWidth={2.2} />
-                            </button>
-                        </div>
                     </div>
 
                     {/* Top Filtering Row (Warehouse, Search, Categories) */}
@@ -10357,69 +10294,6 @@ const BusinessPOS = () => {
                                     })}
                                 </div>
                             )}
-                        </div>
-
-                        {/* Grid / List View Switcher */}
-                        <div
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                background: '#F1F5F9',
-                                border: '1.5px solid #CBD5E1',
-                                borderRadius: '10px',
-                                padding: '2px',
-                                height: '40px',
-                                boxSizing: 'border-box',
-                                gap: '2px',
-                                flexShrink: 0
-                            }}
-                            role="group"
-                            aria-label="Product catalog view mode"
-                        >
-                            <button
-                                type="button"
-                                onClick={() => handleChangeProductViewMode('grid')}
-                                title="Grid View"
-                                aria-pressed={productViewMode === 'grid'}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: productViewMode === 'grid' ? '#FFFFFF' : 'transparent',
-                                    color: productViewMode === 'grid' ? '#047857' : '#64748B',
-                                    boxShadow: productViewMode === 'grid' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
-                            >
-                                <LayoutGrid size={16} strokeWidth={2.2} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleChangeProductViewMode('list')}
-                                title="List View"
-                                aria-pressed={productViewMode === 'list'}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: productViewMode === 'list' ? '#FFFFFF' : 'transparent',
-                                    color: productViewMode === 'list' ? '#047857' : '#64748B',
-                                    boxShadow: productViewMode === 'list' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
-                            >
-                                <List size={16} strokeWidth={2.2} />
-                            </button>
                         </div>
                     </div>
                 </div>
