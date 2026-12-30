@@ -239,7 +239,7 @@ export const SUBSCRIPTION_TIERS = [
     {
         name: 'Trial',
         badge: 'Full Exploration',
-        tagline: 'Experience the 10-solution ecosystem with full workflow access.',
+        tagline: 'Experience the unified ecosystem with full workflow access.',
         highlight: false
     },
     {
@@ -269,13 +269,13 @@ export const SUBSCRIPTION_TIERS = [
     {
         name: 'Elite Suite',
         badge: 'Complete Ecosystem',
-        tagline: 'Full 10-solution power for multi-branch enterprises and high volume.',
+        tagline: 'Full platform power for multi-branch enterprises and high volume.',
         highlight: false
     }
 ];
 
 export const WHY_CHOOSE_BENEFITS = [
-    '10 integrated business solutions',
+    'All-in-one integrated business solutions',
     'One centralized platform',
     'Complete business operations management',
     'Indian GST-oriented workflows',

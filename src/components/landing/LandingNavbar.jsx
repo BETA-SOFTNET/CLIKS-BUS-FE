@@ -346,7 +346,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                                                 onClick={() => handleSectionClick('sec-products')}
                                                 className="text-xs font-extrabold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition-colors"
                                             >
-                                                Explore All 10 <ArrowRight size={13} />
+                                                Explore All Modules <ArrowRight size={13} />
                                             </button>
                                         </div>
                                         <div className="grid grid-cols-1 gap-2">
@@ -487,7 +487,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                                         onClick={() => handleSectionClick('sec-products')}
                                         className="text-[11px] font-extrabold text-emerald-700 inline-flex items-center gap-1"
                                     >
-                                        Explore All 10 <ArrowRight size={11} />
+                                        Explore All Modules <ArrowRight size={11} />
                                     </button>
                                 </div>
                                 <div className="grid grid-cols-2 gap-2">

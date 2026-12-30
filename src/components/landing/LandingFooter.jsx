@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
-import logoPng from '../../assets/cliks.png';
+import logoPng from '../../assets/cliks6.png';
 import { PRODUCTS_10 } from './landingData';
 
 const LandingFooter = ({ onLogin, scrollToSection }) => {
@@ -27,7 +27,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                     className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
                 >
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-5">
-                        <ShieldCheck size={14} /> 10 Integrated Solutions • One Platform
+                        <ShieldCheck size={14} /> Integrated Business Modules • One Platform
                     </span>
                     <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight">
                         Ready to Simplify Your Entire Business?
@@ -62,7 +62,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-slate-800">
                         <div className="lg:col-span-4 space-y-4">
                             <div className="flex items-center gap-2.5">
-                                <img src={logoPng} alt="CLIKS Business Logo" className="w-9 h-9 object-contain" />
+                                <img src={logoPng} alt="CLIKS Business Logo" className="w-12 h-12 object-contain" />
                                 <div>
                                     <span className="text-lg font-extrabold text-white block leading-tight">
                                         CLIKS Business
@@ -85,7 +85,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
 
                         <div className="lg:col-span-4">
                             <h4 className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">
-                                10 Integrated Products
+                                Business Modules
                             </h4>
                             <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                                 {PRODUCTS_10.map((p) => (
@@ -183,7 +183,17 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
 
                     <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
                         <span>© {new Date().getFullYear()} CLIKS Business. All rights reserved.</span>
-                        <span>Built for Indian Businesses • Powered by B2Auth</span>
+                        <span>
+                            Built for Indian Businesses • Powered by{' '}
+                            <a
+                                href="https://beta-softnet.com"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-blue-400 hover:text-blue-300 font-bold underline decoration-blue-400/50 underline-offset-4 transition-colors"
+                            >
+                                BETA
+                            </a>
+                        </span>
                     </div>
                 </div>
             </footer>

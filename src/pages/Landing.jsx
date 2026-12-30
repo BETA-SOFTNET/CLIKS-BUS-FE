@@ -183,7 +183,7 @@ const Landing = () => {
             className="min-h-screen bg-white text-slate-900 overflow-x-clip relative"
             style={{ fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif" }}
         >
-            {/* Section 1: Sticky Navigation + 10-Product Mega Menu */}
+            {/* Section 1: Sticky Navigation + Modules Mega Menu */}
             <LandingNavbar
                 scrolled={scrolled}
                 onLogin={handleLogin}
@@ -195,7 +195,7 @@ const Landing = () => {
                 {/* Section 2: Hero + Unified Dashboard Mockup */}
                 <LandingHero onLogin={handleLogin} scrollToSection={scrollToSection} />
 
-                {/* Section 3: 10 Integrated Products Grid */}
+                {/* Section 3: Integrated Business Modules */}
                 <ProductCardsSection scrollToSection={scrollToSection} />
 
                 {/* Sections 4–21: Dedicated Product & Capability Showcases */}
