@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './context/AuthContext'
 import { BranchProvider } from './context/BranchContext'
 import { CurrencyProvider } from './context/CurrencyContext'
+import { RegionProvider } from './context/RegionContext'
 import { LanguageProvider } from './context/LanguageContext'
 import './styles/tokens.css'
 import './index.css'
@@ -38,9 +39,11 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <BranchProvider>
           <CurrencyProvider>
-            <LanguageProvider>
-              <App />
-            </LanguageProvider>
+            <RegionProvider>
+              <LanguageProvider>
+                <App />
+              </LanguageProvider>
+            </RegionProvider>
           </CurrencyProvider>
         </BranchProvider>
       </AuthProvider>

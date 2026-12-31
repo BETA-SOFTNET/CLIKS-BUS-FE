@@ -4,8 +4,12 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import logoPng from '../../assets/cliks6.png';
 import { PRODUCTS_10 } from './landingData';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
 
 const LandingFooter = ({ onLogin, scrollToSection }) => {
+    const { isEurope, language } = useRegion();
+    const copy = getLandingCopy(language).footer;
     return (
         <>
             {/* SECTION 22 — Final CTA */}
@@ -27,14 +31,13 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                     className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center"
                 >
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-5">
-                        <ShieldCheck size={14} /> Integrated Business Modules • One Platform
+                        <ShieldCheck size={14} /> {isEurope ? copy.ctaBadgeEU : copy.ctaBadgeIN}
                     </span>
                     <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight">
-                        Ready to Simplify Your Entire Business?
+                        {copy.ctaTitle}
                     </h2>
                     <p className="mt-4 text-base sm:text-lg text-emerald-100/80 max-w-2xl mx-auto leading-relaxed">
-                        Bring your accounting, inventory, procurement, payroll, POS, customer management,
-                        and business operations together with CLIKS Business.
+                        {copy.ctaSubtitle}
                     </p>
                     <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
                         <motion.button
@@ -44,13 +47,13 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                             onClick={onLogin}
                             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-xl shadow-emerald-950/50 inline-flex items-center justify-center gap-2 transition-all"
                         >
-                            Get Started <ArrowRight size={18} />
+                            {copy.ctaPrimary} <ArrowRight size={18} />
                         </motion.button>
                         <a
                             href="mailto:support@cliksbusiness.com?subject=CLIKS%20Business%20Sales%20Inquiry"
                             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-all"
                         >
-                            <Mail size={17} /> Contact Sales
+                            <Mail size={17} /> {copy.ctaSecondary}
                         </a>
                     </div>
                 </motion.div>
@@ -184,7 +187,7 @@ const LandingFooter = ({ onLogin, scrollToSection }) => {
                     <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
                         <span>© {new Date().getFullYear()} CLIKS Business. All rights reserved.</span>
                         <span>
-                            Built for Indian Businesses • Powered by{' '}
+                            {isEurope ? copy.builtForEU : copy.builtForIN} • Powered by{' '}
                             <a
                                 href="https://beta-softnet.com"
                                 target="_blank"

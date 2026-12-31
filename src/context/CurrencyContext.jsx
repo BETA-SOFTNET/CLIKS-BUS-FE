@@ -71,7 +71,7 @@ export const CurrencyProvider = ({ children }) => {
 
         const num = parseFloat(amount || 0);
         if (isNaN(num)) return `${currency.symbol || '₹'}0`;
-        const locale = currency.code === 'INR' ? 'en-IN' : 'en-US';
+        const locale = currency.locale || (currency.code === 'INR' ? 'en-IN' : 'en-IE');
         const hasDecimals = Math.abs(num % 1) > 0.0001;
         const minDigits = options.minimumFractionDigits !== undefined 
             ? options.minimumFractionDigits 

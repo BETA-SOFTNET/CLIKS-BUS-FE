@@ -1,5 +1,7 @@
 import React, { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
 import {
     ArrowRight,
     Layers,
@@ -25,6 +27,8 @@ const HERO_HIGHLIGHTS = [
 
 const LandingHero = ({ onLogin, scrollToSection }) => {
     const heroRef = useRef(null);
+    const { isEurope, language, formatRegionalAmount } = useRegion();
+    const copy = getLandingCopy(language).hero;
     const { scrollYProgress } = useScroll({
         target: heroRef,
         offset: ['start start', 'end start']
@@ -74,20 +78,18 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                         className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-950 text-emerald-100 text-xs font-bold mb-6 shadow-md shadow-emerald-950/15"
                     >
                         <Sparkles size={13} className="text-amber-300" />
-                        India’s Unified Business Management Ecosystem
+                        {isEurope ? copy.badgeEU : copy.badgeIN}
                     </motion.div>
 
                     <h1 className="text-3xl sm:text-5xl lg:text-[3.55rem] font-black tracking-tight text-slate-900 leading-[1.1]">
-                        One Platform. Every Business Operation.{' '}
+                        {copy.titlePrefix}{' '}
                         <span className="bg-gradient-to-r from-emerald-800 via-emerald-600 to-teal-600 bg-clip-text text-transparent">
-                            Simplified.
+                            {copy.titleHighlight}
                         </span>
                     </h1>
 
                     <p className="mt-5 text-base sm:text-lg text-slate-600 leading-relaxed max-w-3xl mx-auto">
-                        Manage your entire business from one powerful platform. From accounting, GST billing,
-                        inventory, procurement, and payroll to customer management and marketing — CLIKS Business
-                        brings everything together.
+                        {isEurope ? copy.subtitleEU : copy.subtitleIN}
                     </p>
 
                     {/* Staggered Highlight Pills */}
@@ -113,7 +115,7 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white border border-emerald-100 text-xs font-bold text-slate-700 shadow-sm transition-colors"
                                 >
                                     <Icon size={14} className="text-emerald-700 shrink-0" />
-                                    {item.text}
+                                    {item.text === 'GST-Ready Operations' ? (isEurope ? copy.taxChipEU : copy.taxChipIN) : item.text}
                                 </motion.span>
                             );
                         })}
@@ -128,7 +130,7 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                             onClick={onLogin}
                             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-600 hover:from-emerald-900 hover:to-emerald-700 text-white font-bold text-sm sm:text-base shadow-xl shadow-emerald-900/25 inline-flex items-center justify-center gap-2 transition-all"
                         >
-                            Get Started <ArrowRight size={18} />
+                            {copy.ctaPrimary} <ArrowRight size={18} />
                         </motion.button>
                         <motion.button
                             type="button"
@@ -137,7 +139,7 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                             onClick={() => scrollToSection('sec-products')}
                             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white hover:bg-emerald-50/70 text-emerald-900 border border-emerald-200 font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-sm transition-all"
                         >
-                            Explore All Products
+                            {copy.ctaSecondary}
                         </motion.button>
                     </div>
                 </motion.div>
@@ -156,8 +158,12 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                             <Receipt size={18} />
                         </div>
                         <div className="text-left">
-                            <div className="text-[11px] font-bold text-slate-500">Live GST Invoice</div>
-                            <div className="text-xs font-extrabold text-emerald-800">CGST + SGST Auto-Split</div>
+                            <div className="text-[11px] font-bold text-slate-500">
+                                {isEurope ? 'Live EU VAT Invoice' : 'Live GST Invoice'}
+                            </div>
+                            <div className="text-xs font-extrabold text-emerald-800">
+                                {isEurope ? 'VAT & Reverse Charge' : 'CGST + SGST Auto-Split'}
+                            </div>
                         </div>
                     </motion.div>
 
@@ -211,31 +217,31 @@ const LandingHero = ({ onLogin, scrollToSection }) => {
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                 {[
                                     {
-                                        label: 'Total Revenue',
-                                        val: '₹48,92,400',
+                                        label: copy.totalRevenue,
+                                        val: formatRegionalAmount(4892400),
                                         sub: 'POS + B2B Sales Invoices',
                                         icon: TrendingUp,
                                         accent: 'text-emerald-700',
                                         bg: 'bg-emerald-50'
                                     },
                                     {
-                                        label: 'Total Expenses',
-                                        val: '₹19,34,150',
+                                        label: copy.totalExpenses,
+                                        val: formatRegionalAmount(1934150),
                                         sub: 'Procurement, Payroll & OpEx',
                                         icon: TrendingDown,
                                         accent: 'text-amber-700',
                                         bg: 'bg-amber-50'
                                     },
                                     {
-                                        label: 'Profit Overview',
-                                        val: '₹29,58,250',
+                                        label: copy.netProfit,
+                                        val: formatRegionalAmount(2958250),
                                         sub: 'Net Operating Margin',
                                         icon: BarChart3,
                                         accent: 'text-teal-700',
                                         bg: 'bg-teal-50'
                                     },
                                     {
-                                        label: 'Inventory Summary',
+                                        label: copy.inventoryItems,
                                         val: '2,480 SKUs',
                                         sub: 'Main Showroom + Warehouse',
                                         icon: Package,

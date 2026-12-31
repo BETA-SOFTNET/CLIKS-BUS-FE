@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import logoPng from '../assets/cliks.png';
 import { useAuth } from '../context';
+import { useRegion } from '../context/RegionContext';
 import referralService from '../services/referralService';
 import LandingNavbar from '../components/landing/LandingNavbar';
 import LandingHero from '../components/landing/LandingHero';
@@ -17,6 +18,7 @@ const Landing = () => {
     const [scrolled, setScrolled] = useState(false);
 
     const { isAuthenticated, ssoLogin } = useAuth();
+    const { buildOAuthState } = useRegion();
     const [isProcessingAuth, setIsProcessingAuth] = useState(false);
     const [authError, setAuthError] = useState('');
     const [processedCode, setProcessedCode] = useState(null);
@@ -115,7 +117,7 @@ const Landing = () => {
 
     const handleLogin = (e) => {
         if (e) e.preventDefault();
-        const state = 'cliks-business-auth-state';
+        const state = encodeURIComponent(buildOAuthState('cliks-business-auth-state'));
         const redirectUri = encodeURIComponent(window.location.origin + '/');
         window.location.href =
             `${BNX_AUTH_URL}/?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&state=${state}&mode=business`;

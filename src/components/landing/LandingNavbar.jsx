@@ -8,6 +8,9 @@ import bnxlogo from '../../assets/bnx-remove.png'
 import clikslogo from '../../assets/cliks2.png'
 import cliksbusinesslogo from '../../assets/cliks6.png'
 import { PRODUCTS_10 } from './landingData';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
+import RegionLanguageSelector from './RegionLanguageSelector';
 
 const BETA_PUBLIC_APPS = [
     {
@@ -54,6 +57,8 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
     const navRef = useRef(null);
 
     const featuredModules = PRODUCTS_10.filter((p) => FEATURED_MODULE_IDS.includes(p.id));
+    const { language } = useRegion();
+    const copy = getLandingCopy(language).nav;
 
     useEffect(() => {
         const handleClickOutside = (e) => {
@@ -72,13 +77,13 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
     };
 
     const betaLinks = [
-        { label: 'Experience', target: 'sec-why-cliks' },
-        { label: 'Support', target: 'sec-final-cta' }
+        { label: copy.experience, target: 'sec-why-cliks' },
+        { label: copy.support, target: 'sec-final-cta' }
     ];
 
     const businessLinks = [
-        { label: 'Pricing', target: 'sec-pricing' },
-        { label: 'Contact Us', target: 'sec-final-cta' }
+        { label: copy.pricing, target: 'sec-pricing' },
+        { label: copy.contactUs, target: 'sec-final-cta' }
     ];
 
     return (
@@ -121,7 +126,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                                         : 'text-slate-700 hover:text-emerald-800 hover:bg-emerald-50/60 border border-transparent'
                                 }`}
                             >
-                                <span>Products</span>
+                                <span>{copy.products}</span>
                                 <ChevronDown
                                     size={15}
                                     className={`transition-transform duration-200 ${activeMenu === 'beta' ? 'rotate-180' : ''}`}
@@ -315,7 +320,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                                         : 'text-slate-700 hover:text-emerald-800 hover:bg-emerald-50/60 border border-transparent'
                                 }`}
                             >
-                                <span>Modules</span>
+                                <span>{copy.modules}</span>
                                 <ChevronDown
                                     size={15}
                                     className={`transition-transform duration-200 ${activeMenu === 'modules' ? 'rotate-180' : ''}`}
@@ -402,12 +407,13 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                     </nav>
 
                     <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+                        <RegionLanguageSelector />
                         <button
                             type="button"
                             onClick={onLogin}
                             className="px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
                         >
-                            Login
+                            {copy.login}
                         </button>
                         <motion.button
                             type="button"
@@ -416,7 +422,7 @@ const LandingNavbar = ({ scrolled, onLogin, scrollToSection }) => {
                             onClick={onLogin}
                             className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-800 to-emerald-600 hover:from-emerald-900 hover:to-emerald-700 shadow-lg shadow-emerald-900/20 inline-flex items-center gap-1.5 transition-all"
                         >
-                            Start Free Trial <ArrowRight size={15} />
+                            {copy.startTrial} <ArrowRight size={15} />
                         </motion.button>
                     </div>
                 </div>
