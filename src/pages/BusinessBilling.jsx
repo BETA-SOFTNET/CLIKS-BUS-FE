@@ -1666,7 +1666,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
         // Earn points based on final bill amount using dynamic setting and tier multiplier
         let tierMultiplier = 1.0;
         if (activeConfig?.enableTiers && Array.isArray(activeConfig?.tierConfig) && currentFormData?.customer_id) {
-            const customerObj = (customersList || []).find(c => c.id === currentFormData.customer_id);
+            const customerObj = (customers || []).find(c => c.id === currentFormData.customer_id);
             const custSpend = parseFloat(customerObj?.total_spent || 0);
             const sortedTiers = [...activeConfig.tierConfig].sort((a, b) => (Number(b.min_spend) || 0) - (Number(a.min_spend) || 0));
             const matchedTier = sortedTiers.find(t => custSpend >= (Number(t.min_spend) || 0));
@@ -3200,7 +3200,7 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
 
         // Auto-save new customer to Sales -> Customers if not present
         if (formData.client_name?.trim() && !activeConfig.blockParties) {
-            const existingCust = (customersList || []).find(
+            const existingCust = (customers || []).find(
                 c => (c.name || '').trim().toLowerCase() === formData.client_name.trim().toLowerCase()
             );
             if (!existingCust && typeof customersService?.createCustomer === 'function') {
