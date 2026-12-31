@@ -16,6 +16,8 @@ import {
 import b2authPng from '../../assets/b2auth-favicon.png';
 import bitToolPng from '../../assets/BIT-TOOL-4.png';
 import cliksLogoPng from '../../assets/cliks6.png';
+import { useRegion } from '../../context/RegionContext';
+import { getLandingCopy } from '../../i18n/landingTranslations';
 import {
     PAYMENTS_TOOLS,
     SUBSCRIPTION_TIERS,
@@ -409,59 +411,59 @@ function SpotlightBentoCard({ id, badge, badgeCls, glowColor, title, description
 }
 
 const CONNECTED_TOOL_PREVIEWS = {
-    'pay-people': {
-        tag: 'Peer & Contact Settlements',
-        metricLabel: 'Active Contacts',
-        metricValue: '24 Settled',
+    'biz-cashflow': {
+        tag: 'Cash in Hand & Bank Reconciliation',
+        metricLabel: 'Linked Accounts',
+        metricValue: 'Up to 10 Banks',
         rows: [
-            { title: 'Ramesh Traders', sub: 'Peer transfer • Verified', val: '+₹4,200', badge: 'Settled' },
-            { title: 'Ananya S.', sub: 'Shared expense', val: '₹1,150', badge: 'Pending' }
+            { title: 'Main Operating Current A/c', sub: 'Auto-reconciled • Statement Matched', val: '+₹8,45,200', badge: 'Synced' },
+            { title: 'Showroom Cash in Hand', sub: 'POS Drawer & Petty Cash', val: '₹64,500', badge: 'Live' }
         ]
     },
-    'pay-transaction': {
-        tag: 'Categorized Cashflow Log',
-        metricLabel: 'Monthly Entries',
-        metricValue: '148 Logged',
+    'biz-gst': {
+        tag: 'Automated Tax & E-Invoice Readiness',
+        metricLabel: 'Filing Summaries',
+        metricValue: 'GSTR-1 • 2 • 3B',
         rows: [
-            { title: 'Monthly Salary Credit', sub: 'Income • HDFC Bank', val: '+₹1,20,000', badge: 'Cleared' },
-            { title: 'Groceries & Utilities', sub: 'Expense • Needs Bucket', val: '-₹3,840', badge: 'Tagged' }
+            { title: 'B2B & B2C Outward Supplies', sub: 'HSN/SAC Validated • Zero Mismatch', val: '₹1,42,800', badge: 'Ready' },
+            { title: 'E-Invoice & E-Way Bill Queue', sub: 'IRN & QR Ready for Eligible B2B', val: '18 Invoices', badge: 'Verified' }
         ]
     },
-    'pay-segregation': {
-        tag: 'Automated Fund Buckets',
-        metricLabel: 'Allocated Reserves',
-        metricValue: '3 Buckets',
+    'biz-ledgers': {
+        tag: 'Receivables, Payables & Credit Limits',
+        metricLabel: 'Aging & Udhaar',
+        metricValue: 'Real-Time Ledgers',
         bars: [
-            { label: 'Needs & Bills', pct: 50, amt: '₹60,000' },
-            { label: 'Savings & Goals', pct: 30, amt: '₹36,000' },
-            { label: 'Wants & Buffer', pct: 20, amt: '₹24,000' }
+            { label: 'Current (0–30 Days)', pct: 68, amt: '₹4,12,000' },
+            { label: 'Due (31–60 Days)', pct: 22, amt: '₹1,33,000' },
+            { label: 'Overdue Reminders', pct: 10, amt: '₹60,500' }
         ]
     },
-    'pay-split': {
-        tag: 'Group Bill Splitting',
-        metricLabel: 'Group Expense',
-        metricValue: '₹3,600 ÷ 3',
+    'biz-procurement': {
+        tag: 'Input Tax Credit & Supplier Sync',
+        metricLabel: 'Eligible ITC',
+        metricValue: '100% Tracked',
         rows: [
-            { title: 'Goa Trip & Stay', sub: '3 Members • ₹1,200 each', val: '2 Paid', badge: 'Active' },
-            { title: 'Flat Utility Split', sub: 'Equal share • Auto-tracked', val: '₹1,200', badge: 'Settled' }
+            { title: 'Incoming Supplier PO #409', sub: 'Connected CLIKS Business Vendor', val: '₹2,18,400', badge: 'Matched' },
+            { title: 'Landed Cost & Debit Note', sub: 'Freight + Purchase Return Adjusted', val: '₹14,250', badge: 'Credited' }
         ]
     },
-    'pay-planner': {
-        tag: 'Scheduled Payments & Goals',
-        metricLabel: 'Upcoming Goals',
-        metricValue: 'On Track',
+    'biz-payroll': {
+        tag: 'Workforce Payroll & Branch Sub-IDs',
+        metricLabel: 'Active Staff',
+        metricValue: 'Role-Scoped',
         rows: [
-            { title: 'Education & Life Plan', sub: 'Target Milestone', val: '82% Funded', badge: 'Goal' },
-            { title: 'Recurring EMI Payout', sub: 'Scheduled Auto-Reminder', val: '₹18,500', badge: 'Planned' }
+            { title: 'Monthly Payroll Run', sub: 'Attendance, PF & TDS Calculated', val: '₹3,95,000', badge: 'Processed' },
+            { title: 'POS & Inventory Sub-IDs', sub: 'Branch-Scoped Permissions', val: '12 Staff', badge: 'Active' }
         ]
     },
-    'pay-falc': {
-        tag: 'Built-In Financial Calculators',
-        metricLabel: '5 Calculators',
-        metricValue: 'EMI • GST • SIP',
-        chips: ['EMI Calculator', 'GST Calculator', 'SIP Calculator', 'Income Tax Calculator', 'PPF & FD'],
+    'biz-audit': {
+        tag: 'CA Collaboration & Period Locking',
+        metricLabel: 'Audit Progress',
+        metricValue: 'Phase 3 / 4',
+        chips: ['Trial Balance', 'Profit & Loss', 'Balance Sheet', 'Period Lock', 'Document Checklist'],
         rows: [
-            { title: 'Sample SIP Projection', sub: '₹15,000/mo @ 12% for 10Y', val: '₹34.8L', badge: 'Instant' }
+            { title: 'FY Statutory Review', sub: 'Chartered Accountant Sign-Off Workspace', val: '94% Complete', badge: 'Locked' }
         ]
     }
 };
@@ -486,10 +488,12 @@ const SPOKE_LINES = [
 
 function ConnectedFinanceShowcase() {
     const sectionRef = useRef(null);
+    const { language } = useRegion();
+    const sec = getLandingCopy(language).sections || {};
     const [activeId, setActiveId] = useState(PAYMENTS_TOOLS[0].id);
     const activeIndex = Math.max(0, PAYMENTS_TOOLS.findIndex((t) => t.id === activeId));
     const activeTool = PAYMENTS_TOOLS[activeIndex] || PAYMENTS_TOOLS[0];
-    const preview = CONNECTED_TOOL_PREVIEWS[activeTool.id] || CONNECTED_TOOL_PREVIEWS['pay-people'];
+    const preview = CONNECTED_TOOL_PREVIEWS[activeTool.id] || CONNECTED_TOOL_PREVIEWS['biz-cashflow'];
     const ActiveIcon = activeTool.icon;
 
     const { scrollYProgress } = useScroll({
@@ -517,7 +521,7 @@ function ConnectedFinanceShowcase() {
         if (typeof window !== 'undefined' && window.innerWidth >= 1024 && sectionRef.current) {
             const rect = sectionRef.current.getBoundingClientRect();
             const scrollable = Math.max(1, rect.height - window.innerHeight);
-            const targetTop = window.scrollY + rect.top + scrollable * ((idx + 0.5) / PAYMENTS_TOOLS.length);
+            const targetTop = window.scrollY + rect.top + scrollable * ((idx + 0.08) / PAYMENTS_TOOLS.length);
             window.scrollTo({ top: targetTop, behavior: 'smooth' });
         }
     };
@@ -579,16 +583,18 @@ function ConnectedFinanceShowcase() {
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{ duration: 0.45 }}
-                    className="max-w-3xl mx-auto text-center mb-8 lg:mb-8"
+                    className="max-w-5xl mx-auto text-center mb-4 lg:mb-5"
                 >
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold uppercase tracking-wider mb-3">
                         {/* <Sparkles size={12} /> Payments &amp; Finance Suite */}
                     </span>
-                    <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight mt-5">
-                        Your Financial Life, <span className="text-emerald-700">Connected.</span>
+                    <h2 className="text-3xl sm:text-4xl lg:text-[42px] lg:whitespace-nowrap font-black text-slate-900 tracking-tight mt-5">
+                        {sec.connectedPrefix || 'Your Business Finance,'}{' '}
+                        <span className="text-emerald-700">{sec.connectedHighlight || 'Connected.'}</span>
                     </h2>
                     <p className="mt-2.5 text-sm sm:text-base text-slate-600 leading-relaxed">
-                        Scroll to cycle through all six connected finance utilities orbiting one unified CLIKS Business core.
+                        {sec.connectedSubtitle ||
+                            'Scroll to cycle through all six connected business finance & compliance engines orbiting one unified CLIKS Business core.'}
                     </p>
                 </motion.div>
 
@@ -606,7 +612,7 @@ function ConnectedFinanceShowcase() {
                             stroke="#059669"
                             strokeWidth="2.5"
                             strokeLinecap="round"
-                            style={{ pathLength: smoothProgress, rotate: -135, transformOrigin: '50% 50%' }}
+                            style={{ pathLength: smoothProgress, rotate: -152, transformOrigin: '50% 50%' }}
                         />
                         {SPOKE_LINES.map((line, i) => {
                             const isSelected = i === activeIndex;
@@ -725,7 +731,7 @@ function ConnectedFinanceShowcase() {
                 </div>
 
                 {/* Clean Horizontal Live Strip Below Constellation */}
-                <div className="hidden lg:block max-w-3xl mx-auto mt-5">
+                <div className="hidden lg:block max-w-5xl mx-auto mt-3">
                     <AnimatePresence mode="popLayout" initial={false}>
                         <motion.div
                             key={activeTool.id}
@@ -733,13 +739,13 @@ function ConnectedFinanceShowcase() {
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -8 }}
                             transition={{ duration: 0.2 }}
-                            className="flex flex-wrap items-center justify-center gap-3"
+                            className="flex flex-wrap items-center justify-center gap-2.5"
                         >
                             {preview.chips &&
                                 preview.chips.map((chip) => (
                                     <span
                                         key={chip}
-                                        className="px-4 py-2 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-xs font-bold text-slate-800"
+                                        className="px-3.5 py-1.5 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-[11px] font-bold text-slate-800 whitespace-nowrap"
                                     >
                                         {chip}
                                     </span>
@@ -748,7 +754,7 @@ function ConnectedFinanceShowcase() {
                                 preview.bars.map((bar) => (
                                     <div
                                         key={bar.label}
-                                        className="flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-xs"
+                                        className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-[11px] whitespace-nowrap"
                                     >
                                         <span className="font-bold text-slate-700">{bar.label}</span>
                                         <span className="font-extrabold text-emerald-700">{bar.amt}</span>
@@ -758,7 +764,7 @@ function ConnectedFinanceShowcase() {
                                 preview.rows.map((row) => (
                                     <div
                                         key={row.title}
-                                        className="flex items-center gap-3 px-4 py-2 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-xs"
+                                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-emerald-200/80 shadow-sm text-[11px] whitespace-nowrap"
                                     >
                                         <span className="font-bold text-slate-900">{row.title}</span>
                                         <span className="text-slate-400">•</span>
@@ -877,8 +883,11 @@ function MultiBranchAccessCenter() {
                 <div>
                     <SectionHeader
                         badge="Multi-Branch Operations"
-                        title="One Business. Multiple Branches. Complete Control."
-                        subtitle="Operate multiple showrooms and warehouses under one centralized roof with branch-level metrics and cross-branch customer loyalty."
+                        title={getLandingCopy(useRegion().language).sections?.branchTitle || 'One Business. Multiple Branches. Complete Control.'}
+                        subtitle={
+                            getLandingCopy(useRegion().language).sections?.branchSubtitle ||
+                            'Operate multiple showrooms and warehouses under one centralized roof with branch-level metrics and cross-branch customer loyalty.'
+                        }
                     />
 
                     {/* Connected 3-Node Horizontal Pipeline */}
@@ -956,8 +965,11 @@ function MultiBranchAccessCenter() {
                 <div className="pt-16 border-t border-slate-100">
                     <SectionHeader
                         badge="Access & Sub-IDs"
-                        title="Give Every Team Member the Right Access."
-                        subtitle="Create dedicated staff Sub-IDs with owner-controlled module-by-module permissions."
+                        title={getLandingCopy(useRegion().language).sections?.subIdTitle || 'Give Every Team Member the Right Access.'}
+                        subtitle={
+                            getLandingCopy(useRegion().language).sections?.subIdSubtitle ||
+                            'Create dedicated staff Sub-IDs with owner-controlled module-by-module permissions.'
+                        }
                     />
 
                     <motion.div
@@ -1018,8 +1030,12 @@ function PricingShowcase({ onLogin, onNavigatePricing }) {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <SectionHeader
                     badge="Subscriptions & Add-ons"
-                    title="Flexible Plans That Grow With Your Business."
-                    subtitle="Choose the workspace tier that matches your business stage — with add-on packs, pro-rata mid-cycle upgrades, Indian Financial Year billing cycle (April–March), and instant PDF tax invoices."
+                    title={getLandingCopy(useRegion().language).sections?.plansTitle || 'Flexible Plans That Grow With Your Business.'}
+                    subtitle={
+                        useRegion().isEU
+                            ? getLandingCopy(useRegion().language).sections?.plansSubtitleEU
+                            : getLandingCopy(useRegion().language).sections?.plansSubtitleIN
+                    }
                 />
 
                 {/* Interactive Billing Cycle Mode Switcher */}
@@ -1317,8 +1333,11 @@ function EcosystemAndReportsSection() {
                         <SectionHeader
                             align="left"
                             badge="Reports & Analytics"
-                            title="Turn Business Data Into Better Decisions."
-                            subtitle="Centralized sales, purchase, inventory valuation, tax, and aging statements ready for CSV or PDF export."
+                            title={getLandingCopy(useRegion().language).sections?.reportsTitle || 'Turn Business Data Into Better Decisions.'}
+                            subtitle={
+                                getLandingCopy(useRegion().language).sections?.reportsSubtitle ||
+                                'Centralized sales, purchase, inventory valuation, tax, and aging statements ready for CSV or PDF export.'
+                            }
                         />
                         <FeatureList
                             items={[
@@ -1348,8 +1367,12 @@ function WhyChooseMarqueeSection({ onLogin }) {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <SectionHeader
                     badge="Why CLIKS Business"
-                    title="Everything Connected. Nothing Complicated."
-                    subtitle="Replace disconnected spreadsheets and separate tools with one cohesive Indian business operating system."
+                    title={getLandingCopy(useRegion().language).sections?.whyTitle || 'Everything Connected. Nothing Complicated.'}
+                    subtitle={
+                        useRegion().isEU
+                            ? getLandingCopy(useRegion().language).sections?.whySubtitleEU
+                            : getLandingCopy(useRegion().language).sections?.whySubtitleIN
+                    }
                 />
             </div>
 
@@ -1412,6 +1435,14 @@ function WhyChooseMarqueeSection({ onLogin }) {
 }
 
 const FeatureSections = ({ onLogin, onNavigatePricing }) => {
+    const { language, isEU, country } = useRegion();
+    const sec = getLandingCopy(language).sections || {};
+    const expTitle =
+        country?.code === 'GB'
+            ? sec.expTitleGB
+            : isEU
+              ? sec.expTitleEU
+              : sec.expTitleIN;
     return (
         <>
             {/* SECTION 4 — Complete Books & Accounting Suite (3D CardDeal Scroll Animation) */}
@@ -1455,10 +1486,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             CLIKS BUSINESS Books Suite
                         </span>
                         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.08]">
-                            Take Complete Control of Your Business Finances.
+                            {sec.booksTitle || 'Take Complete Control of Your Business Finances.'}
                         </h2>
                         <p className="mt-4 text-sm sm:text-base text-emerald-100/80 leading-relaxed max-w-2xl mx-auto">
-                            Unified dashboard, GST-compliant invoicing, customer Udhaar & loyalty, and supplier procurement workflows.
+                            {sec.booksSubtitle ||
+                                'Unified dashboard, GST-compliant invoicing, customer Udhaar & loyalty, and supplier procurement workflows.'}
                         </p>
                     </div>
                 </div>
@@ -1469,8 +1501,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                 id="sec-pos"
                 bg="bg-white"
                 badge="CLIKS BUSINESS POS"
-                title="Fast, Flexible & Intelligent Retail Billing."
-                subtitle="Built for high-speed retail & supermarket counters with barcode/QR scanning, weighing scale integration, automatic GST, and multi-mode checkout."
+                title={sec.posTitle || 'Fast, Flexible & Intelligent Retail Billing.'}
+                subtitle={
+                    sec.posSubtitle ||
+                    'Built for high-speed retail & supermarket counters with barcode/QR scanning, weighing scale integration, automatic tax, and multi-mode checkout.'
+                }
                 textContent={
                     <FeatureList
                         items={[
@@ -1564,8 +1599,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                 bg="bg-emerald-50/30"
                 reverse
                 badge="CLIKS BUSINESS Inventory"
-                title="Complete Stock Visibility. From Products to Warehouses."
-                subtitle="Manage standard items, services, combo BOMs, split products, attributes, showroom vs warehouse stock, and bulk CSV operations."
+                title={sec.invTitle || 'Complete Stock Visibility. From Products to Warehouses.'}
+                subtitle={
+                    sec.invSubtitle ||
+                    'Manage standard items, services, combo BOMs, split products, attributes, showroom vs warehouse stock, and bulk CSV operations.'
+                }
                 textColSpan="lg:col-span-5"
                 visualColSpan="lg:col-span-7"
                 textContent={
@@ -1658,8 +1696,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                 id="sec-barcode"
                 bg="bg-white"
                 badge="Barcode Studio"
-                title="Professional Barcode Generation & Bulk Sticker Printing."
-                subtitle="Design individual barcode stickers with MRP, Offer Price, Discount %, and sync the exact template across bulk A4 or thermal PDF label sheets."
+                title={sec.barcodeTitle || 'Professional Barcode Generation & Bulk Sticker Printing.'}
+                subtitle={
+                    sec.barcodeSubtitle ||
+                    'Design individual barcode stickers with MRP, Offer Price, Discount %, and sync the exact template across bulk A4 or thermal PDF label sheets.'
+                }
                 textContent={
                     <div className="space-y-3.5">
                         <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 p-4">
@@ -1740,8 +1781,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                 bg="bg-slate-50"
                 reverse
                 badge="CLIKS BUSINESS Procurement"
-                title="Smarter Purchasing. Better Supplier Management."
-                subtitle="Streamline purchase orders, incoming supplier deliveries, vendor bills, debit notes, and Input Tax Credit tracking."
+                title={sec.procTitle || 'Smarter Purchasing. Better Supplier Management.'}
+                subtitle={
+                    sec.procSubtitle ||
+                    'Streamline purchase orders, incoming supplier deliveries, vendor bills, debit notes, and tax credit tracking.'
+                }
                 textContent={
                     <FeatureList
                         items={[
@@ -1835,8 +1879,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                 id="sec-expense"
                 bg="bg-white"
                 badge="CLIKS BUSINESS Expense"
-                title="Track Every Expense. Understand Every Rupee."
-                subtitle="Monitor operating expenses, recurring subscriptions, department budgets, and cash & bank outflows in real time."
+                title={expTitle || 'Track Every Expense. Understand Every Rupee.'}
+                subtitle={
+                    sec.expSubtitle ||
+                    'Monitor operating expenses, recurring subscriptions, department budgets, and cash & bank outflows in real time.'
+                }
                 textContent={
                     <FeatureList
                         items={[
@@ -1943,8 +1990,8 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                 bg="bg-slate-50"
                 reverse
                 badge="Finance, GST & Audit"
-                title="Complete Financial Control. Simplified GST Compliance."
-                subtitle="Structured financial statements, GST summaries, and CA audit workflows built for Indian businesses."
+                title={isEU ? sec.finTitleEU : sec.finTitleIN}
+                subtitle={isEU ? sec.finSubtitleEU : sec.finSubtitleIN}
                 textColSpan="lg:col-span-5"
                 visualColSpan="lg:col-span-7"
                 textContent={
@@ -2026,8 +2073,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                     <div>
                         <SectionHeader
                             badge="People & Payroll"
-                            title="Manage Your Team. Simplify Workforce Operations."
-                            subtitle="From employee records, attendance, and staff Sub-IDs to salary structures, deductions, payroll runs, and payslips."
+                            title={sec.peopleTitle || 'Manage Your Team. Simplify Workforce Operations.'}
+                            subtitle={
+                                sec.peopleSubtitle ||
+                                'From employee records, attendance, and staff Sub-IDs to salary structures, deductions, payroll runs, and payslips.'
+                            }
                         />
                         <PeoplePayrollInteractive />
                     </div>
@@ -2038,8 +2088,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             badge="CRM & Udhaar"
                             badgeCls="bg-sky-50 text-sky-700"
                             glowColor="rgba(14, 165, 233, 0.12)"
-                            title="Build Better Customer Relationships."
-                            description="Complete customer profiles, credit limits, Udhaar tracking, and loyalty redemption."
+                            title={sec.crmTitle || 'Build Better Customer Relationships.'}
+                            description={
+                                sec.crmSubtitle ||
+                                'Complete customer profiles, credit limits, Udhaar tracking, and loyalty redemption.'
+                            }
                             delay={0}
                             items={[
                                 'Customer directory & profiles',
@@ -2054,8 +2107,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             badge="Practice & CA Collaboration"
                             badgeCls="bg-emerald-50 text-emerald-800"
                             glowColor="rgba(16, 185, 129, 0.14)"
-                            title="Better Collaboration Between Businesses and Chartered Accountants."
-                            description="Structured audit workflows connecting business owners with their CAs and auditors."
+                            title={sec.caTitle || 'Better Collaboration Between Businesses and Chartered Accountants.'}
+                            description={
+                                sec.caSubtitle ||
+                                'Structured audit workflows connecting business owners with their CAs and auditors.'
+                            }
                             delay={0.08}
                             items={[
                                 'Chartered Accountant & auditor collaboration',
@@ -2070,8 +2126,11 @@ const FeatureSections = ({ onLogin, onNavigatePricing }) => {
                             badge="Marketing & Campaigns"
                             badgeCls="bg-orange-50 text-orange-700"
                             glowColor="rgba(249, 115, 22, 0.12)"
-                            title="Connect With Customers. Grow Your Business."
-                            description="Engage buyers with automated reminders, promotional offers, and referral incentives."
+                            title={sec.campTitle || 'Connect With Customers. Grow Your Business.'}
+                            description={
+                                sec.campSubtitle ||
+                                'Engage buyers with automated reminders, promotional offers, and referral incentives.'
+                            }
                             delay={0.16}
                             items={[
                                 'Customer promotional campaigns',

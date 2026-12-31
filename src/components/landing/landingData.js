@@ -192,45 +192,45 @@ export const PRODUCTS_10 = [
 
 export const PAYMENTS_TOOLS = [
     {
-        id: 'pay-people',
-        name: 'People',
-        description: 'Contacts and peer payment tracking for clean personal and business settlements.',
-        icon: Users,
+        id: 'biz-cashflow',
+        name: 'Cash & Bank Hub',
+        description: 'Live Cash in Hand, up to 10 bank accounts, and automated bank statement reconciliation.',
+        icon: ArrowLeftRight,
         color: '#1D4ED8'
     },
     {
-        id: 'pay-transaction',
-        name: 'Transaction',
-        description: 'Categorized income and expense transaction history with clear audit visibility.',
-        icon: ArrowLeftRight,
+        id: 'biz-gst',
+        name: 'Tax & E-Compliance',
+        description: 'Automated GSTR-1, GSTR-2, GSTR-3B & VAT summaries with E-Invoice and E-Way Bill readiness.',
+        icon: BookOpen,
         color: '#0F766E'
     },
     {
-        id: 'pay-segregation',
-        name: 'Segregation',
-        description: 'Smart budget management and dedicated fund allocation buckets.',
-        icon: Target,
+        id: 'biz-ledgers',
+        name: 'Udhaar & Credit Control',
+        description: 'Customer & supplier ledgers, credit limit guards, receivable aging, and payment reminders.',
+        icon: Users,
         color: '#7C3AED'
     },
     {
-        id: 'pay-falc',
-        name: 'Falc',
-        description: 'Built-in EMI, GST, SIP, Profit Margin, and business financial calculators.',
-        icon: Calculator,
+        id: 'biz-procurement',
+        name: 'ITC & Landed Cost',
+        description: 'Input Tax Credit tracking, debit/credit notes, supplier PO sync, and landed cost allocation.',
+        icon: ShoppingBag,
         color: '#047857'
     },
     {
-        id: 'pay-planner',
-        name: 'Planner',
-        description: 'Structured payment planning and financial goal management.',
-        icon: Calendar,
+        id: 'biz-payroll',
+        name: 'Payroll & Sub-IDs',
+        description: 'Salary structures, attendance-linked deductions, payslips, and role-scoped staff Sub-IDs.',
+        icon: Banknote,
         color: '#B45309'
     },
     {
-        id: 'pay-split',
-        name: 'Split & Collect',
-        description: 'Split bills and expenses among groups and track every settlement effortlessly.',
-        icon: Split,
+        id: 'biz-audit',
+        name: 'CA & Audit Desk',
+        description: 'Chartered Accountant collaboration, audit phase checklists, document locking, and Balance Sheet sign-off.',
+        icon: Briefcase,
         color: '#BE123C'
     }
 ];
