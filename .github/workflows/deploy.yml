@@ -43,6 +43,7 @@ jobs:
           COOLIFY_UUID: ${{ secrets.COOLIFY_UUID_PROD }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN_PROD }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL_PROD || secrets.VITE_API_BASE_URL }}
+          VITE_REGION_API_MAP: ${{ secrets.VITE_REGION_API_MAP_PROD || secrets.VITE_REGION_API_MAP }}
           VITE_API_SUB_BASE_URL: ${{ secrets.VITE_API_SUB_BASE_URL_PROD || secrets.VITE_API_SUB_BASE_URL }}
           VITE_CALCULATOR_API_BASE_URL: ${{ secrets.VITE_CALCULATOR_API_BASE_URL }}
           VITE_CONTACT_API_BASE_URL: ${{ secrets.VITE_CONTACT_API_BASE_URL }}
@@ -88,6 +89,7 @@ jobs:
           sync_coolify_env "VITE_NOTES_API_BASE_URL" "$(printf '%s' "$VITE_NOTES_API_BASE_URL" | tr -d '[:space:]' | sed 's:/*$::')"
           sync_coolify_env "VITE_OPEN_METEO_API" "$(printf '%s' "$VITE_OPEN_METEO_API" | tr -d '[:space:]' | sed 's:/*$::')"
           sync_coolify_env "VITE_BIGDATA_CLOUD_API" "$(printf '%s' "$VITE_BIGDATA_CLOUD_API" | tr -d '[:space:]' | sed 's:/*$::')"
+          sync_coolify_env "VITE_REGION_API_MAP" "$(printf '%s' "$VITE_REGION_API_MAP" | tr -d '\r\n')"
 
           if [ -n "$API_URL" ]; then
             payload=$(jq -nc --arg val "$API_URL" '{key:"VITE_API_BASE_URL",value:$val,is_build_time:true,is_preview:false}')

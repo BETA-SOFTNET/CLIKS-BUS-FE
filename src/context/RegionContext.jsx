@@ -213,6 +213,24 @@ export const RegionProvider = ({ children }) => {
         }
     }, [activeCountry, activeLanguage]);
 
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onRegionSynced = (e) => {
+            const detail = e?.detail || {};
+            const targetCountry =
+                SUPPORTED_COUNTRIES.find((c) => c.code === detail.country) ||
+                SUPPORTED_COUNTRIES.find((c) => c.region === detail.region);
+            if (targetCountry) {
+                setCountryCode(targetCountry.code);
+            }
+            if (detail.language && SUPPORTED_LANGUAGES.some((l) => l.code === detail.language)) {
+                setLanguageState(detail.language);
+            }
+        };
+        window.addEventListener('cliks:region-synced', onRegionSynced);
+        return () => window.removeEventListener('cliks:region-synced', onRegionSynced);
+    }, []);
+
     const selectCountry = useCallback((nextCode, autoSwitchLang = true) => {
         const target = SUPPORTED_COUNTRIES.find((c) => c.code === nextCode);
         if (!target) return;

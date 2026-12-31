@@ -5,6 +5,7 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import logoPng from '../assets/cliks.png';
 import { useAuth } from '../context';
 import { useRegion } from '../context/RegionContext';
+import { syncRegionCookiesFromOAuthState } from '../lib/config';
 import referralService from '../services/referralService';
 import LandingNavbar from '../components/landing/LandingNavbar';
 import LandingHero from '../components/landing/LandingHero';
@@ -106,7 +107,11 @@ const Landing = () => {
     useEffect(() => {
         const urlParams = new URLSearchParams(location.search);
         const code = urlParams.get('code');
+        const oauthState = urlParams.get('state');
         if (code && code !== processedCode && handledCodeRef.current !== code) {
+            if (oauthState) {
+                syncRegionCookiesFromOAuthState(oauthState);
+            }
             handledCodeRef.current = code;
             setProcessedCode(code);
             handleOAuthCallback(code);

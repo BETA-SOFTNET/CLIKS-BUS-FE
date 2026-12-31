@@ -7,6 +7,7 @@ import { profileService } from '../services/profileService';
 import { caService } from '../services/caService';
 import { isFeatureAllowed, getPlanDuration, calculateDaysRemaining } from '../utils/subscriptionUtils';
 import { AuthContext } from './auth-context';
+import { syncRegionCookiesFromAccount } from '../lib/config';
 
 // Safely decode base64url JWT payload
 export const safeDecodeJwt = (tok) => {
@@ -892,9 +893,26 @@ export const AuthProvider = ({ children }) => {
         let newUser = null;
 
         try {
-            const data = await authService.ssoLogin(bnxToken, appType);
+            let data = await authService.ssoLogin(bnxToken, appType);
+            if (data?.redirectRegion) {
+                syncRegionCookiesFromAccount({
+                    region: data.redirectRegion,
+                    country: data.home_country,
+                    language: data.home_language
+                });
+                data = await authService.ssoLogin(bnxToken, appType);
+            }
             if (data?.accessToken) accessToken = data.accessToken;
-            if (data?.user) newUser = data.user;
+            if (data?.user) {
+                newUser = data.user;
+                if (newUser.home_region || newUser.home_country || newUser.home_language) {
+                    syncRegionCookiesFromAccount({
+                        region: newUser.home_region,
+                        country: newUser.home_country,
+                        language: newUser.home_language
+                    });
+                }
+            }
         } catch (err) {
             console.error('[SSO Error] Backend SSO login failed:', err.message);
             throw new Error(err?.response?.data?.message || err?.message || 'Authentication failed: Could not establish backend session.');

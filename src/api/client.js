@@ -9,9 +9,7 @@
 // Configuration
 // ---------------------------------------------------------------------------
 
-import { config } from '../lib/config';
-
-const API_BASE_URL = config.api.baseUrl;
+import { config, getRegionalBaseUrl, getActiveRegionFromCookie } from '../lib/config';
 
 const DEFAULT_HEADERS = {
     'Content-Type': 'application/json',
@@ -36,8 +34,9 @@ let hasLoggedApiBase = false;
  * Resolve active API base URL (including /api/v1) consistently for both browser and localhost.
  */
 export function getApiBaseUrl() {
-    let baseUrl = API_BASE_URL ? String(API_BASE_URL).trim() : '';
-    let source = 'VITE_API_BASE_URL';
+    const regionalUrl = getRegionalBaseUrl();
+    let baseUrl = regionalUrl ? String(regionalUrl).trim() : '';
+    let source = config.api.regionMap[getActiveRegionFromCookie()] ? `VITE_REGION_API_MAP (${getActiveRegionFromCookie()})` : 'VITE_API_BASE_URL';
 
     if (typeof window !== 'undefined') {
         const host = window.location.hostname.toLowerCase();

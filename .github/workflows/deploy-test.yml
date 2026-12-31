@@ -15,6 +15,7 @@ jobs:
           COOLIFY_UUID: ${{ secrets.COOLIFY_UUID }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL_TEST || secrets.VITE_API_BASE_URL }}
+          VITE_REGION_API_MAP: ${{ secrets.VITE_REGION_API_MAP_TEST || secrets.VITE_REGION_API_MAP }}
           VITE_API_SUB_BASE_URL: ${{ secrets.VITE_API_SUB_BASE_URL_TEST || secrets.VITE_API_SUB_BASE_URL }}
         run: |
           set -e
@@ -41,6 +42,23 @@ jobs:
                 -H "Authorization: Bearer $TOKEN" \
                 -H "Content-Type: application/json" \
                 -d "$payload" || true
+            fi
+          fi
+
+          REGION_MAP=$(printf '%s' "$VITE_REGION_API_MAP" | tr -d '\r\n')
+          if [ -n "$REGION_MAP" ]; then
+            map_payload=$(jq -nc --arg val "$REGION_MAP" '{key:"VITE_REGION_API_MAP",value:$val,is_build_time:true,is_preview:false}')
+            map_patch=$(curl -sS -o /dev/null -w "%{http_code}" -X PATCH \
+              "$URL/api/v1/applications/$UUID/envs" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$map_payload" || true)
+            if [ "$map_patch" != "200" ] && [ "$map_patch" != "201" ]; then
+              curl -sS -o /dev/null -X POST \
+                "$URL/api/v1/applications/$UUID/envs" \
+                -H "Authorization: Bearer $TOKEN" \
+                -H "Content-Type: application/json" \
+                -d "$map_payload" || true
             fi
           fi
 
