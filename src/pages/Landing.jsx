@@ -19,7 +19,7 @@ const Landing = () => {
     const [scrolled, setScrolled] = useState(false);
 
     const { isAuthenticated, ssoLogin } = useAuth();
-    const { buildOAuthState } = useRegion();
+    const { buildOAuthState, regionSlug, geoResolved, syncDisplayCountryFromSlug } = useRegion();
     const [isProcessingAuth, setIsProcessingAuth] = useState(false);
     const [authError, setAuthError] = useState('');
     const [processedCode, setProcessedCode] = useState(null);
@@ -117,8 +117,14 @@ const Landing = () => {
             handleOAuthCallback(code);
         } else if (isAuthenticated && !code && !isProcessingAuth) {
             navigate('/dashboard', { replace: true });
+        } else if (!code && !isProcessingAuth && geoResolved) {
+            if (location.pathname === '/' && regionSlug) {
+                navigate(`/${regionSlug}${location.search}`, { replace: true });
+            } else if (location.pathname !== '/') {
+                syncDisplayCountryFromSlug(location.pathname);
+            }
         }
-    }, [location, processedCode, handleOAuthCallback, isAuthenticated, isProcessingAuth, navigate]);
+    }, [location, processedCode, handleOAuthCallback, isAuthenticated, isProcessingAuth, navigate, geoResolved, regionSlug, syncDisplayCountryFromSlug]);
 
     const handleLogin = (e) => {
         if (e) e.preventDefault();

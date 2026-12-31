@@ -187,10 +187,33 @@ const detectInitialLanguage = (countryCode) => {
 
 const RegionContext = createContext(null);
 
+const SLUG_TO_COUNTRY = {
+    in: 'IN',
+    eu: 'EU',
+    uk: 'GB',
+    gb: 'GB',
+    de: 'DE',
+    fr: 'FR',
+    nl: 'NL',
+    es: 'ES',
+    it: 'IT'
+};
+
+const getSlugForCountryCode = (code) => {
+    const upper = (code || 'IN').toUpperCase();
+    if (upper === 'GB') return 'uk';
+    return upper.toLowerCase();
+};
+
 export const RegionProvider = ({ children }) => {
     const currencyCtx = useContext(CurrencyContext);
     const [countryCode, setCountryCode] = useState(detectInitialCountryCode);
     const [language, setLanguageState] = useState(() => detectInitialLanguage(detectInitialCountryCode()));
+    const [geoResolved, setGeoResolved] = useState(() => {
+        if (typeof window === 'undefined') return true;
+        const host = window.location.hostname.toLowerCase();
+        return host === 'localhost' || host === '127.0.0.1' || Boolean(localStorage.getItem('books_auth_token'));
+    });
 
     const activeCountry = useMemo(
         () => SUPPORTED_COUNTRIES.find((c) => c.code === countryCode) || SUPPORTED_COUNTRIES[0],
@@ -220,6 +243,7 @@ export const RegionProvider = ({ children }) => {
             const detail = e?.detail || {};
             const targetCountry =
                 SUPPORTED_COUNTRIES.find((c) => c.code === detail.country) ||
+                SUPPORTED_COUNTRIES.find((c) => c.code === detail.region) ||
                 SUPPORTED_COUNTRIES.find((c) => c.region === detail.region);
             if (targetCountry) {
                 setCountryCode(targetCountry.code);
@@ -258,6 +282,7 @@ export const RegionProvider = ({ children }) => {
                 if (!geo?.region) return;
                 const matched =
                     SUPPORTED_COUNTRIES.find((c) => c.code === geo.country) ||
+                    SUPPORTED_COUNTRIES.find((c) => c.code === geo.region) ||
                     SUPPORTED_COUNTRIES.find((c) => c.region === geo.region);
                 if (matched) {
                     setCountryCode(matched.code);
@@ -268,8 +293,21 @@ export const RegionProvider = ({ children }) => {
             })
             .catch(() => {
                 // Keep timezone/navigator fallback if offline
+            })
+            .finally(() => {
+                setGeoResolved(true);
             });
         return () => controller.abort();
+    }, []);
+
+    const syncDisplayCountryFromSlug = useCallback((slug) => {
+        const clean = (slug || '').replace(/^\/+/, '').toLowerCase();
+        const mappedCode = SLUG_TO_COUNTRY[clean];
+        if (!mappedCode) return false;
+        const target = SUPPORTED_COUNTRIES.find((c) => c.code === mappedCode);
+        if (!target) return false;
+        setCountryCode(target.code);
+        return true;
     }, []);
 
     const selectCountry = useCallback((nextCode, autoSwitchLang = true) => {
@@ -312,6 +350,8 @@ export const RegionProvider = ({ children }) => {
     const value = useMemo(
         () => ({
             region: activeCountry.region, // 'IN' | 'EU'
+            regionSlug: getSlugForCountryCode(activeCountry.code),
+            geoResolved,
             country: activeCountry,
             countryCode: activeCountry.code,
             language: activeLanguage.code,
@@ -319,14 +359,16 @@ export const RegionProvider = ({ children }) => {
             currency: activeCountry.currency,
             taxLabel: activeCountry.taxLabel,
             isEurope: activeCountry.region === 'EU',
+            isEU: activeCountry.region === 'EU',
             selectCountry,
             selectLanguage,
+            syncDisplayCountryFromSlug,
             formatRegionalAmount,
             buildOAuthState,
             countries: SUPPORTED_COUNTRIES,
             languages: SUPPORTED_LANGUAGES
         }),
-        [activeCountry, activeLanguage, selectCountry, selectLanguage, formatRegionalAmount, buildOAuthState]
+        [activeCountry, activeLanguage, geoResolved, selectCountry, selectLanguage, syncDisplayCountryFromSlug, formatRegionalAmount, buildOAuthState]
     );
 
     return <RegionContext.Provider value={value}>{children}</RegionContext.Provider>;

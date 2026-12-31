@@ -253,6 +253,14 @@ function AuthenticatedApp() {
               <Routes key={location.pathname}>
                 {/* Root Redirect */}
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/in" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/eu" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/uk" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/de" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/fr" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/nl" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/es" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/it" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/books" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/social" element={<Navigate to="/social/betaclub" replace />} />
 
@@ -429,6 +437,14 @@ function AppContent() {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Landing />} />
+        <Route path="/in" element={<Landing />} />
+        <Route path="/eu" element={<Landing />} />
+        <Route path="/uk" element={<Landing />} />
+        <Route path="/de" element={<Landing />} />
+        <Route path="/fr" element={<Landing />} />
+        <Route path="/nl" element={<Landing />} />
+        <Route path="/es" element={<Landing />} />
+        <Route path="/it" element={<Landing />} />
         <Route path="/admin" element={<Navigate to="/" replace />} />
         <Route path="/admin/login" element={<Navigate to="/" replace />} />
         <Route path="/adminlogin" element={<Navigate to="/" replace />} />
