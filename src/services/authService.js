@@ -9,13 +9,10 @@ export const authService = {
      * SSO Login using BNX Token
      */
     ssoLogin: async (bnxToken, appType = null) => {
-        const { region, country, currency, language } = getRegionPreferencesFromCookies();
+        const { language } = getRegionPreferencesFromCookies();
         const res = await apiClient.post('/auth/sso', {
             bnxToken,
             appType,
-            region,
-            country,
-            currency,
             language
         });
         return res?.data?.data || res?.data || res;

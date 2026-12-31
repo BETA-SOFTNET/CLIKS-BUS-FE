@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { CurrencyContext } from './CurrencyContext';
+import { config } from '../lib/config';
 
 export const SUPPORTED_COUNTRIES = [
     {
@@ -229,6 +230,46 @@ export const RegionProvider = ({ children }) => {
         };
         window.addEventListener('cliks:region-synced', onRegionSynced);
         return () => window.removeEventListener('cliks:region-synced', onRegionSynced);
+    }, []);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        // Skip server GeoIP override if user already has an authenticated session token
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('books_auth_token')) {
+            return undefined;
+        }
+        const host = window.location.hostname.toLowerCase();
+        if (host === 'localhost' || host === '127.0.0.1') {
+            return undefined;
+        }
+        let baseUrl = config.api.baseUrl || `${window.location.origin}/api/v1`;
+        if (!baseUrl.includes('/api/v1')) {
+            baseUrl = baseUrl.endsWith('/') ? `${baseUrl}api/v1` : `${baseUrl}/api/v1`;
+        }
+        const controller = new AbortController();
+        fetch(`${baseUrl.replace(/\/+$/, '')}/auth/detect-region`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            signal: controller.signal
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => {
+                const geo = json?.data || json;
+                if (!geo?.region) return;
+                const matched =
+                    SUPPORTED_COUNTRIES.find((c) => c.code === geo.country) ||
+                    SUPPORTED_COUNTRIES.find((c) => c.region === geo.region);
+                if (matched) {
+                    setCountryCode(matched.code);
+                }
+                if (!getCookie('cliks_lang') && geo.defaultLang && SUPPORTED_LANGUAGES.some((l) => l.code === geo.defaultLang)) {
+                    setLanguageState(geo.defaultLang);
+                }
+            })
+            .catch(() => {
+                // Keep timezone/navigator fallback if offline
+            });
+        return () => controller.abort();
     }, []);
 
     const selectCountry = useCallback((nextCode, autoSwitchLang = true) => {
