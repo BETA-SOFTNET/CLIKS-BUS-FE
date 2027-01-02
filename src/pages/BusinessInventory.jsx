@@ -37,7 +37,9 @@ import {
     Barcode,
     Zap,
     Sparkles,
-    Scissors
+    Scissors,
+    UploadCloud,
+    Image as ImageIcon
 } from 'lucide-react';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
@@ -621,8 +623,30 @@ const BusinessInventory = () => {
         isUnlimited: false,
         is_group_product: false,
         raw_materials: [],
-        attributes: []
+        attributes: [],
+        image_url: ''
     }));
+    const productImageInputRef = React.useRef(null);
+    const handleProductImageUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            alert('Please select a valid image file (PNG, JPG, WEBP, SVG).');
+            return;
+        }
+        if (file.size > 2.5 * 1024 * 1024) {
+            alert('File size exceeds 2.5MB. Please choose a smaller image.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setFormData(prev => ({ ...prev, image_url: reader.result || '' }));
+        };
+        reader.onerror = () => {
+            alert('Failed to read image file.');
+        };
+        reader.readAsDataURL(file);
+    };
     const [multiVariantEnabled, setMultiVariantEnabled] = useState(false);
     const [variantAttrName, setVariantAttrName] = useState('Size');
     const [variantRows, setVariantRows] = useState([]);
@@ -835,7 +859,8 @@ const BusinessInventory = () => {
             is_split_output: false,
             split_parent_id: '',
             split_expected_yield: '',
-            attributes: []
+            attributes: [],
+            image_url: ''
         });
         setSelectedRmId('');
         setSelectedRmQty('');
@@ -928,7 +953,8 @@ const BusinessInventory = () => {
                 } catch (e) {
                     return [];
                 }
-            })()
+            })(),
+            image_url: item.image_url || item.imageUrl || item.image || ''
         });
         setSelectedRmId('');
         setSelectedRmQty('');
@@ -1058,7 +1084,10 @@ const BusinessInventory = () => {
             raw_materials: (!isService && formData.is_group_product && Array.isArray(formData.raw_materials) && formData.raw_materials.length > 0) ? JSON.stringify(formData.raw_materials) : null,
             attributes: (Array.isArray(formData.attributes) ? formData.attributes : [])
                 .filter(a => a && String(a.key || '').trim() && String(a.value || '').trim())
-                .map(a => ({ key: String(a.key).trim(), value: String(a.value).trim() }))
+                .map(a => ({ key: String(a.key).trim(), value: String(a.value).trim() })),
+            image_url: formData.image_url || null,
+            imageUrl: formData.image_url || null,
+            image: formData.image_url || null
         };
 
         if (editingItem) {
@@ -2214,6 +2243,57 @@ const BusinessInventory = () => {
                                         style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0', outline: 'none', background: 'white' }} 
                                         placeholder={formData.product_type === 'service' ? 'e.g. SRV-AC-01' : 'e.g. MAC-M3-8'} 
                                     />
+                                </div>
+                            </div>
+
+                            {/* Product Image Upload (Optional) */}
+                            <div style={{ background: '#F8FAFC', padding: '1.15rem 1.5rem', borderRadius: '20px', border: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0 }}>
+                                    <div style={{ width: '60px', height: '60px', borderRadius: '14px', background: 'white', border: '1px solid #CBD5E1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
+                                        {formData.image_url ? (
+                                            <img src={formData.image_url} alt="Product preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                        ) : (
+                                            <ImageIcon size={22} color="#94A3B8" />
+                                        )}
+                                    </div>
+                                    <div style={{ minWidth: 0 }}>
+                                        <div style={{ fontSize: '0.78rem', fontWeight: '800', color: '#0F172A', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                            {formData.product_type === 'service' ? 'Service Image (Optional)' : 'Product Image (Optional)'}
+                                        </div>
+                                        <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.2rem' }}>
+                                            {formData.image_url ? 'Image attached — shown in POS when Picture Mode is ON.' : 'PNG, JPG, WEBP up to 2.5 MB. Shown in POS when Picture Mode is ON.'}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                    <input
+                                        ref={productImageInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        style={{ display: 'none' }}
+                                        onChange={handleProductImageUpload}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => productImageInputRef.current?.click()}
+                                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.55rem 0.95rem', borderRadius: '10px', border: '1px solid #CBD5E1', background: 'white', color: '#0F172A', fontWeight: '700', fontSize: '0.78rem', cursor: 'pointer' }}
+                                    >
+                                        <UploadCloud size={15} />
+                                        {formData.image_url ? 'Change Image' : 'Upload Image'}
+                                    </button>
+                                    {formData.image_url && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setFormData(prev => ({ ...prev, image_url: '' }));
+                                                if (productImageInputRef.current) productImageInputRef.current.value = '';
+                                            }}
+                                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.55rem 0.85rem', borderRadius: '10px', border: '1px solid #FECACA', background: '#FEF2F2', color: '#DC2626', fontWeight: '700', fontSize: '0.78rem', cursor: 'pointer' }}
+                                        >
+                                            <Trash2 size={14} />
+                                            Remove
+                                        </button>
+                                    )}
                                 </div>
                             </div>
 
