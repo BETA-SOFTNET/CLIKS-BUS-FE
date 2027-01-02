@@ -2304,7 +2304,7 @@ const BusinessCustomization = () => {
     );
 
     const renderPosSettings = () => (
-        <CustomizationCard title="POS Terminal & Hardware Settings" subtitle="Control Picture Mode, Barcode Scanner, Weight Scale, Money Drawer, Credit, and Thermal Receipt defaults. All hardware & picture options are off by default for new accounts.">
+        <CustomizationCard title="POS Terminal & Hardware Settings" icon={Monitor} subtitle="Control Picture Mode, Barcode Scanner, Weight Scale, Money Drawer, Credit, and Thermal Receipt defaults. All hardware & picture options are off by default for new accounts.">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                     <PremiumToggleItem
@@ -2725,11 +2725,14 @@ const ProfileInputField = ({ label, icon: Icon, error, helper, style, ...props }
 );
 
 // eslint-disable-next-line no-unused-vars
-const CustomizationCard = ({ title, icon: Icon, children }) => (
+const CustomizationCard = ({ title, subtitle, icon: Icon, children }) => (
     <div style={{ background: 'white', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', overflow: 'hidden' }}>
         <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', gap: '0.75rem', background: '#FAFBFC' }}>
-            <Icon size={18} color="#1B6B3A" />
-            <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', color: '#1E293B' }}>{title}</h3>
+            {Icon && <Icon size={18} color="#1B6B3A" />}
+            <div>
+                <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: '800', color: '#1E293B' }}>{title}</h3>
+                {subtitle && <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#64748B' }}>{subtitle}</p>}
+            </div>
         </div>
         <div style={{ padding: '1.5rem' }}>{children}</div>
     </div>
