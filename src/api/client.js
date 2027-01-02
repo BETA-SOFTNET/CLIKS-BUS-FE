@@ -28,7 +28,7 @@ import { ApiError, normalizeError } from './errors';
 // Request Builder
 // ---------------------------------------------------------------------------
 
-let hasLoggedApiBase = false;
+let lastLoggedApiBase = null;
 
 /**
  * Resolve active API base URL (including /api/v1) consistently for both browser and localhost.
@@ -63,8 +63,8 @@ export function getApiBaseUrl() {
     }
 
     const resolved = baseUrl.replace(/\/+$/, '');
-    if (!hasLoggedApiBase && typeof console !== 'undefined') {
-        hasLoggedApiBase = true;
+    if (lastLoggedApiBase !== resolved && typeof console !== 'undefined') {
+        lastLoggedApiBase = resolved;
         console.info(`[API Config] Active API Base URL: ${resolved} | Source: ${source} | Mode: ${config.env.mode}`);
     }
 
