@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { applyTableFilters } from '../utils/filterUtils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCurrency, useAuth, useBranch } from '../context';
+import { useRegion } from '../context/RegionContext';
 import { QRCodeSVG } from 'qrcode.react';
 import {
     Search,
@@ -93,6 +94,7 @@ import { ProductBarcodeGraphic } from '../components/common/ProductBarcodeGraphi
 const BusinessPOS = () => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
+    const { isEU, taxLabel } = useRegion();
     const { selectedPlan, user } = useAuth();
     const isStarterPlan = (selectedPlan || user?.tier) === 'Starter Plan';
     const queryClient = useQueryClient();
@@ -7567,14 +7569,14 @@ const BusinessPOS = () => {
                                             {/* Top Summary Row: Total GST */}
                                             <div 
                                                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
-                                                onClick={() => setIsGstBreakdownExpanded(prev => !prev)}
-                                                title="Click to view/hide CGST and SGST breakdown"
+                                                onClick={() => !isEU && setIsGstBreakdownExpanded(prev => !prev)}
+                                                title={isEU ? `${taxLabel} Summary` : 'Click to view/hide CGST and SGST breakdown'}
                                             >
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                     <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569' }}>
-                                                        Total GST {exclusiveTaxToAdd === 0 && effectiveTax > 0 ? '(Incl.)' : ''}
+                                                        {isEU ? `Total ${taxLabel}` : 'Total GST'} {exclusiveTaxToAdd === 0 && effectiveTax > 0 ? '(Incl.)' : ''}
                                                     </span>
-                                                    {isGstBreakdownExpanded ? <ChevronUp size={12} color="#64748B" /> : <ChevronDown size={12} color="#64748B" />}
+                                                    {!isEU && (isGstBreakdownExpanded ? <ChevronUp size={12} color="#64748B" /> : <ChevronDown size={12} color="#64748B" />)}
                                                 </div>
                                                 <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#1E293B' }}>
                                                     {formatCurrency(effectiveTax)}
@@ -9286,7 +9288,7 @@ const BusinessPOS = () => {
                             </div>
 
                             <div>
-                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>GSTIN (Optional)</label>
+                                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#64748B', marginBottom: '4px', textTransform: 'uppercase' }}>{isEU ? 'VAT Number (Optional)' : 'GSTIN (Optional)'}</label>
                                 <input
                                     type="text"
                                     maxLength={15}

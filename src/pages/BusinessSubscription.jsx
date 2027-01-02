@@ -62,6 +62,7 @@ import { apiClient } from '../api/client';
 import '../App.css';
 import { customConfirm } from '../utils/customConfirm';
 import { useCurrency, useAuth } from '../context';
+import { useRegion } from '../context/RegionContext';
 import { caService, profileService } from '../services';
 import { 
     FULL_SUBSCRIPTION_MATRIX,
@@ -75,6 +76,7 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
     const location = useLocation();
     const isCheckoutPage = defaultCheckout || location.pathname === '/subscription/checkout';
     const { currency, formatCurrency } = useCurrency();
+    const { isEU } = useRegion();
     const { user, selectedPlan: selectedTier, changePlan, startTrial, planDaysRemaining } = useAuth();
     const [activeCategory, setActiveCategory] = useState('business');
     const [betaSubCategory, setBetaSubCategory] = useState('investor'); 
@@ -451,6 +453,23 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
             setIsProcessing(true);
             const generatedOrderId = `SUB_${Date.now()}_${Math.floor(Math.random() * 999)}`;
             let paymentSessionId = null;
+
+            if (isEU) {
+                const stripeRes = await apiClient.post('/payments/create-stripe-session', {
+                    amount: totalWithGst,
+                    currency: (currency?.code || 'EUR').toLowerCase(),
+                    planName: cartPlan.name,
+                    successUrl: `${window.location.origin}/subscription/success?provider=stripe&session_id={CHECKOUT_SESSION_ID}`,
+                    cancelUrl: `${window.location.origin}/subscription?cancelled=true`,
+                    customerEmail: billingDetails?.email || user?.email
+                });
+                const checkoutUrl = stripeRes?.data?.checkoutUrl || stripeRes?.checkoutUrl;
+                if (!checkoutUrl) {
+                    throw new Error('Stripe checkout URL was not returned.');
+                }
+                window.location.href = checkoutUrl;
+                return;
+            }
 
             const backendData = await apiClient.post('/payments/create-order', {
                 amount: totalWithGst,
@@ -1830,10 +1849,14 @@ const BusinessSubscription = ({ defaultCheckout = false }) => {
                                                 />
                                                 <div style={{ fontSize: '0.8rem', lineHeight: 1.45, color: '#334155' }}>
                                                     <div style={{ fontWeight: '800', color: '#064E3B' }}>
-                                                        Align Billing Cycle to Indian Financial Year (April 1 – March 31)
+                                                        {isEU
+                                                            ? 'Align Billing Cycle to Calendar Year (Jan 1 – Dec 31)'
+                                                            : 'Align Billing Cycle to Indian Financial Year (April 1 – March 31)'}
                                                     </div>
                                                     <div style={{ color: '#64748B', fontWeight: '500', marginTop: '2px' }}>
-                                                        Optional: Check this box to add prorated days from today until the upcoming April 1 plus 1 full Financial Year (April 1 to next April 1). Leave unchecked for a normal 1-year subscription.
+                                                        {isEU
+                                                            ? 'Optional: Check this box to align your renewal to January 1 plus 1 full calendar year. Leave unchecked for a normal 1-year subscription.'
+                                                            : 'Optional: Check this box to add prorated days from today until the upcoming April 1 plus 1 full Financial Year (April 1 to next April 1). Leave unchecked for a normal 1-year subscription.'}
                                                     </div>
                                                 </div>
                                             </label>

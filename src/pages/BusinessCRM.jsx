@@ -55,6 +55,8 @@ import { loyaltyService } from '../services/loyaltyService';
 import { customConfirm } from '../utils/customConfirm';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { useCurrency } from '../context';
+import { useRegion } from '../context/RegionContext';
+import { apiClient } from '../api/client';
 import { getPlanLimit } from '../utils/subscriptionUtils';
 import { downloadRecordsAsCsv, escapeCsvCell } from '../utils/csvHelper';
 import MonthlyCustomerBillModal from '../components/crm/MonthlyCustomerBillModal';
@@ -262,6 +264,35 @@ const getAvatarColors = (name) => {
 const BusinessCRM = () => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
+    const { isEU } = useRegion();
+
+    const handleGdprExport = async (customer) => {
+        try {
+            const res = await apiClient.get(`/customers/${customer.id}/gdpr-export`);
+            const payload = res?.data || res;
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gdpr-customer-${customer.id}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            setActiveMenu(null);
+        } catch (err) {
+            alert(err?.message || 'Failed to export customer GDPR data');
+        }
+    };
+
+    const handleGdprErase = async (customer) => {
+        if (!window.confirm(`Anonymize personal data for "${customer.name}" under GDPR Art. 17? Invoice totals will be preserved.`)) return;
+        try {
+            await apiClient.post(`/customers/${customer.id}/gdpr-erase`, {});
+            queryClient.invalidateQueries({ queryKey: ['customers'] });
+            setActiveMenu(null);
+        } catch (err) {
+            alert(err?.message || 'Failed to anonymize customer');
+        }
+    };
     const { user, selectedPlan } = useAuth();
     const activePlan = selectedPlan || user?.tier || 'Free Plan';
     const customerLimit = getPlanLimit(activePlan, 'customers');
@@ -1514,7 +1545,7 @@ const BusinessCRM = () => {
                         <div style={{ width: '36px', height: '36px', borderRadius: '11px', background: 'linear-gradient(135deg, #7C3AED 0%, #6D28D9 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 4px 10px rgba(124, 58, 237, 0.15)' }}>
                             <UserPlus size={18} />
                         </div>
-                        <h1 style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>Customers & Udhaar Ledger</h1>
+                        <h1 style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{isEU ? 'Customers & Credit Ledger' : 'Customers & Udhaar Ledger'}</h1>
                     </div>
                     <p style={{ color: '#475569', fontSize: '0.88rem', fontWeight: '500', margin: 0 }}>Manage customer profiles, credit limits, record payments, and export transaction statements.</p>
                 </div>
@@ -1905,6 +1936,22 @@ const BusinessCRM = () => {
                                                     >
                                                         <Edit2 size={14} /> Edit Profile
                                                     </button>
+                                                    {isEU && (
+                                                        <>
+                                                            <button
+                                                                onClick={() => handleGdprExport(row)}
+                                                                style={{ width: '100%', padding: '0.75rem 1rem', border: 'none', background: 'white', textAlign: 'left', fontSize: '0.8rem', fontWeight: '700', color: '#2563EB', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', borderTop: '1px solid #F1F5F9' }}
+                                                            >
+                                                                GDPR Export (JSON)
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleGdprErase(row)}
+                                                                style={{ width: '100%', padding: '0.75rem 1rem', border: 'none', background: 'white', textAlign: 'left', fontSize: '0.8rem', fontWeight: '700', color: '#B45309', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', borderTop: '1px solid #F1F5F9' }}
+                                                            >
+                                                                GDPR Anonymize
+                                                            </button>
+                                                        </>
+                                                    )}
                                                     <button 
                                                         onClick={() => handleDelete(row.id)}
                                                         style={{ width: '100%', padding: '0.75rem 1rem', border: 'none', background: 'white', textAlign: 'left', fontSize: '0.8rem', fontWeight: '700', color: '#EF4444', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', borderTop: '1px solid #F1F5F9' }}
@@ -2266,7 +2313,7 @@ const BusinessCRM = () => {
                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.85rem' }}>
                                             <div>
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: '#475569' }}>GSTIN</label>
+                                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: '#475569' }}>{isEU ? 'VAT Number' : 'GSTIN'}</label>
                                                     {isVerifyingGstin && (
                                                         <span style={{ fontSize: '0.68rem', color: '#2563EB', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                                                             <Loader2 size={11} className="animate-spin" /> Verifying...
@@ -2281,10 +2328,10 @@ const BusinessCRM = () => {
                                                         maxLength={15} 
                                                         onChange={(e) => handleGstinChange(e.target.value)} 
                                                         style={{ flex: 1, height: '100%', padding: '0 0.75rem 0 0', border: 'none', outline: 'none', fontSize: '0.82rem', background: 'transparent' }} 
-                                                        placeholder="e.g. 27AABCU9603R1ZN" 
+                                                        placeholder={isEU ? 'e.g. DE123456789' : 'e.g. 27AABCU9603R1ZN'} 
                                                     />
                                                 </div>
-                                                {formData.gstin && formData.gstin.length > 0 && formData.gstin.length < 15 && <span style={{ fontSize: '0.68rem', color: '#EF4444', marginTop: '0.2rem', display: 'block', fontWeight: '600' }}>GSTIN: 15 characters required</span>}
+                                                {!isEU && formData.gstin && formData.gstin.length > 0 && formData.gstin.length < 15 && <span style={{ fontSize: '0.68rem', color: '#EF4444', marginTop: '0.2rem', display: 'block', fontWeight: '600' }}>GSTIN: 15 characters required</span>}
                                                 {gstinVerifiedData && (
                                                     <span style={{ fontSize: '0.68rem', color: '#059669', marginTop: '0.2rem', display: 'block', fontWeight: '750' }}>
                                                         ✓ Verified: {gstinVerifiedData.tradeName || gstinVerifiedData.legalName} ({gstinVerifiedData.registrationType})
@@ -2297,12 +2344,12 @@ const BusinessCRM = () => {
                                                 )}
                                             </div>
                                             <div>
-                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: '#475569', marginBottom: '0.4rem' }}>PAN Number</label>
-                                                <div className="h-10 flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden" style={{ height: '40px', minHeight: '40px', display: 'flex', alignItems: 'center', border: (((formData.pan_number && formData.pan_number.length > 0 && formData.pan_number.length < 10) || (formData.pan && formData.pan.length > 0 && formData.pan.length < 10))) ? '1px solid #EF4444' : '1px solid #E2E8F0', borderRadius: '10px', background: 'white', overflow: 'hidden' }}>
+                                                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: '#475569', marginBottom: '0.4rem' }}>{isEU ? 'Tax / Reg ID (Optional)' : 'PAN Number'}</label>
+                                                <div className="h-10 flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden" style={{ height: '40px', minHeight: '40px', display: 'flex', alignItems: 'center', border: (!isEU && ((formData.pan_number && formData.pan_number.length > 0 && formData.pan_number.length < 10) || (formData.pan && formData.pan.length > 0 && formData.pan.length < 10))) ? '1px solid #EF4444' : '1px solid #E2E8F0', borderRadius: '10px', background: 'white', overflow: 'hidden' }}>
                                                     <span style={{ width: '38px', height: '100%', color: '#94A3B8', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><IdCard size={14} /></span>
-                                                    <input type="text" value={formData.pan_number || formData.pan || ''} maxLength={10} onChange={(e) => { const val = e.target.value.toUpperCase().slice(0, 10); setFormData({...formData, pan_number: val, pan: val}); }} style={{ flex: 1, height: '100%', padding: '0 0.75rem 0 0', border: 'none', outline: 'none', fontSize: '0.82rem', background: 'transparent' }} placeholder="e.g. ABCDE1234F" />
+                                                    <input type="text" value={formData.pan_number || formData.pan || ''} maxLength={isEU ? 20 : 10} onChange={(e) => { const val = e.target.value.toUpperCase().slice(0, isEU ? 20 : 10); setFormData({...formData, pan_number: val, pan: val}); }} style={{ flex: 1, height: '100%', padding: '0 0.75rem 0 0', border: 'none', outline: 'none', fontSize: '0.82rem', background: 'transparent' }} placeholder={isEU ? 'e.g. HRB 12345' : 'e.g. ABCDE1234F'} />
                                                 </div>
-                                                {((formData.pan_number && formData.pan_number.length > 0 && formData.pan_number.length < 10) || (formData.pan && formData.pan.length > 0 && formData.pan.length < 10)) && <span style={{ fontSize: '0.68rem', color: '#EF4444', marginTop: '0.2rem', display: 'block', fontWeight: '600' }}>PAN: 10 characters required</span>}
+                                                {!isEU && ((formData.pan_number && formData.pan_number.length > 0 && formData.pan_number.length < 10) || (formData.pan && formData.pan.length > 0 && formData.pan.length < 10)) && <span style={{ fontSize: '0.68rem', color: '#EF4444', marginTop: '0.2rem', display: 'block', fontWeight: '600' }}>PAN: 10 characters required</span>}
                                             </div>
                                             <div>
                                                 <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: '#475569', marginBottom: '0.4rem' }}>Tax Type</label>

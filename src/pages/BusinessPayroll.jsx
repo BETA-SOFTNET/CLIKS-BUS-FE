@@ -29,9 +29,11 @@ import { payrollService } from '../services/payrollService';
 import { staffingService } from '../services/staffingService';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { useCurrency } from '../context';
+import { useRegion } from '../context/RegionContext';
 
 const BusinessPayroll = () => {
     const { currency, formatCurrency } = useCurrency();
+    const { isEU } = useRegion();
     const [activeTab, setActiveTab] = useState('run');
     const [colFilters, setColFilters] = React.useState({}); // 'run', 'structures', 'compliance', 'loans', 'advances'
     const [searchTerm, setSearchTerm] = useState('');
@@ -688,7 +690,7 @@ const BusinessPayroll = () => {
                         </div>
                         <h1 style={{ fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>Workforce Payroll Engine</h1>
                     </div>
-                    <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>Manage monthly earnings structures, HRA allowances, EPF/ESI statutory compliance filings, TDS calculations, loans EMIs, and auto payouts.</p>
+                    <p style={{ color: '#64748B', fontSize: '0.85rem', fontWeight: '500', margin: 0 }}>{isEU ? 'Manage monthly salary structures, allowances, social security & income tax deductions, payslips, and auto payouts.' : 'Manage monthly earnings structures, HRA allowances, EPF/ESI statutory compliance filings, TDS calculations, loans EMIs, and auto payouts.'}</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <button 
@@ -723,7 +725,7 @@ const BusinessPayroll = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1.25rem', marginBottom: '1.5rem' }}>
                 {[
                     { label: 'Monthly Salary Expense', value: formatCurrency(totalSalaryExpense), icon: CreditCard, color: '#EC4899', bg: '#FDF2F8' },
-                    { label: 'Compliance PF / ESI', value: `${formatCurrency(totalCompliance)} Filed`, icon: ShieldCheck, color: '#10B981', bg: '#ECFDF5' },
+                    { label: isEU ? 'Social & Tax Deductions' : 'Compliance PF / ESI', value: `${formatCurrency(totalCompliance)} Filed`, icon: ShieldCheck, color: '#10B981', bg: '#ECFDF5' },
                     { label: 'Outstanding Loans', value: formatCurrency(totalLoanOutstanding), icon: Sliders, color: '#3B82F6', bg: '#EFF6FF' },
                     { label: 'Total Advances Disbursed', value: formatCurrency(totalAdvanceDisbursed), icon: Zap, color: '#F59E0B', bg: '#FFFBEB' },
                     { label: 'Total Payslips', value: `${payrollRecords.length} Generated`, icon: FileText, color: '#8B5CF6', bg: '#F5F3FF' }
@@ -764,7 +766,7 @@ const BusinessPayroll = () => {
                 {[
                     { id: 'run', label: 'Monthly Payroll Register', icon: FileText, gradient: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', shadowColor: 'rgba(236, 72, 153, 0.15)' },
                     { id: 'structures', label: 'Salary Structures (CTC)', icon: CreditCard, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadowColor: 'rgba(59, 130, 246, 0.15)' },
-                    { id: 'compliance', label: 'Compliance (PF / ESI / PAN)', icon: ShieldCheck, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' },
+                    { id: 'compliance', label: isEU ? 'Statutory (Social / Tax ID)' : 'Compliance (PF / ESI / PAN)', icon: ShieldCheck, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' },
                     { id: 'loans', label: 'Employee Loans', icon: Sliders, gradient: 'linear-gradient(135deg, #10B981 0%, #047857 100%)', shadowColor: 'rgba(16, 185, 129, 0.15)' },
                     { id: 'advances', label: 'Salary Advances', icon: Zap, gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', shadowColor: 'rgba(245, 158, 11, 0.15)' }
                 ].map(tab => (
@@ -973,17 +975,17 @@ const BusinessPayroll = () => {
             {/* Tab 3: Compliance EPF/ESI */}
             {activeTab === 'compliance' && (
                 <div style={{ background: 'white', borderRadius: '32px', border: '1px solid #E2E8F0', padding: '2.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.05)' }}>
-                    <h3 style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.5rem' }}>Statutory EPF, ESI, PAN Compliance Identifiers</h3>
+                    <h3 style={{ fontSize: '1.25rem', fontWeight: '850', color: '#064E3B', marginBottom: '1.5rem' }}>{isEU ? 'Statutory Social Security & Tax Identifiers' : 'Statutory EPF, ESI, PAN Compliance Identifiers'}</h3>
                     <div style={{ overflowX: 'auto' }}>
                         <table style={{ width: '100%', minWidth: '1000px', borderCollapse: 'collapse', textAlign: 'left', whiteSpace: 'nowrap' }}>
                             <thead style={{ background: '#F8FAFC' }}>
                                 <tr>
                                     <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>Employee Name</th>
-                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>PAN Number</th>
-                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>Universal Account Number (UAN)</th>
-                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>ESI Identification No</th>
-                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>Monthly EPF Contribution</th>
-                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>Professional Tax (PT)</th>
+                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>{isEU ? 'Tax ID' : 'PAN Number'}</th>
+                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>{isEU ? 'Social Security No' : 'Universal Account Number (UAN)'}</th>
+                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>{isEU ? 'Health Insurance No' : 'ESI Identification No'}</th>
+                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>{isEU ? 'Monthly Pension / Social' : 'Monthly EPF Contribution'}</th>
+                                    <th style={{ padding: '1rem', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8' }}>{isEU ? 'Local / Municipal Tax' : 'Professional Tax (PT)'}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1308,25 +1310,25 @@ const BusinessPayroll = () => {
                                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', background: '#F8FAFC', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
                                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', fontWeight: '800', color: '#1E293B', cursor: 'pointer' }}>
                                         <input type="checkbox" checked={payForm.apply_pf} onChange={(e) => setPayForm({ ...payForm, apply_pf: e.target.checked })} style={{ width: '16px', height: '16px', accentColor: '#7C3AED', cursor: 'pointer' }} />
-                                        Deduct 12% PF
+                                        {isEU ? 'Deduct 12% Social / Pension' : 'Deduct 12% PF'}
                                     </label>
                                     <span style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.3rem' }}>
-                                        {payForm.apply_pf ? `Est: ₹${Math.round((parseFloat(payForm.basic_salary) || 0) * 0.12)}` : 'PF Exempt'}
+                                        {payForm.apply_pf ? `Est: ${currency?.symbol || '₹'}${Math.round((parseFloat(payForm.basic_salary) || 0) * 0.12)}` : (isEU ? 'Exempt' : 'PF Exempt')}
                                     </span>
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', background: '#F8FAFC', padding: '0.75rem', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
                                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', fontWeight: '800', color: '#1E293B', cursor: 'pointer' }}>
                                         <input type="checkbox" checked={payForm.apply_tds} onChange={(e) => setPayForm({ ...payForm, apply_tds: e.target.checked, tds_deduction: e.target.checked ? (payForm.tds_deduction || Math.round((parseFloat(payForm.basic_salary) || 0) * 0.05)) : 0 })} style={{ width: '16px', height: '16px', accentColor: '#7C3AED', cursor: 'pointer' }} />
-                                        Deduct TDS
+                                        {isEU ? 'Deduct Income Tax' : 'Deduct TDS'}
                                     </label>
                                     <span style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.3rem' }}>
-                                        {payForm.apply_tds ? 'TDS Active' : 'No TDS Deduction'}
+                                        {payForm.apply_tds ? (isEU ? 'Tax Withholding Active' : 'TDS Active') : (isEU ? 'No Tax Deduction' : 'No TDS Deduction')}
                                     </span>
                                 </div>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>ESI Deduction</label>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>{isEU ? 'Health Contribution' : 'ESI Deduction'}</label>
                                     <input 
                                         type="number" 
                                         min="0"
@@ -1342,7 +1344,7 @@ const BusinessPayroll = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Professional Tax (PT)</label>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>{isEU ? 'Municipal / Local Tax' : 'Professional Tax (PT)'}</label>
                                     <input 
                                         type="number" 
                                         min="0"
@@ -1358,7 +1360,7 @@ const BusinessPayroll = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>Estimated TDS</label>
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#64748B', marginBottom: '0.4rem' }}>{isEU ? 'Estimated Income Tax' : 'Estimated TDS'}</label>
                                     <input 
                                         type="number" 
                                         min="0"

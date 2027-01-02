@@ -26,9 +26,11 @@ import { useSearchParams } from 'react-router-dom';
 import { paymentsStore } from '../lib/paymentsStore';
 import '../App.css';
 import { useCurrency } from '../context';
+import { useRegion } from '../context/RegionContext';
 
 const BusinessBankAccounts = () => {
     const { currency, formatCurrency } = useCurrency();
+    const { isEU } = useRegion();
     const [activeTab, setActiveTab] = useState('accounts');
     const [colFilters, setColFilters] = React.useState({}); // 'accounts' or 'transactions'
     const [searchTerm, setSearchTerm] = useState('');
@@ -259,8 +261,8 @@ const BusinessBankAccounts = () => {
                                             </td>
                                             <td style={{ padding: '1.5rem 2rem' }}>
                                                 <div>
-                                                    <p style={{ fontWeight: '700', color: '#1E293B', fontSize: '0.9rem', marginBottom: '0.15rem' }}>No: {acc.account_number}</p>
-                                                    <span style={{ fontSize: '0.8rem', color: '#94A3B8', fontWeight: '700' }}>IFSC: {acc.ifsc_code}</span>
+                                                    <p style={{ fontWeight: '700', color: '#1E293B', fontSize: '0.9rem', marginBottom: '0.15rem' }}>{isEU ? 'IBAN' : 'No'}: {acc.account_number}</p>
+                                                    <span style={{ fontSize: '0.8rem', color: '#94A3B8', fontWeight: '700' }}>{isEU ? 'BIC / SWIFT' : 'IFSC'}: {acc.ifsc_code}</span>
                                                 </div>
                                             </td>
                                             <td style={{ padding: '1.5rem 2rem' }}>
@@ -353,13 +355,13 @@ const BusinessBankAccounts = () => {
                                 <input required placeholder="e.g. CLIKS Enterprises" value={accountForm.account_name} onChange={e => setAccountForm({...accountForm, account_name: e.target.value})} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0' }} />
                             </div>
                             <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Account Number</label>
-                                <input required placeholder="14-digit Account Number" value={accountForm.account_number} onChange={e => setAccountForm({...accountForm, account_number: e.target.value})} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0' }} />
+                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.5rem', textTransform: 'uppercase' }}>{isEU ? 'IBAN' : 'Account Number'}</label>
+                                <input required placeholder={isEU ? 'DE89370400440532013000' : '14-digit Account Number'} value={accountForm.account_number} onChange={e => setAccountForm({...accountForm, account_number: e.target.value.toUpperCase()})} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0' }} />
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                                 <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.5rem', textTransform: 'uppercase' }}>IFSC Code</label>
-                                    <input required placeholder="HDFC0000123" value={accountForm.ifsc_code} onChange={e => setAccountForm({...accountForm, ifsc_code: e.target.value.toUpperCase()})} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0' }} />
+                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.5rem', textTransform: 'uppercase' }}>{isEU ? 'BIC / SWIFT' : 'IFSC Code'}</label>
+                                    <input required placeholder={isEU ? 'DEUTDEFF' : 'HDFC0000123'} value={accountForm.ifsc_code} onChange={e => setAccountForm({...accountForm, ifsc_code: e.target.value.toUpperCase()})} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0' }} />
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#94A3B8', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Opening Balance ({currency.symbol})</label>
@@ -424,7 +426,7 @@ const BusinessBankAccounts = () => {
                                 <select value={txForm.payment_method} onChange={e => setTxForm({...txForm, payment_method: e.target.value})} style={{ width: '100%', padding: '0.85rem', borderRadius: '14px', border: '1px solid #E2E8F0', background: 'white' }}>
                                     <option value="cash">Cash</option>
                                     <option value="bank">Bank Transfer</option>
-                                    <option value="upi">UPI</option>
+                                    {isEU ? <option value="sepa">SEPA Transfer</option> : <option value="upi">UPI</option>}
                                 </select>
                             </div>
                             <div>

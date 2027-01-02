@@ -3,6 +3,7 @@ import { applyTableFilters } from '../utils/filterUtils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useCurrency, useAuth, useBranch } from '../context';
+import { useRegion } from '../context/RegionContext';
 import { getPlanLimit } from '../utils/subscriptionUtils';
 import { isInvoiceOnlyUser } from '../utils/permissions';
 import { isProductWeighted, checkIsMainBranch, QUICK_WEIGHT_PRESETS } from '../utils/weightBillingHelper';
@@ -159,6 +160,7 @@ const INITIAL_BILLING_STAFF = [
 const BusinessBilling = ({ standaloneCreateMode = false }) => {
     const navigate = useNavigate();
     const { currency, formatCurrency } = useCurrency();
+    const { isEU, taxLabel } = useRegion();
     const { selectedPlan, user } = useAuth();
     const activePlan = selectedPlan || user?.tier || 'Free Plan';
     const invoiceLimit = getPlanLimit(activePlan, 'invoicesPerYear');
@@ -4531,10 +4533,10 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                         return (
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontWeight: '600', fontSize: '0.8rem', gap: '0.5rem' }}>
-                                                    <span>GST ({isInterState ? 'IGST' : 'CGST + SGST'}):</span>
+                                                    <span>{isEU ? `${taxLabel}:` : `GST (${isInterState ? 'IGST' : 'CGST + SGST'}):`}</span>
                                                     <span style={{ textAlign: 'right' }}>{formatCurrency(taxAmt)}</span>
                                                 </div>
-                                                {taxAmt > 0 && (
+                                                {!isEU && taxAmt > 0 && (
                                                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', fontSize: '0.7rem', color: '#64748B' }}>
                                                         {isInterState ? (
                                                             <span>IGST: {formatCurrency(taxAmt)}</span>
@@ -9534,12 +9536,19 @@ const BusinessBilling = ({ standaloneCreateMode = false }) => {
                                                     TAX TYPE DETERMINED
                                                 </span>
                                                 <span className="font-bold text-purple-700 text-sm">
-                                                    {isLut ? 'EXPORT UNDER LUT (GST 0%)' : (isSameState ? 'INTRA-STATE (CGST + SGST)' : 'INTER-STATE (IGST)')}
+                                                    {isEU
+                                                        ? (isLut ? 'INTRA-EU REVERSE CHARGE (VAT 0%)' : `${taxLabel} (${gstPct}%)`)
+                                                        : (isLut ? 'EXPORT UNDER LUT (GST 0%)' : (isSameState ? 'INTRA-STATE (CGST + SGST)' : 'INTER-STATE (IGST)'))}
                                                 </span>
                                             </div>
 
                                             <div className="flex items-center gap-6">
-                                                {isLut ? (
+                                                {isEU ? (
+                                                    <div>
+                                                        <span className="text-[10px] text-gray-400 font-bold uppercase block">{taxLabel} ({isLut ? 0 : gstPct}%)</span>
+                                                        <span className="font-bold text-gray-800">{formatCurrency(isLut ? 0 : taxTotal)}</span>
+                                                    </div>
+                                                ) : isLut ? (
                                                     <>
                                                         <div>
                                                             <span className="text-[10px] text-gray-400 font-bold uppercase block">CGST (0%)</span>

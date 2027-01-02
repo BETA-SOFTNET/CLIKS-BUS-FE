@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { gstService, billingService, crmService, inventoryService, complianceService, profileService, suppliersService } from '../services';
 import FilterableTableHead from '../components/FilterableTableHead';
 import { useCurrency, useLanguage } from '../context';
+import { useRegion } from '../context/RegionContext';
 import { 
     PercentCircle, 
     Plus, 
@@ -87,6 +88,7 @@ const GST_STATE_MAP = {
 const BusinessGST = () => {
     const { currency, formatCurrency } = useCurrency();
     const { t } = useLanguage();
+    const { isEU, taxLabel } = useRegion();
     const [searchParams, setSearchParams] = useSearchParams();
     const activeTab = searchParams.get('tab') || 'gstr1';
     const setActiveTab = (tabId) => {
@@ -1143,9 +1145,9 @@ const BusinessGST = () => {
                         <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}>
                             <PercentCircle size={18} />
                         </div>
-                        <h1 style={{ fontSize: '1.45rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{t ? t('gstTaxCompliance', 'GST & Tax Compliance') : 'GST & Tax Compliance'}</h1>
+                        <h1 style={{ fontSize: '1.45rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{isEU ? `${taxLabel} & Tax Compliance` : (t ? t('gstTaxCompliance', 'GST & Tax Compliance') : 'GST & Tax Compliance')}</h1>
                     </div>
-                    <p style={{ color: '#64748B', fontSize: '0.82rem', fontWeight: '500', margin: 0 }}>{t ? t('gstSubtitle', 'Prepare returns, authenticate tax records, and reconcile purchase ITC.') : 'Prepare returns, authenticate tax records, and reconcile purchase ITC.'}</p>
+                    <p style={{ color: '#64748B', fontSize: '0.82rem', fontWeight: '500', margin: 0 }}>{isEU ? 'Prepare VAT returns, validate EU VAT numbers, and reconcile Input VAT.' : (t ? t('gstSubtitle', 'Prepare returns, authenticate tax records, and reconcile purchase ITC.') : 'Prepare returns, authenticate tax records, and reconcile purchase ITC.')}</p>
                 </div>
 
                 {/* Right side of heading: Compact GST & Organization Badge */}
@@ -1174,7 +1176,7 @@ const BusinessGST = () => {
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                            <span style={{ fontSize: '0.68rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>GSTIN</span>
+                            <span style={{ fontSize: '0.68rem', fontWeight: '850', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{isEU ? 'VAT ID' : 'GSTIN'}</span>
                             <span style={{
                                 fontSize: '0.92rem',
                                 fontWeight: '900',
@@ -1198,9 +1200,9 @@ const BusinessGST = () => {
                     <>
                         {[
                             { label: 'Total Taxable Sales', value: formatCurrency(totalTaxableSales), icon: FileText, color: '#3B82F6', bg: '#EFF6FF' },
-                            { label: 'Total Output GST', value: formatCurrency(totalOutputGSTCollected), icon: ArrowUpRight, color: '#EC4899', bg: '#FDF2F8' },
-                            { label: 'Total IGST (Inter-State)', value: formatCurrency(totalIGST), icon: Zap, color: '#8B5CF6', bg: '#F5F3FF' },
-                            { label: 'Total CGST + SGST', value: formatCurrency(totalCGST + totalSGST), icon: PercentCircle, color: '#10B981', bg: '#ECFDF5' },
+                            { label: isEU ? 'Total Output VAT' : 'Total Output GST', value: formatCurrency(totalOutputGSTCollected), icon: ArrowUpRight, color: '#EC4899', bg: '#FDF2F8' },
+                            { label: isEU ? 'Cross-Border / Zero-Rated' : 'Total IGST (Inter-State)', value: formatCurrency(totalIGST), icon: Zap, color: '#8B5CF6', bg: '#F5F3FF' },
+                            { label: isEU ? 'Domestic VAT Collected' : 'Total CGST + SGST', value: formatCurrency(totalCGST + totalSGST), icon: PercentCircle, color: '#10B981', bg: '#ECFDF5' },
                             { label: 'B2B Invoices', value: countB2B, icon: Building, color: '#6366F1', bg: '#EEF2FF' },
                             { label: 'B2C Invoices', value: countB2C, icon: User, color: '#F59E0B', bg: '#FFFBEB' },
                             { label: 'Export Invoices', value: countExport, icon: Truck, color: '#14B8A6', bg: '#F0FDFA' },
@@ -1221,11 +1223,11 @@ const BusinessGST = () => {
                     <>
                         {[
                             { label: 'Total Purchase Outlay', value: formatCurrency(totalPurchaseAmount), icon: FileText, color: '#3B82F6', bg: '#EFF6FF' },
-                            { label: 'Total Input GST', value: formatCurrency(totalInputGST), icon: ArrowDownRight, color: '#10B981', bg: '#ECFDF5' },
-                            { label: 'Input CGST + SGST', value: formatCurrency(totalInputCGST + totalInputSGST), icon: PercentCircle, color: '#047857', bg: '#F0FDF4' },
-                            { label: 'Input IGST (Inter-State)', value: formatCurrency(totalInputIGST), icon: Zap, color: '#8B5CF6', bg: '#F5F3FF' },
-                            { label: 'Eligible ITC (Claimed GSTR-2B)', value: formatCurrency(totalITCClaimable), icon: ArrowUpRight, color: '#6366F1', bg: '#EEF2FF' },
-                            { label: 'Net GST Payable Liability', value: formatCurrency(netTaxPayable), icon: PercentCircle, color: '#EF4444', bg: '#FEF2F2' },
+                            { label: isEU ? 'Total Input VAT' : 'Total Input GST', value: formatCurrency(totalInputGST), icon: ArrowDownRight, color: '#10B981', bg: '#ECFDF5' },
+                            { label: isEU ? 'Domestic Input VAT' : 'Input CGST + SGST', value: formatCurrency(totalInputCGST + totalInputSGST), icon: PercentCircle, color: '#047857', bg: '#F0FDF4' },
+                            { label: isEU ? 'Import / Reverse Charge VAT' : 'Input IGST (Inter-State)', value: formatCurrency(totalInputIGST), icon: Zap, color: '#8B5CF6', bg: '#F5F3FF' },
+                            { label: isEU ? 'Eligible Input VAT' : 'Eligible ITC (Claimed GSTR-2B)', value: formatCurrency(totalITCClaimable), icon: ArrowUpRight, color: '#6366F1', bg: '#EEF2FF' },
+                            { label: isEU ? 'Net VAT Payable Liability' : 'Net GST Payable Liability', value: formatCurrency(netTaxPayable), icon: PercentCircle, color: '#EF4444', bg: '#FEF2F2' },
                             { label: 'Verified Bills', value: reconciliations.filter(r => ['matched', 'verified'].includes(String(r.invoice_match_status).toLowerCase())).length, icon: Building, color: '#14B8A6', bg: '#F0FDFA' },
                             { label: 'Total Invoices', value: reconciliations.length, icon: Activity, color: '#64748B', bg: '#F8FAFC' }
                         ].map((stat, idx) => (
@@ -1242,9 +1244,9 @@ const BusinessGST = () => {
                     </>
                 ) : (
                     [
-                        { label: 'Total Output GST Collected', value: formatCurrency(totalOutputGSTCollected), icon: ArrowUpRight, color: '#EC4899', bg: '#FDF2F8' },
-                        { label: 'Eligible ITC (Claimed GSTR-2B)', value: formatCurrency(totalITCClaimable), icon: ArrowDownRight, color: '#10B981', bg: '#ECFDF5' },
-                        { label: 'Net GST Payable Liability', value: formatCurrency(netTaxPayable), icon: PercentCircle, color: '#EF4444', bg: '#FEF2F2' },
+                        { label: isEU ? 'Total Output VAT Collected' : 'Total Output GST Collected', value: formatCurrency(totalOutputGSTCollected), icon: ArrowUpRight, color: '#EC4899', bg: '#FDF2F8' },
+                        { label: isEU ? 'Eligible Input VAT' : 'Eligible ITC (Claimed GSTR-2B)', value: formatCurrency(totalITCClaimable), icon: ArrowDownRight, color: '#10B981', bg: '#ECFDF5' },
+                        { label: isEU ? 'Net VAT Payable Liability' : 'Net GST Payable Liability', value: formatCurrency(netTaxPayable), icon: PercentCircle, color: '#EF4444', bg: '#FEF2F2' },
                         { label: 'Cumulative Taxable Sales', value: formatCurrency(totalTaxableSales), icon: FileText, color: '#3B82F6', bg: '#EFF6FF' }
                     ].map((stat, idx) => (
                         <div key={idx} className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '1rem 1.25rem', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.01)', cursor: 'default' }}>
@@ -1263,10 +1265,10 @@ const BusinessGST = () => {
             {/* Tab Swappers */}
             <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 {[
-                    { id: 'gstr1', label: 'GSTR-1 (Sales)', icon: FileText, gradient: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', shadowColor: 'rgba(236, 72, 153, 0.15)' },
-                    { id: 'gstr2', label: 'GSTR-2 (Purchase)', icon: RefreshCw, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadowColor: 'rgba(59, 130, 246, 0.15)' },
-                    { id: 'gstr3b', label: 'GSTR-3B (Liability)', icon: PercentCircle, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' },
-                    { id: 'gstr9', label: 'GSTR-9 (Annual)', icon: Award, gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', shadowColor: 'rgba(245, 158, 11, 0.15)' }
+                    { id: 'gstr1', label: isEU ? 'Output VAT (Sales)' : 'GSTR-1 (Sales)', icon: FileText, gradient: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', shadowColor: 'rgba(236, 72, 153, 0.15)' },
+                    { id: 'gstr2', label: isEU ? 'Input VAT (Purchase)' : 'GSTR-2 (Purchase)', icon: RefreshCw, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadowColor: 'rgba(59, 130, 246, 0.15)' },
+                    { id: 'gstr3b', label: isEU ? 'VAT Return (Liability)' : 'GSTR-3B (Liability)', icon: PercentCircle, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadowColor: 'rgba(139, 92, 246, 0.15)' },
+                    { id: 'gstr9', label: isEU ? 'Annual VAT Summary' : 'GSTR-9 (Annual)', icon: Award, gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', shadowColor: 'rgba(245, 158, 11, 0.15)' }
                 ].map(tab => (
                     <button 
                         key={tab.id}

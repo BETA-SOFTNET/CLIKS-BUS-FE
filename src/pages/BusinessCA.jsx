@@ -13,6 +13,7 @@ import {
 import { accountingService, gstService, contactsService, caService, profileService } from '../services';
 import { getApiBaseUrl } from '../api/client';
 import { useCurrency, useAuth } from '../context';
+import { useRegion } from '../context/RegionContext';
 import FilterableTableHead from '../components/FilterableTableHead';
 import FinProPracticeSuite from '../components/FinProPracticeSuite';
 import TaxAuditSuite from '../components/TaxAuditSuite';
@@ -33,6 +34,7 @@ export default function BusinessCA({ mode }) {
     const navigate = useNavigate();
     const activeMode = mode || (location.pathname.startsWith('/ca') ? 'personal' : 'business');
     const { currency, formatCurrency } = useCurrency();
+    const { isEU } = useRegion();
     const { user } = useAuth();
     const [activeTab] = useState('auditor'); // auditor | ca_cpa | cs_vault | consultant
 
@@ -40,7 +42,7 @@ export default function BusinessCA({ mode }) {
     const [selectedAuditorRole, setSelectedAuditorRoleState] = useState('statutory');
     const [activeSubTab, setActiveSubTabState] = useState('home');
     const [activeRoleTab, setActiveRoleTab] = useState('statutory');
-    const [activeAuditorCategory, setActiveAuditorCategory] = useState("Statutory Financial Auditor (ICAI CA)");
+    const [activeAuditorCategory, setActiveAuditorCategory] = useState(isEU ? "Statutory Financial Auditor" : "Statutory Financial Auditor (ICAI CA)");
     const [activeSuiteTool, setActiveSuiteTool] = useState('tool1');
 
     const isComingSoonRole = Boolean(COMING_SOON_ROLES[selectedAuditorRole]);
