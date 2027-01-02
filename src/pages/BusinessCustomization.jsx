@@ -716,6 +716,20 @@ const BusinessCustomization = () => {
         // 2. Update active React Query cache/store
         queryClient.setQueryData(['profile'], (old) => ({ ...(old || {}), ...orgProfile }));
         queryClient.setQueryData(['businessProfile'], (old) => ({ ...(old || {}), ...orgProfile }));
+        queryClient.setQueryData(['settings'], (old) => {
+            const base = old?.data || old || {};
+            const updated = { ...base, ...config };
+            return old?.data ? { ...old, data: updated } : updated;
+        });
+        queryClient.setQueryData(['loyalty-program-settings'], (old) => ({
+            ...(old || {}),
+            pos_show_images: Boolean(config.pos_show_images),
+            posShowImages: Boolean(config.pos_show_images),
+            pos_enable_barcode: Boolean(config.pos_enable_barcode),
+            pos_enable_weight: Boolean(config.pos_enable_weight),
+            pos_enable_money_drawer: Boolean(config.pos_enable_money_drawer),
+            pos_allow_credit: config.posAllowCredit !== false
+        }));
 
         try {
             await Promise.allSettled([
@@ -738,6 +752,7 @@ const BusinessCustomization = () => {
             queryClient.invalidateQueries({ queryKey: ['profile'] });
             queryClient.invalidateQueries({ queryKey: ['businessProfile'] });
             queryClient.invalidateQueries({ queryKey: ['settings'] });
+            queryClient.invalidateQueries({ queryKey: ['loyalty-program-settings'] });
             queryClient.invalidateQueries({ queryKey: ['gstSettings'] });
             window.dispatchEvent(new CustomEvent('cliksOrgProfileUpdated', { detail: orgProfile }));
             window.dispatchEvent(new CustomEvent('cliksConfigUpdated', { detail: config }));

@@ -4,6 +4,7 @@ import { applyTableFilters } from '../utils/filterUtils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCurrency, useAuth, useBranch } from '../context';
 import { useRegion } from '../context/RegionContext';
+import { getApiBaseUrl } from '../api/client';
 import { QRCodeSVG } from 'qrcode.react';
 import {
     Search,
@@ -873,18 +874,24 @@ const BusinessPOS = () => {
 
     const posShowImages = localPosShowImages !== null
         ? localPosShowImages
-        : parseBoolFlag(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images, false);
+        : parseBoolFlag(
+            realtimeConfig?.pos_show_images ??
+            loyaltyProgramSettings?.pos_show_images ??
+            loyaltyProgramSettings?.posShowImages ??
+            activeConfig?.pos_show_images,
+            false
+        );
 
     const posEnableBarcode = parseBoolFlag(
-        loyaltyProgramSettings?.pos_enable_barcode ?? activeConfig?.pos_enable_barcode,
+        realtimeConfig?.pos_enable_barcode ?? loyaltyProgramSettings?.pos_enable_barcode ?? activeConfig?.pos_enable_barcode,
         false
     );
     const posEnableWeight = parseBoolFlag(
-        loyaltyProgramSettings?.pos_enable_weight ?? activeConfig?.pos_enable_weight,
+        realtimeConfig?.pos_enable_weight ?? loyaltyProgramSettings?.pos_enable_weight ?? activeConfig?.pos_enable_weight,
         false
     );
     const posEnableMoneyDrawer = parseBoolFlag(
-        loyaltyProgramSettings?.pos_enable_money_drawer ?? activeConfig?.pos_enable_money_drawer,
+        realtimeConfig?.pos_enable_money_drawer ?? loyaltyProgramSettings?.pos_enable_money_drawer ?? activeConfig?.pos_enable_money_drawer,
         false
     );
 
@@ -1611,7 +1618,9 @@ const BusinessPOS = () => {
             } catch (err) {}
             if (e?.detail) {
                 setRealtimeConfig(e.detail);
+                setLocalPosShowImages(null);
                 queryClient.invalidateQueries({ queryKey: ['settings'] });
+                queryClient.invalidateQueries({ queryKey: ['loyalty-program-settings'] });
             }
         };
         window.addEventListener('cliksOrgProfileUpdated', handleOrgUpdate);
@@ -5277,7 +5286,10 @@ const BusinessPOS = () => {
                                     const isOutOfStock = !isUnlimited && displayStock <= 0;
                                     const isLowStock = !isUnlimited && displayStock > 0 && displayStock < 10;
 
-                                    const prodImg = prod.image_url || prod.imageUrl || prod.image || prod.photo || prod.photo_url || prod.thumbnail || prod.rawProduct?.image_url || prod.rawProduct?.imageUrl || prod.rawProduct?.image || null;
+                                    const rawProdImg = prod.image_url || prod.imageUrl || prod.image || prod.photo || prod.photo_url || prod.thumbnail || prod.rawProduct?.image_url || prod.rawProduct?.imageUrl || prod.rawProduct?.image || null;
+                                    const prodImg = (typeof rawProdImg === 'string' && rawProdImg.startsWith('/uploads/'))
+                                        ? `${getApiBaseUrl().replace(/\/api\/v1$/, '')}${rawProdImg}`
+                                        : rawProdImg;
                                     const rawAttrs = prod.attributes || prod.rawProduct?.attributes;
                                     let prodAttrs = [];
                                     if (Array.isArray(rawAttrs)) prodAttrs = rawAttrs;
