@@ -727,7 +727,14 @@ const Sidebar = ({ isOpen, onClose, onReferralClick }) => {
             }
         };
         fetchStorage();
-        return () => { isMounted = false; };
+        const handleStorageUpdated = () => {
+            fetchStorage();
+        };
+        window.addEventListener('cliks:storage-updated', handleStorageUpdated);
+        return () => {
+            isMounted = false;
+            window.removeEventListener('cliks:storage-updated', handleStorageUpdated);
+        };
     }, [isStorageModalOpen]);
 
     const navigationConfig = {

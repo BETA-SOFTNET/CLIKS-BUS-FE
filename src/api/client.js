@@ -321,6 +321,20 @@ async function request(endpoint, options = {}) {
                 data.httpStatus = response.status;
                 data.ok = response.ok;
             }
+            if (typeof window !== 'undefined' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(fetchOptions.method || 'GET').toUpperCase())) {
+                const lowerEndpoint = String(endpoint || '').toLowerCase();
+                if (
+                    lowerEndpoint.includes('/products') ||
+                    lowerEndpoint.includes('/expenses') ||
+                    lowerEndpoint.includes('/profile') ||
+                    lowerEndpoint.includes('/settings') ||
+                    lowerEndpoint.includes('/split-expenses') ||
+                    lowerEndpoint.includes('/people') ||
+                    lowerEndpoint.includes('/storage/upload')
+                ) {
+                    window.dispatchEvent(new CustomEvent('cliks:storage-updated', { detail: { endpoint } }));
+                }
+            }
             return data;
         }
         return await response.text();
