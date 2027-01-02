@@ -877,15 +877,15 @@ const BusinessPOS = () => {
 
     const posEnableBarcode = parseBoolFlag(
         loyaltyProgramSettings?.pos_enable_barcode ?? activeConfig?.pos_enable_barcode,
-        true
+        false
     );
     const posEnableWeight = parseBoolFlag(
         loyaltyProgramSettings?.pos_enable_weight ?? activeConfig?.pos_enable_weight,
-        true
+        false
     );
     const posEnableMoneyDrawer = parseBoolFlag(
         loyaltyProgramSettings?.pos_enable_money_drawer ?? activeConfig?.pos_enable_money_drawer,
-        true
+        false
     );
 
     useEffect(() => {
@@ -4197,13 +4197,8 @@ const BusinessPOS = () => {
                 {/* Header: Search & Summary Widget */}
                 <div style={{ padding: '1.25rem', borderBottom: '1px solid #F1F5F9', display: 'flex', flexDirection: 'column', gap: '1rem', flexShrink: 0 }}>
                     <div className="pos-header-top-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flexShrink: 0 }}>
-                            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)', flexShrink: 0 }}>
-                                <ShoppingBag size={20} />
-                            </div>
-                            <div>
-                                <h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>POS System</h1>
-                            </div>
+                        <div style={{ display: 'flex', alignItems: 'center', minWidth: 0, flexShrink: 0 }}>
+                            <h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>POS System</h1>
                         </div>
 
                         {/* Action buttons on the same row */}
@@ -4342,30 +4337,6 @@ const BusinessPOS = () => {
                                 <Wallet size={17} strokeWidth={2.2} />
                             </button>
                             )}
-
-                            {/* General Settings -> POS Settings Link */}
-                            <button
-                                onClick={() => navigate('/settings')}
-                                title="POS Settings (General Settings)"
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '36px',
-                                    height: '36px',
-                                    background: '#F8FAFC',
-                                    color: '#334155',
-                                    border: '1px solid #CBD5E1',
-                                    borderRadius: '10px',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                    flexShrink: 0
-                                }}
-                                onMouseEnter={(e) => { e.currentTarget.style.background = '#F1F5F9'; e.currentTarget.style.color = '#0F172A'; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.background = '#F8FAFC'; e.currentTarget.style.color = '#334155'; }}
-                            >
-                                <Settings size={17} strokeWidth={2.2} />
-                            </button>
 
                             {/* Customer View / Self-Order Kiosk Mode Button */}
                             {Boolean(posKioskEnabled) && (

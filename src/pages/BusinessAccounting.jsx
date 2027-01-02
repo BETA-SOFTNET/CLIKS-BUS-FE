@@ -1658,10 +1658,7 @@ const BusinessAccounting = () => {
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '0.85rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem' }}>
-                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 4px 10px rgba(236, 72, 153, 0.2)' }}>
-                            <Calculator size={16} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.2rem' }}>
                         <h1 style={{ fontSize: '1.35rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>Accounting</h1>
                     </div>
                     <p style={{ color: '#64748B', fontSize: '0.8rem', fontWeight: '500', margin: 0 }}>Compliance-ready financial management and GST reporting.</p>

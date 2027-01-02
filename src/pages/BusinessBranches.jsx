@@ -515,10 +515,7 @@ const BusinessBranches = () => {
             {/* Page Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)' }}>
-                            <Store size={22} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
                         <div>
                             <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em' }}>
                                 Showrooms & Multi-Branch

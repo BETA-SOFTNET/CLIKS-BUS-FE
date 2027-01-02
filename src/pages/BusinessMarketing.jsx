@@ -778,10 +778,7 @@ const BusinessMarketing = () => {
             {/* Header section with Premium Aesthetic */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid #E2E8F0', paddingBottom: '0.75rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.25rem' }}>
-                        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 3px 8px rgba(27, 107, 58, 0.15)' }}>
-                            <Megaphone size={18} className="animate-pulse" />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.25rem' }}>
                         <h1 style={{ fontSize: '1.65rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Email Campaigns & Engagement</h1>
                     </div>
                     <p style={{ color: '#64748B', fontWeight: '500', fontSize: '0.88rem' }}>Draft and automate high-conversion Email newsletters, promotional codes, and automated follow-ups.</p>

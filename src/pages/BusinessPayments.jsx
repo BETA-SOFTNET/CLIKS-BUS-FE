@@ -1701,10 +1701,7 @@ const BusinessPayments = ({
                 }}
             >
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.25rem' }}>
-                        <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 6px 14px rgba(27, 107, 58, 0.2)' }}>
-                            <CreditCard size={20} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.25rem' }}>
                         <h1 style={{ fontSize: '1.55rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em', margin: 0 }}>Transactions</h1>
                     </div>
                     <p style={{ color: '#64748B', fontSize: '0.88rem', fontWeight: '500', margin: 0 }}>Record and track all your money entries, inward &amp; outward cash flows, and accounts.</p>

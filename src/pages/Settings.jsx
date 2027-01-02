@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsService, loyaltyService } from '../services';
 
 import { Toggle } from '../components/ui/toggle';
-import { Bell, Shield, Globe, Save, Sliders, Award, Check, AlertCircle, Loader2, Monitor } from 'lucide-react';
+import { Bell, Shield, Globe, Save, Sliders, Award, Check, AlertCircle, Loader2 } from 'lucide-react';
 
 import { useLanguage } from '../context';
 
@@ -317,34 +317,6 @@ const Settings = () => {
                     <span>{saveFeedback.message}</span>
                 </div>
             )}
-
-            <SettingSection title="POS Settings" icon={Monitor}>
-                <SettingItem
-                    label="Picture Mode"
-                    description="Show product thumbnails in the POS catalog (disabled by default for new accounts)."
-                    isToggled={Boolean(localSettings.pos_show_images)}
-                    onToggle={() => handleToggle('pos_show_images')}
-                />
-                <SettingItem
-                    label="Barcode Scanner"
-                    description="Enable hardware barcode gun and camera barcode scanning in POS."
-                    isToggled={localSettings.pos_enable_barcode !== false}
-                    onToggle={() => handleToggle('pos_enable_barcode')}
-                />
-                <SettingItem
-                    label="Weight Machine (Digital Scale)"
-                    description="Enable digital weighing scale integration and weight presets in POS."
-                    isToggled={localSettings.pos_enable_weight !== false}
-                    onToggle={() => handleToggle('pos_enable_weight')}
-                />
-                <SettingItem
-                    label="Money Drawer (Cash Register)"
-                    description="Enable the cash drawer / register control button and opening actions in POS."
-                    isToggled={localSettings.pos_enable_money_drawer !== false}
-                    onToggle={() => handleToggle('pos_enable_money_drawer')}
-                    last={true}
-                />
-            </SettingSection>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '1rem', marginTop: '2rem' }}>
                 <button 

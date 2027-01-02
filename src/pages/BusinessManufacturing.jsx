@@ -367,10 +367,7 @@ const BusinessManufacturing = () => {
             {/* Header */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid #E2E8F0', paddingBottom: '1rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '12px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 4px 12px rgba(27, 107, 58, 0.2)' }}>
-                            <Cpu size={22} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.5rem' }}>
                         <h1 style={{ fontSize: '1.85rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Manufacturing & Production</h1>
                     </div>
                     <p style={{ color: '#64748B', fontWeight: '500', fontSize: '0.95rem' }}>Manage raw material Bill of Materials (BOM), launch work orders, monitor CNC/machine centers, and inspect QC defects.</p>

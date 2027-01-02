@@ -122,10 +122,7 @@ const BusinessBankAccounts = () => {
             {/* Header */}
             <div style={{ display: 'flex', flexShrink: 0, justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-                        <div style={{ width: '42px', height: '42px', borderRadius: '14px', background: 'linear-gradient(135deg, #1B6B3A 0%, #064E3B 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(27, 107, 58, 0.2)' }}>
-                            <Building2 size={22} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.75rem' }}>
                         <h1 style={{ fontSize: '2rem', fontWeight: '850', color: '#064E3B', letterSpacing: '-0.02em' }}>Bank Accounts & Ledger</h1>
                     </div>
                     <p style={{ color: '#475569', fontSize: '1.05rem', fontWeight: '500' }}>Manage corporate bank accounts, track deposits, withdrawals, and general ledger transactions.</p>

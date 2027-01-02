@@ -4,13 +4,13 @@ import {
     ShieldCheck, CheckCircle2, Truck, ArrowRightLeft, Database, 
     Printer, MessageSquare, Users, Smartphone, LayoutGrid, Eye, EyeOff, Edit,
     Calculator, Bell, Camera, UploadCloud, Calendar, MapPin, Mail, Phone, Briefcase, Crown, X,
-    Globe, Shield, Coins, Zap, Clock, AlertTriangle, Lock, Award, Sparkles, ExternalLink, ShieldAlert
+    Globe, Shield, Coins, Zap, Clock, AlertTriangle, Lock, Award, Sparkles, ExternalLink, ShieldAlert, Monitor
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import '../App.css';
 import { Toggle } from '../components/ui/toggle';
-import { settingsService, profileService, caService } from '../services';
+import { settingsService, profileService, caService, loyaltyService } from '../services';
 import { customPrompt } from '../utils/customConfirm';
 import { useCurrency, useLanguage, useAuth } from '../context';
 import { getPlanLimit } from '../utils/subscriptionUtils';
@@ -282,7 +282,16 @@ const BusinessCustomization = () => {
         // FIN-PRO ADVANCED OPERATIONS
         finProMultiCurrency: false,
         finProAiCashflow: true,
-        finProSmartAudit: false
+        finProSmartAudit: false,
+
+        // POS SETTINGS (MOVED FROM POS & GENERAL SETTINGS)
+        pos_show_images: false,
+        pos_enable_barcode: false,
+        pos_enable_weight: false,
+        pos_enable_money_drawer: false,
+        posAllowCredit: true,
+        posPrintFormat: '80mm',
+        posAutoPrint: false
     });
 
     // ── Load Cloud Sync Configuration ───────────────────────────────
@@ -711,6 +720,13 @@ const BusinessCustomization = () => {
         try {
             await Promise.allSettled([
                 settingsService.updateSettings(config),
+                loyaltyService.updateProgramSettings({
+                    pos_show_images: Boolean(config.pos_show_images),
+                    pos_enable_barcode: Boolean(config.pos_enable_barcode),
+                    pos_enable_weight: Boolean(config.pos_enable_weight),
+                    pos_enable_money_drawer: Boolean(config.pos_enable_money_drawer),
+                    pos_allow_credit: config.posAllowCredit !== false
+                }),
                 profileService.updateProfile({
                     business_name: orgProfile.business_name,
                     gstin: orgProfile.gstin,
@@ -839,6 +855,7 @@ const BusinessCustomization = () => {
         { id: 'party', label: t('tabParty', 'Contacts'), icon: Users, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadow: 'rgba(59, 130, 246, 0.2)' },
         { id: 'accounting', label: t('tabAccounting', 'Accounting'), icon: Calculator, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadow: 'rgba(59, 130, 246, 0.2)' },
         { id: 'payment', label: t('tabPayment', 'Payment'), icon: Coins, gradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', shadow: 'rgba(59, 130, 246, 0.2)' },
+        { id: 'pos', label: t('tabPosSettings', 'POS Settings'), icon: Monitor, gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', shadow: 'rgba(16, 185, 129, 0.2)' },
         { id: 'finPro', label: t('tabFinPro', 'FIN-PRO'), icon: Zap, gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', shadow: 'rgba(245, 158, 11, 0.2)' },
         { id: 'betaClub', label: t('tabBetaClub', 'Beta Club'), icon: Crown, gradient: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)', shadow: 'rgba(139, 92, 246, 0.2)' },
         { id: 'bulkUpload', label: t('tabBulkUpload', 'Bulk Import & Export'), icon: UploadCloud, gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)', shadow: 'rgba(16, 185, 129, 0.2)' }
@@ -854,6 +871,7 @@ const BusinessCustomization = () => {
             case 'party': return renderParty();
             case 'accounting': return renderAccounting();
             case 'payment': return renderPayment();
+            case 'pos': return renderPosSettings();
             case 'finPro': return renderFinPro();
             case 'betaClub': return renderBetaClub();
             case 'bulkUpload': return <DataImportExportSection />;
@@ -2280,6 +2298,61 @@ const BusinessCustomization = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                     <PremiumToggleItem label="Loyalty Contribution" active={config.loyalty} onToggle={() => handleToggle('loyalty')} />
                     <PremiumToggleItem label="Auto Reminders" active={config.payReminder} onToggle={() => handleToggle('payReminder')} />
+                </div>
+            </div>
+        </CustomizationCard>
+    );
+
+    const renderPosSettings = () => (
+        <CustomizationCard title="POS Terminal & Hardware Settings" subtitle="Control Picture Mode, Barcode Scanner, Weight Scale, Money Drawer, Credit, and Thermal Receipt defaults. All hardware & picture options are off by default for new accounts.">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                    <PremiumToggleItem
+                        label="Picture Mode (Show Product Photos in POS)"
+                        active={Boolean(config.pos_show_images)}
+                        onToggle={() => handleToggle('pos_show_images')}
+                    />
+                    <PremiumToggleItem
+                        label="Barcode Scanner (Hardware Gun & Camera)"
+                        active={Boolean(config.pos_enable_barcode)}
+                        onToggle={() => handleToggle('pos_enable_barcode')}
+                    />
+                    <PremiumToggleItem
+                        label="Weight Machine (Digital Scale)"
+                        active={Boolean(config.pos_enable_weight)}
+                        onToggle={() => handleToggle('pos_enable_weight')}
+                    />
+                    <PremiumToggleItem
+                        label="Money Drawer (Cash Register)"
+                        active={Boolean(config.pos_enable_money_drawer)}
+                        onToggle={() => handleToggle('pos_enable_money_drawer')}
+                    />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                    <PremiumToggleItem
+                        label="Allow Credit / Khata Sales in POS"
+                        active={config.posAllowCredit !== false}
+                        onToggle={() => handleToggle('posAllowCredit')}
+                    />
+                    <PremiumToggleItem
+                        label="Auto-Print Receipt After Checkout"
+                        active={Boolean(config.posAutoPrint)}
+                        onToggle={() => handleToggle('posAutoPrint')}
+                    />
+                    <div>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: '#475569', marginBottom: '0.4rem' }}>
+                            Default POS Receipt Format
+                        </label>
+                        <select
+                            value={config.posPrintFormat || '80mm'}
+                            onChange={(e) => setConfig((prev) => ({ ...prev, posPrintFormat: e.target.value }))}
+                            style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid #CBD5E1', fontWeight: '600', color: '#0F172A', background: 'white' }}
+                        >
+                            <option value="80mm">3-Inch Thermal (80mm)</option>
+                            <option value="58mm">2-Inch Thermal (58mm)</option>
+                            <option value="a4">A4 Standard Invoice</option>
+                        </select>
+                    </div>
                 </div>
             </div>
         </CustomizationCard>

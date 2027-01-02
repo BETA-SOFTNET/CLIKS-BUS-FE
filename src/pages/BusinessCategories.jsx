@@ -657,10 +657,7 @@ const BusinessCategories = () => {
             {/* Top Header & Action Controls */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                        <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#E8F5E9', color: '#1B6B3A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <FolderTree size={22} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
                         <div>
                             <h1 style={{ fontSize: '1.6rem', fontWeight: '900', letterSpacing: '-0.02em', margin: 0, color: '#0F172A' }}>
                                 Product Categories & Subcategories

@@ -1141,10 +1141,7 @@ const BusinessGST = () => {
             {/* Header with GSTIN placed directly to the right side of heading */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-                        <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 8px 16px rgba(236, 72, 153, 0.2)' }}>
-                            <PercentCircle size={18} />
-                        </div>
+                    <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.25rem' }}>
                         <h1 style={{ fontSize: '1.45rem', fontWeight: '850', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>{isEU ? `${taxLabel} & Tax Compliance` : (t ? t('gstTaxCompliance', 'GST & Tax Compliance') : 'GST & Tax Compliance')}</h1>
                     </div>
                     <p style={{ color: '#64748B', fontSize: '0.82rem', fontWeight: '500', margin: 0 }}>{isEU ? 'Prepare VAT returns, validate EU VAT numbers, and reconcile Input VAT.' : (t ? t('gstSubtitle', 'Prepare returns, authenticate tax records, and reconcile purchase ITC.') : 'Prepare returns, authenticate tax records, and reconcile purchase ITC.')}</p>
