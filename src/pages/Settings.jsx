@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { settingsService, loyaltyService } from '../services';
 
 import { Toggle } from '../components/ui/toggle';
-import { Bell, Shield, Globe, Save, Sliders, Award, Check, AlertCircle, Loader2 } from 'lucide-react';
+import { Bell, Shield, Globe, Save, Sliders, Award, Check, AlertCircle, Loader2, Monitor } from 'lucide-react';
 
 import { useLanguage } from '../context';
 
@@ -24,7 +24,11 @@ const Settings = () => {
         loyalty: true,
         loyaltyRsPer1Point: 100,
         loyaltyPointsPer1Rs: 1,
-        loyaltyMaxClaimPercent: 50
+        loyaltyMaxClaimPercent: 50,
+        pos_show_images: false,
+        pos_enable_barcode: true,
+        pos_enable_weight: true,
+        pos_enable_money_drawer: true
     });
 
     const { data: serverSettings, isLoading } = useQuery({
@@ -45,6 +49,12 @@ const Settings = () => {
                     merged.loyaltyEnabled = Boolean(loyaltyVal);
                     merged.loyalty = Boolean(loyaltyVal);
                 }
+                merged.pos_show_images = settingsObj.pos_show_images !== undefined
+                    ? Boolean(settingsObj.pos_show_images)
+                    : (settingsObj.posShowImages !== undefined ? Boolean(settingsObj.posShowImages) : false);
+                merged.pos_enable_barcode = settingsObj.pos_enable_barcode !== undefined ? Boolean(settingsObj.pos_enable_barcode) : true;
+                merged.pos_enable_weight = settingsObj.pos_enable_weight !== undefined ? Boolean(settingsObj.pos_enable_weight) : true;
+                merged.pos_enable_money_drawer = settingsObj.pos_enable_money_drawer !== undefined ? Boolean(settingsObj.pos_enable_money_drawer) : true;
                 return merged;
             });
         }
@@ -59,8 +69,13 @@ const Settings = () => {
                     loyalty: data.loyaltyEnabled,
                     loyaltyRsPer1Point: data.loyaltyRsPer1Point,
                     loyaltyPointsPer1Rs: data.loyaltyPointsPer1Rs,
-                    loyaltyMaxClaimPercent: data.loyaltyMaxClaimPercent
+                    loyaltyMaxClaimPercent: data.loyaltyMaxClaimPercent,
+                    pos_show_images: Boolean(data.pos_show_images),
+                    pos_enable_barcode: data.pos_enable_barcode !== false,
+                    pos_enable_weight: data.pos_enable_weight !== false,
+                    pos_enable_money_drawer: data.pos_enable_money_drawer !== false
                 });
+                queryClient.invalidateQueries({ queryKey: ['loyalty-settings'] });
             } catch (syncErr) {
                 console.warn('[Settings] Syncing loyalty program settings notice:', syncErr?.message || syncErr);
             }
@@ -302,6 +317,34 @@ const Settings = () => {
                     <span>{saveFeedback.message}</span>
                 </div>
             )}
+
+            <SettingSection title="POS Settings" icon={Monitor}>
+                <SettingItem
+                    label="Picture Mode"
+                    description="Show product thumbnails in the POS catalog (disabled by default for new accounts)."
+                    isToggled={Boolean(localSettings.pos_show_images)}
+                    onToggle={() => handleToggle('pos_show_images')}
+                />
+                <SettingItem
+                    label="Barcode Scanner"
+                    description="Enable hardware barcode gun and camera barcode scanning in POS."
+                    isToggled={localSettings.pos_enable_barcode !== false}
+                    onToggle={() => handleToggle('pos_enable_barcode')}
+                />
+                <SettingItem
+                    label="Weight Machine (Digital Scale)"
+                    description="Enable digital weighing scale integration and weight presets in POS."
+                    isToggled={localSettings.pos_enable_weight !== false}
+                    onToggle={() => handleToggle('pos_enable_weight')}
+                />
+                <SettingItem
+                    label="Money Drawer (Cash Register)"
+                    description="Enable the cash drawer / register control button and opening actions in POS."
+                    isToggled={localSettings.pos_enable_money_drawer !== false}
+                    onToggle={() => handleToggle('pos_enable_money_drawer')}
+                    last={true}
+                />
+            </SettingSection>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '1rem', marginTop: '2rem' }}>
                 <button 

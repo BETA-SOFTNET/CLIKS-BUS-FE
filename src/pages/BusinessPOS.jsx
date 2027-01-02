@@ -873,7 +873,20 @@ const BusinessPOS = () => {
 
     const posShowImages = localPosShowImages !== null
         ? localPosShowImages
-        : parseBoolFlag(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images, true);
+        : parseBoolFlag(loyaltyProgramSettings?.pos_show_images ?? loyaltyProgramSettings?.posShowImages ?? activeConfig?.pos_show_images, false);
+
+    const posEnableBarcode = parseBoolFlag(
+        loyaltyProgramSettings?.pos_enable_barcode ?? activeConfig?.pos_enable_barcode,
+        true
+    );
+    const posEnableWeight = parseBoolFlag(
+        loyaltyProgramSettings?.pos_enable_weight ?? activeConfig?.pos_enable_weight,
+        true
+    );
+    const posEnableMoneyDrawer = parseBoolFlag(
+        loyaltyProgramSettings?.pos_enable_money_drawer ?? activeConfig?.pos_enable_money_drawer,
+        true
+    );
 
     useEffect(() => {
         if (!posAllowCredit && isCreditMode) {
@@ -3376,6 +3389,7 @@ const BusinessPOS = () => {
      * Hardware Barcode Scanner Gun Global Keyboard Wedge Listener
      */
     useEffect(() => {
+        if (!posEnableBarcode) return undefined;
         let keyBuffer = '';
         let lastKeyTime = 0;
 
@@ -3421,7 +3435,7 @@ const BusinessPOS = () => {
         return () => {
             window.removeEventListener('keydown', handleGlobalKeyDown, true);
         };
-    }, [inventory]);
+    }, [inventory, posEnableBarcode]);
 
     const updateCartItemPrice = (id, newPrice) => {
         if (!isMainBranch) {
@@ -4275,6 +4289,7 @@ const BusinessPOS = () => {
                             </button>
 
                             {/* Weight Machine (Digital Scale) Button */}
+                            {posEnableWeight && (
                             <button
                                 type="button"
                                 onClick={() => setIsScaleModalOpen(true)}
@@ -4301,8 +4316,10 @@ const BusinessPOS = () => {
                                 <Scale size={17} strokeWidth={2.2} />
                                 {scaleWeightKg ? <span>{scaleWeightKg} kg</span> : null}
                             </button>
+                            )}
 
                             {/* Money Drawer (Cash Register) Button */}
+                            {posEnableMoneyDrawer && (
                             <button
                                 type="button"
                                 onClick={() => setIsMoneyDrawerOpen(true)}
@@ -4324,11 +4341,12 @@ const BusinessPOS = () => {
                             >
                                 <Wallet size={17} strokeWidth={2.2} />
                             </button>
+                            )}
 
-                            {/* POS Settings Icon Button (Pictures, Print, Credit, Kiosk, etc.) */}
+                            {/* General Settings -> POS Settings Link */}
                             <button
-                                onClick={handleOpenPosSettings}
-                                title="POS Settings: Pictures, Print, Credit, Customer View, Kiosk PIN"
+                                onClick={() => navigate('/settings')}
+                                title="POS Settings (General Settings)"
                                 style={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
@@ -4910,6 +4928,55 @@ const BusinessPOS = () => {
                                         )}
                                     </div>
 
+                                    {/* View Mode (Grid / List) inside Filters */}
+                                    <div style={{ paddingBottom: '0.45rem', borderBottom: '1px solid #F1F5F9' }}>
+                                        <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
+                                            Layout View:
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleChangeProductViewMode('grid')}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    gap: '0.4rem',
+                                                    padding: '0.45rem 0.6rem',
+                                                    borderRadius: '8px',
+                                                    border: productViewMode === 'grid' ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                                                    background: productViewMode === 'grid' ? '#ECFDF5' : '#F8FAFC',
+                                                    color: productViewMode === 'grid' ? '#047857' : '#475569',
+                                                    fontSize: '0.76rem',
+                                                    fontWeight: '750',
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                <LayoutGrid size={14} /> Grid View
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleChangeProductViewMode('list')}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    gap: '0.4rem',
+                                                    padding: '0.45rem 0.6rem',
+                                                    borderRadius: '8px',
+                                                    border: productViewMode === 'list' ? '1.5px solid #10B981' : '1px solid #E2E8F0',
+                                                    background: productViewMode === 'list' ? '#ECFDF5' : '#F8FAFC',
+                                                    color: productViewMode === 'list' ? '#047857' : '#475569',
+                                                    fontSize: '0.76rem',
+                                                    fontWeight: '750',
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                <List size={14} /> List View
+                                            </button>
+                                        </div>
+                                    </div>
+
                                     {/* View List By: Alphabet or Code */}
                                     <div>
                                         <div style={{ fontSize: '0.68rem', fontWeight: '800', color: '#94A3B8', textTransform: 'uppercase', marginBottom: '0.35rem', letterSpacing: '0.03em' }}>
@@ -5123,69 +5190,6 @@ const BusinessPOS = () => {
                                 </div>
                             )}
                         </div>
-
-                        {/* Grid / List View Switcher */}
-                        <div
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                background: '#F1F5F9',
-                                border: '1.5px solid #CBD5E1',
-                                borderRadius: '10px',
-                                padding: '2px',
-                                height: '40px',
-                                boxSizing: 'border-box',
-                                gap: '2px',
-                                flexShrink: 0
-                            }}
-                            role="group"
-                            aria-label="Product catalog view mode"
-                        >
-                            <button
-                                type="button"
-                                onClick={() => handleChangeProductViewMode('grid')}
-                                title="Grid View"
-                                aria-pressed={productViewMode === 'grid'}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: productViewMode === 'grid' ? '#FFFFFF' : 'transparent',
-                                    color: productViewMode === 'grid' ? '#047857' : '#64748B',
-                                    boxShadow: productViewMode === 'grid' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
-                            >
-                                <LayoutGrid size={16} strokeWidth={2.2} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleChangeProductViewMode('list')}
-                                title="List View"
-                                aria-pressed={productViewMode === 'list'}
-                                style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '32px',
-                                    height: '32px',
-                                    borderRadius: '8px',
-                                    border: 'none',
-                                    background: productViewMode === 'list' ? '#FFFFFF' : 'transparent',
-                                    color: productViewMode === 'list' ? '#047857' : '#64748B',
-                                    boxShadow: productViewMode === 'list' ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'none',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
-                            >
-                                <List size={16} strokeWidth={2.2} />
-                            </button>
-                        </div>
                     </div>
 
                     {/* Quick Alphabet Letter Jump Strip (When Alphabet Wise or Name Search is Active) */}
@@ -5281,11 +5285,13 @@ const BusinessPOS = () => {
                     ) : (
                         <>
                         <div style={productViewMode === 'list'
-                            ? { display: 'flex', flexDirection: 'column', gap: '0.55rem' }
+                            ? { display: 'flex', flexDirection: 'column', gap: 0, background: '#FFFFFF', borderRadius: '14px', border: '1px solid #E2E8F0', overflow: 'hidden' }
                             : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '1rem' }
                         }>
                             <AnimatePresence>
-                                {filteredProducts.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {})).map(prod => {
+                                {(() => {
+                                    const listRows = filteredProducts.filter(item => applyTableFilters(item, typeof colFilters !== "undefined" ? colFilters : {}));
+                                    return listRows.map((prod, rowIdx) => {
                                     const cartItem = cart.find(c => c.id === prod.id || (c.sku && prod.sku && c.sku === prod.sku));
                                     const cartQty = cartItem ? (parseFloat(cartItem.quantity) || 0) : 0;
                                     const isUnlimited = Boolean(prod.isUnlimited === true || prod.is_unlimited === true || (parseFloat(prod.quantity) >= 999000) || (parseFloat(prod.stock) >= 999000));
@@ -5554,38 +5560,37 @@ const BusinessPOS = () => {
                                     );
 
                                     if (productViewMode === 'list') {
+                                        const taxRate = parseFloat(prod.gst ?? prod.tax_rate ?? prod.taxRate ?? 0) || 0;
                                         return (
                                             <motion.div
                                                 layout
                                                 key={prod.id ? `prod_list_${prod.id}_${prod.sku}` : `list_${prod.source}_${prod.sku}`}
-                                                whileHover={{ y: -1, boxShadow: '0 6px 12px -2px rgba(0, 0, 0, 0.05)' }}
-                                                whileTap={{ scale: 0.99 }}
+                                                whileHover={{ backgroundColor: '#F8FAFC' }}
+                                                whileTap={{ scale: 0.995 }}
                                                 onClick={() => !isOutOfStock && addToCart(prod)}
                                                 style={{
-                                                    background: '#FFFFFF',
-                                                    border: cartQty > 0
-                                                        ? '1.5px solid #10B981'
-                                                        : (isUnlimited ? '1.5px solid #BFDBFE' : '1px solid #E2E8F0'),
-                                                    borderRadius: '14px',
-                                                    padding: '0.65rem 0.9rem',
+                                                    background: cartQty > 0 ? '#F0FDF4' : '#FFFFFF',
+                                                    border: 'none',
+                                                    borderBottom: rowIdx < listRows.length - 1 ? '1px solid #E2E8F0' : 'none',
+                                                    borderRadius: 0,
+                                                    padding: '0.85rem 1.15rem',
                                                     cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                                                    display: 'flex',
+                                                    display: 'grid',
+                                                    gridTemplateColumns: 'minmax(180px, 1.3fr) minmax(180px, 1.2fr) auto',
                                                     alignItems: 'center',
-                                                    justifyContent: 'space-between',
-                                                    gap: '0.75rem',
+                                                    gap: '1rem',
                                                     position: 'relative',
                                                     zIndex: activeProductMenuId === prod.id ? 40 : 1,
                                                     opacity: isOutOfStock ? 0.6 : 1,
-                                                    transition: 'all 0.15s ease',
-                                                    boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
+                                                    transition: 'background-color 0.15s ease'
                                                 }}
                                             >
-                                                {/* Left: Optional Image + Name + SKU + Category + Attributes */}
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: 0 }}>
+                                                {/* Left: Optional Image + Product Name */}
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
                                                     {posShowImages && (
                                                         <div style={{
-                                                            width: '42px',
-                                                            height: '42px',
+                                                            width: '40px',
+                                                            height: '40px',
                                                             borderRadius: '10px',
                                                             background: '#F8FAFC',
                                                             border: '1px solid #E2E8F0',
@@ -5613,42 +5618,55 @@ const BusinessPOS = () => {
                                                         </div>
                                                     )}
 
-                                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                                            <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '850', color: '#0F172A', lineHeight: 1.25, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                                                            <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: '800', color: '#0F172A', lineHeight: 1.3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                                 {stripSizeFromProductName(prod)}
                                                             </h4>
-                                                            <span style={{ fontSize: '0.6rem', fontWeight: '800', color: '#64748B', background: '#F1F5F9', padding: '1px 6px', borderRadius: '6px', textTransform: 'uppercase', letterSpacing: '0.03em', flexShrink: 0 }}>
-                                                                {prod.category || 'General'}
-                                                            </span>
                                                             {isProductWeighted(prod) && (
-                                                                <span style={{ fontSize: '0.6rem', fontWeight: '850', color: '#047857', background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '1px 5px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                                                                    ⚖️ Sold by Weight
+                                                                <span style={{ fontSize: '0.6rem', fontWeight: '850', color: '#047857', background: '#ECFDF5', border: '1px solid #A7F3D0', padding: '1px 5px', borderRadius: '4px', flexShrink: 0 }}>
+                                                                    ⚖️ Weight
                                                                 </span>
                                                             )}
                                                         </div>
-
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '3px' }}>
-                                                            {prod.sku && <span style={{ fontSize: '0.68rem', color: '#94A3B8', fontWeight: '600' }}>SKU: {prod.sku}</span>}
-                                                            {prodAttrs.slice(0, 4).map((attr, idx) => (
-                                                                <span
-                                                                    key={idx}
-                                                                    style={{
-                                                                        fontSize: '0.6rem',
-                                                                        fontWeight: '750',
-                                                                        background: '#EEF2FF',
-                                                                        color: '#4338CA',
-                                                                        border: '1px solid #C7D2FE',
-                                                                        padding: '0px 5px',
-                                                                        borderRadius: '4px',
-                                                                        whiteSpace: 'nowrap'
-                                                                    }}
-                                                                >
-                                                                    {attr.key}: {attr.value}
-                                                                </span>
-                                                            ))}
-                                                        </div>
+                                                        {prod.sku && (
+                                                            <div style={{ fontSize: '0.69rem', color: '#64748B', fontWeight: '600', marginTop: '2px' }}>
+                                                                SKU: {prod.sku}
+                                                            </div>
+                                                        )}
                                                     </div>
+                                                </div>
+
+                                                {/* Center: Category, Tax Rate, Barcode & Attributes */}
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', minWidth: 0 }}>
+                                                    <span style={{ fontSize: '0.65rem', fontWeight: '800', color: '#475569', background: '#F1F5F9', padding: '2px 8px', borderRadius: '999px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                                        {prod.category || 'General'}
+                                                    </span>
+                                                    <span style={{ fontSize: '0.65rem', fontWeight: '750', color: '#0369A1', background: '#F0F9FF', border: '1px solid #BAE6FD', padding: '2px 7px', borderRadius: '999px' }}>
+                                                        {isEU ? 'VAT' : 'GST'}: {taxRate}%
+                                                    </span>
+                                                    {(prod.barcode || prod.ean) && (
+                                                        <span style={{ fontSize: '0.65rem', fontWeight: '650', color: '#64748B', background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '2px 7px', borderRadius: '6px' }}>
+                                                            #{prod.barcode || prod.ean}
+                                                        </span>
+                                                    )}
+                                                    {prodAttrs.slice(0, 3).map((attr, idx) => (
+                                                        <span
+                                                            key={idx}
+                                                            style={{
+                                                                fontSize: '0.62rem',
+                                                                fontWeight: '750',
+                                                                background: '#EEF2FF',
+                                                                color: '#4338CA',
+                                                                border: '1px solid #C7D2FE',
+                                                                padding: '1px 6px',
+                                                                borderRadius: '4px',
+                                                                whiteSpace: 'nowrap'
+                                                            }}
+                                                        >
+                                                            {attr.key}: {attr.value}
+                                                        </span>
+                                                    ))}
                                                 </div>
 
                                                 {/* Right: In Cart + Stock + Price + Quick Actions */}
@@ -5875,103 +5893,140 @@ const BusinessPOS = () => {
                                             </div>
                                         </motion.div>
                                     );
-                                })}
+                                });
+                                })()}
                             </AnimatePresence>
                         </div>
-                        {(posCatalogMeta.total > 0 || posCatalogMeta.totalPages > 1) && (
-                            <div style={{
-                                marginTop: '1rem',
-                                padding: '0.75rem 1rem',
-                                borderRadius: '14px',
-                                background: '#FFFFFF',
-                                border: '1px solid #E2E8F0',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                                gap: '0.75rem'
-                            }}>
-                                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
-                                    {(() => {
-                                        const hasClientFilter = Boolean(
-                                            selectedWarehouseIds.length > 0 ||
-                                            selectedAttributeFilter !== 'All' ||
-                                            alphabetLetterFilter ||
-                                            searchTerm.trim()
-                                        );
-                                        const startNum = filteredProducts.length === 0 ? 0 : ((posPage - 1) * POS_PAGE_SIZE + 1);
-                                        const visibleEnd = (posPage - 1) * POS_PAGE_SIZE + filteredProducts.length;
-                                        const totalCount = hasClientFilter ? filteredProducts.length : Math.max(posCatalogMeta.total, filteredProducts.length);
-                                        return (
-                                            <>
-                                                Showing{' '}
-                                                <strong style={{ color: '#0F172A' }}>
-                                                    {startNum.toLocaleString()}–{Math.min(visibleEnd, totalCount).toLocaleString()}
-                                                </strong>{' '}
-                                                of <strong style={{ color: '#0F172A' }}>{totalCount.toLocaleString()}</strong> products
-                                                {hasClientFilter && posCatalogMeta.total > filteredProducts.length && (
-                                                    <span style={{ marginLeft: '6px', color: '#94A3B8' }}>
-                                                        ({posCatalogMeta.total.toLocaleString()} in catalog)
-                                                    </span>
-                                                )}
-                                            </>
-                                        );
-                                    })()}
-                                    {debouncedSearchTerm && (
-                                        <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#047857', fontSize: '0.7rem', fontWeight: 700 }}>
-                                            Full-catalog search
-                                        </span>
-                                    )}
-                                    {isInventoryFetching && (
-                                        <span style={{ marginLeft: '8px', color: '#059669', fontWeight: 700 }}>Loading...</span>
-                                    )}
-                                </div>
-                                {posCatalogMeta.totalPages > 1 && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                        <button
-                                            type="button"
-                                            disabled={posPage <= 1 || isInventoryFetching}
-                                            onClick={() => setPosPage(p => Math.max(1, p - 1))}
-                                            style={{
-                                                padding: '0.35rem 0.75rem',
-                                                borderRadius: '8px',
-                                                border: '1px solid #CBD5E1',
-                                                background: posPage <= 1 ? '#F1F5F9' : '#FFFFFF',
-                                                color: posPage <= 1 ? '#94A3B8' : '#0F172A',
-                                                fontSize: '0.76rem',
-                                                fontWeight: 700,
-                                                cursor: posPage <= 1 ? 'not-allowed' : 'pointer'
-                                            }}
-                                        >
-                                            Previous
-                                        </button>
-                                        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#334155', padding: '0 0.2rem' }}>
-                                            Page {posPage} of {posCatalogMeta.totalPages.toLocaleString()}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            disabled={posPage >= posCatalogMeta.totalPages || isInventoryFetching}
-                                            onClick={() => setPosPage(p => Math.min(posCatalogMeta.totalPages, p + 1))}
-                                            style={{
-                                                padding: '0.35rem 0.75rem',
-                                                borderRadius: '8px',
-                                                border: '1px solid #CBD5E1',
-                                                background: posPage >= posCatalogMeta.totalPages ? '#F1F5F9' : '#FFFFFF',
-                                                color: posPage >= posCatalogMeta.totalPages ? '#94A3B8' : '#0F172A',
-                                                fontSize: '0.76rem',
-                                                fontWeight: 700,
-                                                cursor: posPage >= posCatalogMeta.totalPages ? 'not-allowed' : 'pointer'
-                                            }}
-                                        >
-                                            Next
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        )}
                         </>
                     )}
                 </div>
+
+                {/* Fixed Bottom Pagination Bar */}
+                {(posCatalogMeta.total > 0 || posCatalogMeta.totalPages > 1) && (
+                    <div style={{
+                        padding: '0.65rem 1.25rem',
+                        background: '#FFFFFF',
+                        borderTop: '1px solid #E2E8F0',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '0.75rem',
+                        flexShrink: 0,
+                        zIndex: 10
+                    }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
+                            {(() => {
+                                const hasClientFilter = Boolean(
+                                    selectedWarehouseIds.length > 0 ||
+                                    selectedAttributeFilter !== 'All' ||
+                                    alphabetLetterFilter ||
+                                    searchTerm.trim()
+                                );
+                                const startNum = filteredProducts.length === 0 ? 0 : ((posPage - 1) * POS_PAGE_SIZE + 1);
+                                const visibleEnd = (posPage - 1) * POS_PAGE_SIZE + filteredProducts.length;
+                                const totalCount = hasClientFilter ? filteredProducts.length : Math.max(posCatalogMeta.total, filteredProducts.length);
+                                return (
+                                    <>
+                                        Showing{' '}
+                                        <strong style={{ color: '#0F172A' }}>
+                                            {startNum.toLocaleString()}–{Math.min(visibleEnd, totalCount).toLocaleString()}
+                                        </strong>{' '}
+                                        of <strong style={{ color: '#0F172A' }}>{totalCount.toLocaleString()}</strong> products
+                                        {hasClientFilter && posCatalogMeta.total > filteredProducts.length && (
+                                            <span style={{ marginLeft: '6px', color: '#94A3B8' }}>
+                                                ({posCatalogMeta.total.toLocaleString()} in catalog)
+                                            </span>
+                                        )}
+                                    </>
+                                );
+                            })()}
+                            {debouncedSearchTerm && (
+                                <span style={{ marginLeft: '8px', padding: '2px 8px', borderRadius: '999px', background: '#ECFDF5', color: '#047857', fontSize: '0.7rem', fontWeight: 700 }}>
+                                    Full-catalog search
+                                </span>
+                            )}
+                            {isInventoryFetching && (
+                                <span style={{ marginLeft: '8px', color: '#059669', fontWeight: 700 }}>Loading...</span>
+                            )}
+                        </div>
+                        {posCatalogMeta.totalPages > 1 && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    disabled={posPage <= 1 || isInventoryFetching}
+                                    onClick={() => setPosPage(p => Math.max(1, p - 1))}
+                                    style={{
+                                        padding: '0.35rem 0.65rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid #CBD5E1',
+                                        background: posPage <= 1 ? '#F1F5F9' : '#FFFFFF',
+                                        color: posPage <= 1 ? '#94A3B8' : '#0F172A',
+                                        fontSize: '0.74rem',
+                                        fontWeight: 700,
+                                        cursor: posPage <= 1 ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    Prev
+                                </button>
+                                {(() => {
+                                    const total = posCatalogMeta.totalPages;
+                                    const pages = [];
+                                    for (let p = 1; p <= total; p += 1) {
+                                        if (p === 1 || p === total || Math.abs(p - posPage) <= 1) {
+                                            pages.push(p);
+                                        } else if (pages[pages.length - 1] !== '...') {
+                                            pages.push('...');
+                                        }
+                                    }
+                                    return pages.map((item, idx) =>
+                                        item === '...' ? (
+                                            <span key={`el_${idx}`} style={{ fontSize: '0.74rem', color: '#94A3B8', padding: '0 0.2rem' }}>…</span>
+                                        ) : (
+                                            <button
+                                                key={item}
+                                                type="button"
+                                                disabled={isInventoryFetching}
+                                                onClick={() => setPosPage(item)}
+                                                style={{
+                                                    minWidth: '28px',
+                                                    height: '28px',
+                                                    padding: '0 0.45rem',
+                                                    borderRadius: '8px',
+                                                    border: item === posPage ? '1px solid #059669' : '1px solid #CBD5E1',
+                                                    background: item === posPage ? '#059669' : '#FFFFFF',
+                                                    color: item === posPage ? '#FFFFFF' : '#0F172A',
+                                                    fontSize: '0.74rem',
+                                                    fontWeight: 800,
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                {item}
+                                            </button>
+                                        )
+                                    );
+                                })()}
+                                <button
+                                    type="button"
+                                    disabled={posPage >= posCatalogMeta.totalPages || isInventoryFetching}
+                                    onClick={() => setPosPage(p => Math.min(posCatalogMeta.totalPages, p + 1))}
+                                    style={{
+                                        padding: '0.35rem 0.65rem',
+                                        borderRadius: '8px',
+                                        border: '1px solid #CBD5E1',
+                                        background: posPage >= posCatalogMeta.totalPages ? '#F1F5F9' : '#FFFFFF',
+                                        color: posPage >= posCatalogMeta.totalPages ? '#94A3B8' : '#0F172A',
+                                        fontSize: '0.74rem',
+                                        fontWeight: 700,
+                                        cursor: posPage >= posCatalogMeta.totalPages ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Right Side: Live Cart Workspace / Billing Box */}
@@ -6084,6 +6139,7 @@ const BusinessPOS = () => {
                         </button>
 
                         {/* Barcode Scanner Button (Placed Next to Add Customer Button) */}
+                        {posEnableBarcode && (
                         <button
                             type="button"
                             onClick={() => {
@@ -6116,6 +6172,7 @@ const BusinessPOS = () => {
                             <Barcode size={16} color={isHardwareScannerActive ? '#059669' : '#475569'} />
                             {isHardwareScannerActive && <span>Active</span>}
                         </button>
+                        )}
 
                         <div style={{ position: 'relative', flexShrink: 0 }}>
 
