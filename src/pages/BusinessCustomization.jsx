@@ -400,13 +400,37 @@ const BusinessCustomization = () => {
     const autoSaveTimerRef = useRef(null);
 
     const triggerAutoSave = useCallback((newConfig) => {
+        queryClient.setQueryData(['settings'], (old) => {
+            const base = old?.data || old || {};
+            const updated = { ...base, ...newConfig };
+            return old?.data ? { ...old, data: updated } : updated;
+        });
+        queryClient.setQueryData(['loyalty-program-settings'], (old) => ({
+            ...(old || {}),
+            pos_show_images: Boolean(newConfig.pos_show_images),
+            posShowImages: Boolean(newConfig.pos_show_images),
+            pos_enable_barcode: Boolean(newConfig.pos_enable_barcode),
+            pos_enable_weight: Boolean(newConfig.pos_enable_weight),
+            pos_enable_money_drawer: Boolean(newConfig.pos_enable_money_drawer),
+            pos_allow_credit: newConfig.posAllowCredit !== false
+        }));
         if (autoSaveTimerRef.current) {
             clearTimeout(autoSaveTimerRef.current);
         }
         autoSaveTimerRef.current = setTimeout(async () => {
             try {
-                await settingsService.updateSettings(newConfig);
-                queryClient.setQueryData(['settings'], (old) => ({ ...(old || {}), ...newConfig }));
+                await Promise.allSettled([
+                    settingsService.updateSettings(newConfig),
+                    loyaltyService.updateProgramSettings({
+                        pos_show_images: Boolean(newConfig.pos_show_images),
+                        pos_enable_barcode: Boolean(newConfig.pos_enable_barcode),
+                        pos_enable_weight: Boolean(newConfig.pos_enable_weight),
+                        pos_enable_money_drawer: Boolean(newConfig.pos_enable_money_drawer),
+                        pos_allow_credit: newConfig.posAllowCredit !== false
+                    })
+                ]);
+                queryClient.invalidateQueries({ queryKey: ['settings'] });
+                queryClient.invalidateQueries({ queryKey: ['loyalty-program-settings'] });
             } catch (err) {
                 console.warn('[AutoSave] Background sync failed, local state retained:', err);
             }

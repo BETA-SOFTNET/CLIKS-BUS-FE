@@ -1776,6 +1776,9 @@ const BusinessPOS = () => {
                         tax_type: i.tax_type || 'inclusive',
                         source: 'inventory',
                         isUnlimited: isItemUnlimited,
+                        image_url: i.image_url || i.imageUrl || i.image || null,
+                        imageUrl: i.image_url || i.imageUrl || i.image || null,
+                        image: i.image || i.image_url || i.imageUrl || null,
                         rawProduct: i
                     };
                 });
@@ -1875,6 +1878,9 @@ const BusinessPOS = () => {
                         tax_percentage: s.tax_percentage !== undefined && s.tax_percentage !== null ? parseFloat(s.tax_percentage) : (matchedProd.tax_percentage !== undefined && matchedProd.tax_percentage !== null ? parseFloat(matchedProd.tax_percentage) : 0),
                         source: 'stock',
                         isUnlimited: isItemUnlimited,
+                        image_url: s.image_url || s.imageUrl || s.image || matchedProd.image_url || matchedProd.imageUrl || matchedProd.image || matchedInv.image_url || matchedInv.imageUrl || matchedInv.image || null,
+                        imageUrl: s.image_url || s.imageUrl || s.image || matchedProd.image_url || matchedProd.imageUrl || matchedProd.image || matchedInv.image_url || matchedInv.imageUrl || matchedInv.image || null,
+                        image: s.image || s.image_url || s.imageUrl || matchedProd.image || matchedProd.image_url || matchedInv.image || matchedInv.image_url || null,
                         rawProduct: s
                     };
                 });
